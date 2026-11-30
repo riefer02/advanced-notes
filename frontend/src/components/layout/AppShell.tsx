@@ -57,7 +57,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <AppShellContext.Provider value={appShellCtx}>
-      <div className="bg-background flex min-h-screen">
+      <div className="bg-background flex h-dvh overflow-hidden">
         <a
           href="#main-content"
           className="bg-surface text-ink border-line focus-visible:ring-ring sr-only z-[100] rounded-lg border px-4 py-2 text-sm font-medium focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus-visible:ring-2 focus-visible:outline-none"
@@ -73,14 +73,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         />
 
         {/* Main column */}
-        <div className="flex-1 min-w-0 flex flex-col">
+        <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
           <AppHeader
             activeItem={activeItem}
             onOpenDrawer={() => setIsDrawerOpen(true)}
             onOpenCommandPalette={() => setCommandPaletteOpen(true)}
             onOpenAsk={() => setShowAsk(true)}
           />
-          <main id="main-content" tabIndex={-1} className="flex-1 min-h-0">
+          <main id="main-content" tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto">
             {children}
           </main>
         </div>
