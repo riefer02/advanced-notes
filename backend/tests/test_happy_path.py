@@ -3,6 +3,7 @@ Happy path tests for all API endpoints.
 
 Ensures core functionality works correctly with valid inputs.
 """
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -55,11 +56,14 @@ class _FakeSummarizer:
 
             def model_dump_json(self):
                 import json
-                return json.dumps({
-                    "summary": self.summary,
-                    "key_themes": self.key_themes,
-                    "action_items": self.action_items,
-                })
+
+                return json.dumps(
+                    {
+                        "summary": self.summary,
+                        "key_themes": self.key_themes,
+                        "action_items": self.action_items,
+                    }
+                )
 
             def model_dump(self):
                 return {
@@ -135,6 +139,7 @@ class _FakePlanner:
 
             def model_dump_json(self):
                 import json
+
                 return json.dumps(self.model_dump())
 
         return _Plan(question, result_limit, safe_keywords)
@@ -162,17 +167,26 @@ class _FakeEmailService:
         return True
 
     def send_feedback_notification(
-        self, feedback_id=None, user_id=None, feedback_type=None, title=None, description=None, rating=None, **kwargs
+        self,
+        feedback_id=None,
+        user_id=None,
+        feedback_type=None,
+        title=None,
+        description=None,
+        rating=None,
+        **kwargs,
     ):  # noqa: ANN001
         """Record email send for verification in tests."""
-        self.sent_emails.append({
-            "feedback_id": feedback_id,
-            "user_id": user_id,
-            "feedback_type": feedback_type,
-            "title": title,
-            "description": description,
-            "rating": rating,
-        })
+        self.sent_emails.append(
+            {
+                "feedback_id": feedback_id,
+                "user_id": user_id,
+                "feedback_type": feedback_type,
+                "title": title,
+                "description": description,
+                "rating": rating,
+            }
+        )
         return True
 
     def send_new_user_notification(self, **kwargs):
@@ -1001,6 +1015,32 @@ def test_ask_notes_with_debug(client, storage):
     assert "embedding_model" in data["debug"]
 
 
+def test_ask_degrades_to_keyword_search_when_embeddings_fail(client, storage, app, monkeypatch):
+    """An embeddings outage must not produce a zero vector or NaN scores."""
+    storage.save_note(
+        user_id="user-a",
+        content="I had eggs for breakfast on Monday",
+        metadata=NoteMetadata(title="Breakfast Log", folder_path="food", tags=["food"]),
+    )
+    svc = app.extensions["services"]
+
+    def boom(_text):
+        raise RuntimeError("embeddings down")
+
+    monkeypatch.setattr(svc.embeddings, "embed_query", boom)
+
+    resp = client.post(
+        "/api/ask",
+        json={"query": "What did I eat for breakfast?"},
+        headers={"X-Test-User-Id": "user-a"},
+    )
+
+    assert resp.status_code == 200
+    data = resp.get_json()
+    assert any("keyword" in warning.lower() for warning in data["warnings"])
+    assert isinstance(data["sources"], list)
+
+
 # ============================================================================
 # ASK HISTORY TESTS
 # ============================================================================
@@ -1259,14 +1299,10 @@ def test_delete_note(client, storage):
     active = client.get("/api/notes", headers={"X-Test-User-Id": "user-a"}).get_json()
     assert active["total"] == 0
 
-    trash = client.get(
-        "/api/notes?view=trash", headers={"X-Test-User-Id": "user-a"}
-    ).get_json()
+    trash = client.get("/api/notes?view=trash", headers={"X-Test-User-Id": "user-a"}).get_json()
     assert trash["total"] == 1
 
-    resp = client.post(
-        f"/api/notes/{note_id}/restore", headers={"X-Test-User-Id": "user-a"}
-    )
+    resp = client.post(f"/api/notes/{note_id}/restore", headers={"X-Test-User-Id": "user-a"})
     assert resp.status_code == 200
     assert resp.get_json()["deleted_at"] is None
 
@@ -1669,3 +1705,33 @@ def test_dashboard_stats_with_data(client, storage):
     assert data["meals"]["today"] == 1
     assert data["vinyl"]["total_records"] == 1
     assert data["vinyl"]["total_artists"] == 1
+
+
+def test_ask_retrieves_notes_meals_and_vinyl(client, storage):
+    """Cross-domain Ask: a keyword should surface typed sources from all domains."""
+    from app.services.models import MealEntryMetadata
+
+    storage.save_note(
+        user_id="user-a",
+        content="I cooked chicken soup on Sunday",
+        metadata=NoteMetadata(title="Chicken soup", folder_path="food", tags=["food"]),
+    )
+    storage.save_meal_entry(
+        user_id="user-a",
+        transcription="Chicken tacos for lunch",
+        metadata=MealEntryMetadata(meal_type="lunch", meal_date="2026-02-12", confidence=None),
+        food_items=[{"name": "Chicken tacos", "portion": None, "confidence": None}],
+    )
+    storage.save_vinyl_record(user_id="user-a", artist="Chicken Shack", album_title="Chicken")
+
+    response = client.post(
+        "/api/ask",
+        json={"query": "chicken"},
+        headers={"X-Test-User-Id": "user-a"},
+    )
+
+    assert response.status_code == 200
+    sources = response.get_json()["sources"]
+    kinds = {source["kind"] for source in sources}
+    assert {"note", "meal", "vinyl"} <= kinds
+    assert all(":" in source["source_id"] for source in sources)

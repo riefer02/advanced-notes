@@ -20,6 +20,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { DetailCard } from '@/components/ui/detail'
 import { EmptyState } from '../components/EmptyState'
 import { useLibrary, type LibraryItem, type LibraryKind } from '../hooks/useLibrary'
+import { useDebouncedValue } from '../hooks/useDebouncedValue'
 import { formatShortDate, pluralize } from '../lib/format'
 
 type LibraryFilter = 'all' | LibraryKind
@@ -148,53 +149,17 @@ function dayLabel(timestamp: string): string {
   return formatShortDate(date)
 }
 
-function matchesQuery(item: LibraryItem, query: string): boolean {
-  const needle = query.trim().toLowerCase()
-  if (!needle) return true
-
-  switch (item.kind) {
-    case 'note':
-      return [
-        item.note.title,
-        item.note.summary ?? '',
-        item.note.content,
-        item.note.folder_path,
-        ...item.note.tags,
-      ]
-        .join(' ')
-        .toLowerCase()
-        .includes(needle)
-    case 'meal':
-      return [
-        item.meal.transcription,
-        item.meal.meal_type,
-        ...item.meal.items.map((mealItem) => mealItem.name),
-      ]
-        .join(' ')
-        .toLowerCase()
-        .includes(needle)
-    case 'vinyl':
-      return [
-        item.record.artist,
-        item.record.album_title,
-        item.record.label ?? '',
-        ...item.record.genre,
-      ]
-        .join(' ')
-        .toLowerCase()
-        .includes(needle)
-    case 'todo':
-      return [item.todo.title, item.todo.description ?? ''].join(' ').toLowerCase().includes(needle)
-  }
-}
-
 function LibraryPage() {
   const navigate = useNavigate()
   const { type } = Route.useSearch()
   const filter: LibraryFilter = type ?? 'all'
   const [query, setQuery] = useState('')
+  const debouncedQuery = useDebouncedValue(query, 250)
   const [limit, setLimit] = useState(25)
-  const { items, isLoading, allFailed, hasError, hasMore, refetch } = useLibrary(limit)
+  const { items, isLoading, allFailed, hasError, hasMore, refetch } = useLibrary(
+    limit,
+    debouncedQuery
+  )
 
   const counts = {
     all: items.length,
@@ -204,9 +169,8 @@ function LibraryPage() {
     todo: items.filter((item) => item.kind === 'todo').length,
   }
 
-  const visible = items.filter(
-    (item) => (filter === 'all' || item.kind === filter) && matchesQuery(item, query)
-  )
+  // The API searches across all domains; only the kind filter remains local.
+  const visible = items.filter((item) => filter === 'all' || item.kind === filter)
 
   const groups = visible.reduce<{ label: string; items: LibraryItem[] }[]>((acc, item) => {
     const label = dayLabel(item.timestamp)
@@ -269,8 +233,8 @@ function LibraryPage() {
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Filter the library by title, content, artist, or food..."
-              aria-label="Filter the library"
+              placeholder="Search notes, meals, vinyl, and tasks..."
+              aria-label="Search the library"
               className="pl-9"
             />
           </div>
@@ -355,14 +319,16 @@ function LibraryPage() {
         ) : visible.length === 0 ? (
           <EmptyState
             icon={<Inbox className="text-line-strong mx-auto size-10" aria-hidden />}
-            title={query.trim() ? 'No matches in your library' : 'Nothing in your library yet'}
+            title={
+              debouncedQuery.trim() ? 'No matches in your library' : 'Nothing in your library yet'
+            }
             description={
-              query.trim()
-                ? `Nothing matches “${query.trim()}”. Try a shorter phrase or another filter.`
+              debouncedQuery.trim()
+                ? `Nothing matches “${debouncedQuery.trim()}”. Try a shorter phrase or another filter.`
                 : 'Record a note, write one, log a meal, or add a record — it all lands here.'
             }
             action={
-              !query.trim() ? (
+              !debouncedQuery.trim() ? (
                 <div className="flex flex-wrap items-center justify-center gap-2">
                   <Button size="sm" asChild>
                     <Link to="/notes">

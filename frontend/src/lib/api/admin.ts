@@ -122,3 +122,64 @@ export function retryOutbox(includeStuck = true): Promise<RetryOutboxResponse> {
     body: { include_stuck: includeStuck },
   })
 }
+
+export interface AnalyticsCount {
+  name: string
+  count: number
+}
+
+export interface AnalyticsDay {
+  date: string
+  count: number
+}
+
+export interface AnalyticsCohort {
+  week_start: string
+  cohort_size: number
+  /** Retention at week offsets 1–4; null means the window is not observable yet. */
+  w1: number | null
+  w2: number | null
+  w3: number | null
+  w4: number | null
+}
+
+export interface AnalyticsSummary {
+  generated_at: string
+  days: number
+  since: string
+  total_events: number
+  unique_users: number
+  by_name: AnalyticsCount[]
+  daily: AnalyticsDay[]
+  activation: {
+    window_days: number
+    new_users: number
+    /** New users whose 7-day window has fully elapsed. */
+    mature_users: number
+    activated_users: number
+    rate: number
+  }
+  north_star: {
+    window_days: number
+    answered_questions: number
+    active_users: number
+    per_active_user: number
+  }
+  trust: {
+    answers: number
+    citation_opens: number
+    rate: number
+  }
+  breadth: {
+    active_users: number
+    multi_domain_users: number
+    rate: number
+  }
+  cohorts: AnalyticsCohort[]
+}
+
+export function fetchAnalyticsSummary(days = 30): Promise<AnalyticsSummary> {
+  return apiRequest<AnalyticsSummary>('GET', '/api/admin/analytics/summary', {
+    params: { days },
+  })
+}

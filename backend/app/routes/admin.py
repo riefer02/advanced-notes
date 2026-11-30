@@ -33,12 +33,8 @@ def ops_summary():
 
     db_ok = svc.storage.ping()
     errors_1h = svc.storage.count_ops_events_since(since_1h, min_status=500) if db_ok else 0
-    errors_24h = (
-        svc.storage.count_ops_events_since(since_24h, min_status=500) if db_ok else 0
-    )
-    top_errors = (
-        svc.storage.top_ops_fingerprints_since(since_24h, limit=5) if db_ok else []
-    )
+    errors_24h = svc.storage.count_ops_events_since(since_24h, min_status=500) if db_ok else 0
+    top_errors = svc.storage.top_ops_fingerprints_since(since_24h, limit=5) if db_ok else []
     outbox = svc.storage.get_outbox_stats() if db_ok else {}
     heartbeat = svc.storage.get_heartbeat("email-outbox") if db_ok else None
     reports_24h = svc.storage.count_problem_reports_since(since_24h) if db_ok else 0
@@ -176,9 +172,7 @@ def retry_outbox():
 
     svc = get_services()
     requeued = svc.storage.requeue_failed_emails(limit=limit)
-    reclaimed = (
-        svc.storage.reclaim_stuck_emails(limit=limit) if include_stuck else 0
-    )
+    reclaimed = svc.storage.reclaim_stuck_emails(limit=limit) if include_stuck else 0
 
     return jsonify({"requeued": requeued, "reclaimed": reclaimed})
 
@@ -189,8 +183,9 @@ def retry_outbox():
 def analytics_summary():
     """Aggregate product analytics for the admin.
 
-    Only totals by event name, per-day counts, and a distinct-user count are
-    exposed. Properties and per-user activity are never returned.
+    Returns totals by event name, per-day counts, a distinct-user count, the
+    activation funnel, the north-star ratio, domain breadth, and weekly
+    retention cohorts. Properties and per-user activity are never returned.
     """
     raw_days = request.args.get("days", "30")
     try:
@@ -201,8 +196,8 @@ def analytics_summary():
         return api_error("days must be between 1 and 365", 400)
 
     svc = get_services()
-    today = datetime.now(UTC).replace(tzinfo=None).replace(
-        hour=0, minute=0, second=0, microsecond=0
+    today = (
+        datetime.now(UTC).replace(tzinfo=None).replace(hour=0, minute=0, second=0, microsecond=0)
     )
     since = today - timedelta(days=days - 1)
     summary = svc.storage.get_admin_analytics_summary(since=since, days=days)

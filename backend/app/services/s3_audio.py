@@ -154,6 +154,15 @@ def put_object_bytes(*, storage_key: str, content_type: str, data: bytes) -> Non
     s3.put_object(Bucket=bucket, Key=storage_key, Body=data, ContentType=content_type)
 
 
+def download_object(*, storage_key: str) -> bytes:
+    """Fetch an object's bytes (used by the account export)."""
+    if not storage_key:
+        raise ValueError("storage_key is required")
+    s3, bucket = _client()
+    response = s3.get_object(Bucket=bucket, Key=storage_key)
+    return response["Body"].read()
+
+
 def delete_object(*, storage_key: str) -> None:
     """
     Best-effort delete an object from S3.

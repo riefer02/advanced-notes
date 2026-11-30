@@ -1,11 +1,17 @@
 import os
+import re
 from contextlib import suppress
+from uuid import uuid4
 
-from flask import Flask, jsonify
+from flask import Flask, g, jsonify, request
 from flask_cors import CORS
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from .config import Config
+from .observability import configure_logging, init_sentry
 from .services.container import Services, create_services
+
+_REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9._:-]{1,64}$")
 
 
 def create_app(*, services: Services | None = None, testing: bool = False):
@@ -14,9 +20,18 @@ def create_app(*, services: Services | None = None, testing: bool = False):
     # Global request-body cap. Individual endpoints enforce tighter limits.
     app.config["MAX_CONTENT_LENGTH"] = Config.MAX_CONTENT_LENGTH
 
+    is_prod = Config.environment_name() in {"production", "prod", "staging"}
+    if not testing and is_prod:
+        # Railway terminates TLS and appends the client address. Only the
+        # right-most proxy hop is trusted; do not trust client-supplied XFF.
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+        app.config["TRUST_PROXY_HEADERS"] = True
+
     if testing:
         app.config["TESTING"] = True
     else:
+        configure_logging()
+        init_sentry()
         # Fail fast with one explicit message for real deployments. Tests that
         # inject a full Services container are allowed to bypass client config.
         if services is None:
@@ -25,10 +40,14 @@ def create_app(*, services: Services | None = None, testing: bool = False):
         Config.validate_audio_clips()
 
     # CORS configuration for development and production
-    allowed_origins = [
-        "http://localhost:5173",  # Local Vite dev server
-        "http://localhost:5175",  # Alternate local port
-    ]
+    allowed_origins: list[str] = []
+    if not is_prod:
+        allowed_origins.extend(
+            [
+                "http://localhost:5173",  # Local Vite dev server
+                "http://localhost:5175",  # Alternate local port
+            ]
+        )
 
     # Add production frontend URL if set
     frontend_url = os.getenv("FRONTEND_URL")
@@ -70,6 +89,18 @@ def create_app(*, services: Services | None = None, testing: bool = False):
     from .routes import api as api_bp
 
     app.register_blueprint(api_bp, url_prefix="/api")
+
+    @app.before_request
+    def attach_request_id():
+        candidate = (request.headers.get("X-Request-ID") or "").strip()
+        g.request_id = candidate if _REQUEST_ID_RE.match(candidate) else str(uuid4())
+
+    @app.after_request
+    def echo_request_id(response):
+        request_id = getattr(g, "request_id", None)
+        if request_id:
+            response.headers["X-Request-ID"] = request_id
+        return response
 
     @app.errorhandler(500)
     def handle_500(error):

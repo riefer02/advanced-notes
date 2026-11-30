@@ -15,9 +15,7 @@ def _seed_account(storage, user_id: str) -> dict:
     storage.save_meal_entry(
         user_id=user_id,
         transcription="Delete meal",
-        metadata=MealEntryMetadata(
-            meal_type="dinner", meal_date="2026-02-03", confidence=None
-        ),
+        metadata=MealEntryMetadata(meal_type="dinner", meal_date="2026-02-03", confidence=None),
         food_items=[{"name": "Dinner", "portion": None, "confidence": None}],
     )
     vinyl_id = storage.save_vinyl_record(user_id, artist="Delete", album_title="Record")
@@ -45,7 +43,9 @@ def _seed_account(storage, user_id: str) -> dict:
 
 
 def test_account_deletion_requires_confirmation(client):
-    response = client.delete("/api/account", json={"confirm": "nope"}, headers={"X-Test-User-Id": "u1"})
+    response = client.delete(
+        "/api/account", json={"confirm": "nope"}, headers={"X-Test-User-Id": "u1"}
+    )
     assert response.status_code == 400
 
 
@@ -85,3 +85,31 @@ def test_delete_account_purges_all_user_data(client, app):
     # Another account is untouched.
     assert storage.get_user_profile("u2") is not None
     assert len(storage.list_todos("u2")) == 1
+
+
+def test_delete_account_purges_user_authored_email_outbox(client, app):
+    """Feedback text must not survive account deletion in the admin outbox."""
+    from app.database import EmailOutbox
+
+    storage = app.extensions["services"].storage
+    storage.create_user_profile("u1", "Delete User", email="delete@example.com")
+    feedback = storage.create_feedback("u1", "bug", "Private title", "my private diary text")
+    with storage._session_scope() as session:
+        session.add(
+            EmailOutbox(
+                id="outbox-feedback",
+                dedupe_key=f"feedback:{feedback.id}",
+                to_address="admin@example.com",
+                subject="[Chisos][Feedback] BUG: Private title",
+                body="my private diary text",
+            )
+        )
+
+    response = client.delete(
+        "/api/account", json={"confirm": "DELETE"}, headers={"X-Test-User-Id": "u1"}
+    )
+
+    assert response.status_code == 200, response.get_json()
+    with storage._session_scope() as session:
+        remaining = session.query(EmailOutbox).all()
+    assert remaining == []

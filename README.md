@@ -1,6 +1,10 @@
 # Chisos
 
-**Production-ready audio-first notes application**:
+**A private, voice-first memory that answers questions about your life.**
+
+Capture a thought, a meal, a record, or a moment in seconds. Ask later in plain
+English. Every answer cites the exact note, meal, or record behind it, so you can
+open the source and judge for yourself.
 
 - **Frontend**: Vite + React + TypeScript + Tailwind CSS + TanStack Query/Router
 - **Backend**: Flask + OpenAI (`gpt-transcribe` transcription, GPT-6 Luna categorization)
@@ -368,7 +372,7 @@ See [Railway Deployment](./docs/railway-deployment.md) for the full setup.
 - ✅ Offline notes queue (typed + audio) with per-user replay
 - ✅ Installable PWA with offline status
 - ✅ Self-hosted product analytics (events + admin aggregate summary)
-- ✅ Account JSON/Markdown ZIP export and full account deletion
+- ✅ Account JSON/Markdown ZIP export (audio when enabled) and full account deletion
 - ✅ Usage/quota UI and humanized 429s
 - ✅ TanStack Query + TanStack Router
 - ✅ Keyboard navigation and accessibility
@@ -388,7 +392,7 @@ Tracked with exit criteria in the [roadmap](./docs/roadmap.md):
 - [ ] Offline capture for meals/vinyl + idempotency keys
 - [ ] Analytics retention job and an admin analytics surface
 - [ ] Library cursor pagination / SQL UNION at scale
-- [ ] Audio and PDF in the account export
+- [ ] PDF in the account export
 - [ ] Bulk note operations (move, delete, per-note export)
 - [ ] Quick-capture hotkey and mobile share target
 - [ ] Real-time collaboration

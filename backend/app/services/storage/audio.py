@@ -123,9 +123,7 @@ class AudioStorageMixin:
             )
             return _audio_clip_to_dto(clip) if clip else None
 
-    def get_primary_audio_clip_for_note(
-        self, user_id: str, note_id: str
-    ) -> AudioClipDTO | None:
+    def get_primary_audio_clip_for_note(self, user_id: str, note_id: str) -> AudioClipDTO | None:
         with self._session_scope() as session:
             clip = (
                 session.query(AudioClipORM)
@@ -147,6 +145,17 @@ class AudioStorageMixin:
             rows = (
                 session.query(AudioClipORM)
                 .filter(AudioClipORM.user_id == user_id, AudioClipORM.note_id == note_id)
+                .order_by(desc(AudioClipORM.created_at))
+                .all()
+            )
+            return [_audio_clip_to_dto(r) for r in rows]
+
+    def list_audio_clips_for_user(self, user_id: str) -> list[AudioClipDTO]:
+        """All of a user's clips, newest first (used by the account export)."""
+        with self._session_scope() as session:
+            rows = (
+                session.query(AudioClipORM)
+                .filter(AudioClipORM.user_id == user_id)
                 .order_by(desc(AudioClipORM.created_at))
                 .all()
             )

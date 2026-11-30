@@ -1,6 +1,19 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Activity, Bug, Inbox, Mail, RefreshCw, RotateCw, Send, Server } from 'lucide-react'
+import {
+  Activity,
+  BarChart3,
+  Bug,
+  FileText,
+  Inbox,
+  Mail,
+  RefreshCw,
+  RotateCw,
+  Send,
+  Server,
+  TrendingUp,
+  Users,
+} from 'lucide-react'
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -8,13 +21,16 @@ import { Button } from '@/components/ui/button'
 import { DetailCard, DetailCardHeader, Disclosure } from '@/components/ui/detail'
 import { PageHeader } from '@/components/ui/page-header'
 import { StatCard } from '@/components/ui/stat-card'
+import { formatDateTime } from '../lib/format'
 import {
+  fetchAnalyticsSummary,
   fetchOpsEvents,
   fetchOpsSummary,
   fetchProblemReports,
   retryOutbox,
   sendTestAlert,
   updateProblemReportStatus,
+  type AnalyticsSummary,
   type ProblemReport,
   type ReportStatus,
 } from '../lib/api'
@@ -26,11 +42,11 @@ export const Route = createFileRoute('/admin')({
 const SUMMARY_KEY = ['admin', 'ops-summary'] as const
 const REPORTS_KEY = ['admin', 'reports'] as const
 const EVENTS_KEY = ['admin', 'ops-events'] as const
+const ANALYTICS_KEY = ['admin', 'analytics'] as const
 
 function formatDate(value: string | null | undefined): string {
   if (!value) return '—'
-  const parsed = new Date(value)
-  return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleString()
+  return formatDateTime(value) || value
 }
 
 function formatAge(seconds: number | null | undefined): string {
@@ -68,6 +84,12 @@ export default function AdminPage() {
     queryFn: () => fetchOpsEvents(25),
     retry: false,
     refetchInterval: 60_000,
+  })
+  const analyticsQuery = useQuery({
+    queryKey: ANALYTICS_KEY,
+    queryFn: () => fetchAnalyticsSummary(30),
+    retry: false,
+    refetchInterval: 120_000,
   })
 
   const statusMutation = useMutation({
@@ -110,13 +132,14 @@ export default function AdminPage() {
   const outboxCounts = outbox?.counts
   const reports = reportsQuery.data?.reports ?? []
   const events = eventsQuery.data?.events ?? []
+  const analytics = analyticsQuery.data
 
   return (
     <div className="h-full overflow-y-auto">
       <div className="mx-auto max-w-5xl space-y-4 px-5 py-6 sm:px-8">
         <PageHeader
           title="Operations"
-          description="Live health for the administrator. Not linked in navigation."
+          description="Live health and product analytics for the administrator. Not linked in navigation."
           actions={
             <>
               <Button
@@ -125,8 +148,9 @@ export default function AdminPage() {
                   void summaryQuery.refetch()
                   void reportsQuery.refetch()
                   void eventsQuery.refetch()
+                  void analyticsQuery.refetch()
                 }}
-                loading={summaryQuery.isFetching}
+                loading={summaryQuery.isFetching || analyticsQuery.isFetching}
               >
                 <RefreshCw />
                 Refresh
@@ -309,6 +333,14 @@ export default function AdminPage() {
           </div>
         </DetailCard>
 
+        <AnalyticsSection
+          data={analytics}
+          isLoading={analyticsQuery.isLoading}
+          isError={analyticsQuery.isError}
+          error={analyticsQuery.error}
+          onRetry={() => void analyticsQuery.refetch()}
+        />
+
         <DetailCard>
           <DetailCardHeader
             icon={Inbox}
@@ -380,6 +412,249 @@ export default function AdminPage() {
         </DetailCard>
       </div>
     </div>
+  )
+}
+
+function formatPercent(value: number | null | undefined): string {
+  if (value === null || value === undefined) return '—'
+  if (value > 0 && value < 0.01) return '<1%'
+  return `${Math.round(value * 100)}%`
+}
+
+function formatCohortWeek(value: string): string {
+  const parsed = new Date(`${value}T00:00:00`)
+  return Number.isNaN(parsed.getTime())
+    ? value
+    : parsed.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+}
+
+function AnalyticsSection({
+  data,
+  isLoading,
+  isError,
+  error,
+  onRetry,
+}: {
+  data: AnalyticsSummary | undefined
+  isLoading: boolean
+  isError: boolean
+  error: unknown
+  onRetry: () => void
+}) {
+  const maxDaily =
+    data && Array.isArray(data.daily) ? Math.max(1, ...data.daily.map((day) => day.count)) : 1
+  // Rolling deploys can serve this bundle against an older backend response.
+  const schemaReady =
+    !!data &&
+    Array.isArray(data.daily) &&
+    Array.isArray(data.by_name) &&
+    !!data.activation &&
+    !!data.north_star &&
+    !!data.breadth &&
+    !!data.trust &&
+    Array.isArray(data.cohorts)
+
+  return (
+    <DetailCard>
+      <DetailCardHeader
+        icon={BarChart3}
+        title={`Product analytics · ${data?.days ?? 30}d`}
+        subtitle={
+          data
+            ? `Aggregates only · generated ${formatDateTime(data.generated_at)}`
+            : 'Aggregates only — activation, the recall loop, domain breadth, and weekly retention.'
+        }
+      />
+
+      {isLoading ? (
+        <p className="text-ink-subtle border-line border-t px-4 py-4 text-[13px]">
+          Loading analytics…
+        </p>
+      ) : isError || !data ? (
+        <div className="border-line flex flex-wrap items-center justify-between gap-2 border-t px-4 py-4">
+          <p className="text-destructive text-[13px]">
+            {error instanceof Error ? error.message : 'Could not load analytics.'}
+          </p>
+          <Button size="sm" variant="outline" onClick={onRetry}>
+            Retry
+          </Button>
+        </div>
+      ) : !schemaReady ? (
+        <p className="text-ink-subtle border-line border-t px-4 py-4 text-[13px]">
+          This page is newer than the API response. Deploy the backend, then refresh.
+        </p>
+      ) : (
+        <>
+          <div className="border-line grid grid-cols-1 gap-2.5 border-t p-3 sm:grid-cols-2 lg:grid-cols-4">
+            <StatCard
+              interactive={false}
+              metaWrap
+              icon={TrendingUp}
+              accent="brand"
+              label="Answers / active user"
+              value={
+                data.north_star.active_users === 0
+                  ? '—'
+                  : data.north_star.per_active_user.toFixed(2)
+              }
+              meta={`${data.north_star.answered_questions} answers / ${
+                data.north_star.active_users
+              } active · ${data.north_star.window_days}d`}
+            />
+            <StatCard
+              interactive={false}
+              metaWrap
+              icon={Activity}
+              accent="tasks"
+              label={`Activation (${data.activation.window_days}-day)`}
+              value={data.activation.mature_users === 0 ? '—' : formatPercent(data.activation.rate)}
+              meta={`${data.activation.activated_users} of ${
+                data.activation.mature_users
+              } matured · ${data.activation.new_users} new`}
+            />
+            <StatCard
+              interactive={false}
+              metaWrap
+              icon={Users}
+              accent="vinyl"
+              label="2+ domains"
+              value={data.breadth.active_users === 0 ? '—' : formatPercent(data.breadth.rate)}
+              meta={`${data.breadth.multi_domain_users} of ${data.breadth.active_users} active users`}
+            />
+            <StatCard
+              interactive={false}
+              metaWrap
+              icon={FileText}
+              accent="meals"
+              label="Sources opened"
+              value={data.trust.answers === 0 ? '—' : formatPercent(data.trust.rate)}
+              meta={`${data.trust.citation_opens} citation opens / ${data.trust.answers} answers`}
+            />
+          </div>
+
+          <p className="text-ink-subtle px-4 pb-2 text-[11px]">
+            Activation only counts users whose 7-day window has matured; a first event is the signup
+            proxy.
+          </p>
+
+          <div className="border-line border-t px-4 pt-3 pb-2">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h4 className="text-ink text-[13px] font-semibold">Daily events</h4>
+              <span className="text-ink-subtle text-[11px]">
+                {data.total_events} events · {data.unique_users} users
+              </span>
+            </div>
+            <div className="mt-2 flex h-10 items-end gap-[2px]" aria-hidden>
+              {data.daily.map((day) => (
+                <div
+                  key={day.date}
+                  className="bg-brand/50 flex-1 rounded-sm"
+                  style={{
+                    height: day.count === 0 ? '0' : `${Math.max(4, (day.count / maxDaily) * 100)}%`,
+                  }}
+                  title={`${day.date}: ${day.count}`}
+                />
+              ))}
+            </div>
+            <table className="sr-only">
+              <caption>Daily events</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Date</th>
+                  <th scope="col">Events</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.daily.map((day) => (
+                  <tr key={day.date}>
+                    <td>{day.date}</td>
+                    <td>{day.count}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="border-line border-t px-4 py-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h4 className="text-ink text-[13px] font-semibold">Weekly retention</h4>
+              <span className="text-ink-subtle text-[11px]">Last 8 cohort weeks</span>
+            </div>
+            {data.cohorts.length === 0 ? (
+              <p className="text-ink-subtle mt-1 text-[12px]">
+                No new-user cohorts in this window yet.
+              </p>
+            ) : (
+              <div className="mt-2 overflow-x-auto">
+                <table className="w-full text-left text-[12px]">
+                  <caption className="sr-only">Weekly new-user retention</caption>
+                  <thead>
+                    <tr className="text-ink-subtle">
+                      <th scope="col" className="py-1 pr-3 font-medium">
+                        Cohort
+                      </th>
+                      <th scope="col" className="px-2 py-1 font-medium">
+                        Users
+                      </th>
+                      <th scope="col" className="px-2 py-1 font-medium">
+                        W1
+                      </th>
+                      <th scope="col" className="px-2 py-1 font-medium">
+                        W2
+                      </th>
+                      <th scope="col" className="px-2 py-1 font-medium">
+                        W3
+                      </th>
+                      <th scope="col" className="px-2 py-1 font-medium">
+                        W4
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-line divide-y">
+                    {data.cohorts.map((cohort) => (
+                      <tr key={cohort.week_start}>
+                        <td className="text-ink py-1.5 pr-3">
+                          {formatCohortWeek(cohort.week_start)}
+                        </td>
+                        <td className="text-ink-muted px-2 py-1.5">{cohort.cohort_size}</td>
+                        {[cohort.w1, cohort.w2, cohort.w3, cohort.w4].map((rate, index) => (
+                          <td key={index} className="text-ink-muted px-2 py-1.5">
+                            {formatPercent(rate)}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <p className="text-ink-subtle mt-2 text-[11px]">
+              W1–W4 = active in the Nth week after signup. — means the window has not elapsed yet.
+              Rates on cohorts under 5 users are noisy.
+            </p>
+          </div>
+
+          <div className="border-line border-t px-4 py-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h4 className="text-ink text-[13px] font-semibold">Events</h4>
+              <span className="text-ink-subtle text-[11px]">
+                Top {Math.min(10, data.by_name.length)} of {data.by_name.length}
+              </span>
+            </div>
+            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+              {data.by_name.slice(0, 10).map((item) => (
+                <span key={item.name} className="text-ink-muted text-[12px]">
+                  <span className="text-ink font-medium">{item.count}</span> {item.name}
+                </span>
+              ))}
+              {data.by_name.length === 0 && (
+                <span className="text-ink-subtle text-[12px]">No events yet.</span>
+              )}
+            </div>
+          </div>
+        </>
+      )}
+    </DetailCard>
   )
 }
 

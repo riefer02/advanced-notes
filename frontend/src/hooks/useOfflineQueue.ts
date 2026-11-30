@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 
 import { createNote, transcribeAudio } from '../lib/api'
+import { track } from '../lib/analytics'
 import { queryKeys } from '../lib/queryKeys'
 import {
   enqueueOfflineItem,
@@ -125,8 +126,10 @@ async function runReplay(userId: string, queryClient: QueryClient): Promise<void
           folder_path: item.payload.folder_path,
           tags: item.payload.tags,
         })
+        track('note_created', { source: 'offline' })
       } else {
         await replayAudio(item.payload)
+        track('note_created', { source: 'offline_audio' })
       }
 
       // Remove only after the server accepted it, so a crash or offline blip

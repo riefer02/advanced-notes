@@ -1,27 +1,34 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import { ArrowRight, ListChecks, X } from 'lucide-react'
+import { useAuth } from '@clerk/clerk-react'
+import { ArrowRight, ListChecks, Sparkles, X } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { DetailCard, DetailCardHeader } from '@/components/ui/detail'
 import { useAppShell } from './layout/AppShell'
 
 const DISMISS_KEY = 'chisos:first-run-dismissed'
+const QUESTION_PROMPT_KEY = 'chisos:first-question-prompt-dismissed'
+const HAS_ASKED_KEY = 'chisos:has-asked'
 
-function readDismissed() {
+function scopedKey(base: string, userId: string | null | undefined): string {
+  return `${base}:${userId ?? 'anonymous'}`
+}
+
+function readFlag(key: string): boolean {
   if (typeof window === 'undefined') return false
   try {
-    return window.localStorage.getItem(DISMISS_KEY) === '1'
+    return window.localStorage.getItem(key) === '1'
   } catch {
     return false
   }
 }
 
-function writeDismissed() {
+function writeFlag(key: string): void {
   try {
-    window.localStorage.setItem(DISMISS_KEY, '1')
+    window.localStorage.setItem(key, '1')
   } catch {
-    // Private browsing can block storage; dismissal still holds for this visit.
+    // Private browsing can block storage; the state still holds for this visit.
   }
 }
 
@@ -43,17 +50,21 @@ function RowContent({ label, why }: { label: string; why: string }) {
 /**
  * First-run guidance that replaces an empty Today view.
  *
- * Shown only by the dashboard when the account has no notes, meals, or records.
- * Dismissal is stored under a single browser key (there is no user id here).
+ * Dismissal is per user so a second account on a shared browser still sees it.
  */
 export function FirstRunChecklist() {
+  const { userId } = useAuth()
   const { openAsk } = useAppShell()
-  const [dismissed, setDismissed] = useState(readDismissed)
+  const [dismissed, setDismissed] = useState(() => readFlag(scopedKey(DISMISS_KEY, userId)))
+
+  useEffect(() => {
+    setDismissed(readFlag(scopedKey(DISMISS_KEY, userId)))
+  }, [userId])
 
   if (dismissed) return null
 
   const handleDismiss = () => {
-    writeDismissed()
+    writeFlag(scopedKey(DISMISS_KEY, userId))
     setDismissed(true)
   }
 
@@ -61,7 +72,7 @@ export function FirstRunChecklist() {
     <DetailCard>
       <DetailCardHeader
         title="Start with one capture"
-        subtitle="Five small steps. Each one shows up on this page."
+        subtitle="Three steps. The third is the one that matters."
         icon={ListChecks}
         action={
           <Button
@@ -80,7 +91,7 @@ export function FirstRunChecklist() {
           <Link to="/notes" className={ROW_CLASS}>
             <RowContent
               label="Record your first note"
-              why="Speak for 30 seconds; Chisos transcribes, titles, and tags it."
+              why="Speak for 30 seconds; Chisos transcribes and files it."
             />
           </Link>
         </li>
@@ -95,33 +106,66 @@ export function FirstRunChecklist() {
         <li>
           <button type="button" onClick={openAsk} className={ROW_CLASS}>
             <RowContent
-              label="Try Ask"
-              why="Ask a question in plain English and see which notes it used."
+              label="Ask one question"
+              why="Ask about what you captured and open the exact source it cites."
             />
           </button>
-        </li>
-        <li>
-          <Link to="/meals" className={ROW_CLASS}>
-            <RowContent
-              label="Log a meal"
-              why="Say what you ate and it lands on today's calendar."
-            />
-          </Link>
-        </li>
-        <li>
-          <Link to="/vinyl" className={ROW_CLASS}>
-            <RowContent
-              label="Add a record"
-              why="Snap the cover and AI fills in artist, album, and tracklist."
-            />
-          </Link>
         </li>
       </ul>
 
       <p className="border-line text-ink-subtle border-t px-4 py-2.5 text-xs leading-5">
-        <span className="text-ink-muted font-medium">How Chisos works:</span> Capture → AI files it
-        → Find it.
+        <span className="text-ink-muted font-medium">The loop:</span> Capture → Ask → open the
+        source.
       </p>
+    </DetailCard>
+  )
+}
+
+/** Nudge after the first capture, when the empty-state checklist is gone. */
+export function FirstQuestionPrompt() {
+  const { userId } = useAuth()
+  const { openAsk } = useAppShell()
+  const [dismissed, setDismissed] = useState(
+    () =>
+      readFlag(scopedKey(QUESTION_PROMPT_KEY, userId)) || readFlag(scopedKey(HAS_ASKED_KEY, userId))
+  )
+
+  useEffect(() => {
+    setDismissed(
+      readFlag(scopedKey(QUESTION_PROMPT_KEY, userId)) || readFlag(scopedKey(HAS_ASKED_KEY, userId))
+    )
+  }, [userId])
+
+  if (dismissed) return null
+
+  const handleDismiss = () => {
+    writeFlag(scopedKey(QUESTION_PROMPT_KEY, userId))
+    setDismissed(true)
+  }
+
+  return (
+    <DetailCard className="px-4 py-3.5">
+      <div className="flex items-start gap-3">
+        <span className="bg-brand-soft text-brand grid size-7 shrink-0 place-items-center rounded-md">
+          <Sparkles className="size-3.5" aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-ink text-[13px] leading-5 font-semibold">
+            You have notes. Ask one question.
+          </p>
+          <p className="text-ink-subtle mt-0.5 text-xs leading-5">
+            Ask about something you captured this week, then open the source it cites.
+          </p>
+          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+            <Button size="sm" onClick={openAsk}>
+              Try Ask
+            </Button>
+            <Button size="sm" variant="ghost" onClick={handleDismiss}>
+              Dismiss
+            </Button>
+          </div>
+        </div>
+      </div>
     </DetailCard>
   )
 }

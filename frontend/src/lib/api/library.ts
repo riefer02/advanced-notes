@@ -25,8 +25,9 @@ export interface LibraryResponse {
 export async function fetchLibrary(params?: {
   limit?: number
   type?: LibraryKind
+  q?: string
 }): Promise<LibraryResponse> {
   return apiRequest<LibraryResponse>('GET', '/api/library', {
-    params: { limit: params?.limit, type: params?.type },
+    params: { limit: params?.limit, type: params?.type, q: params?.q },
   })
 }

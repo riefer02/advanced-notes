@@ -49,7 +49,7 @@ export default function MealCalendar({
   calendarOwner,
   onToday,
 }: MealCalendarProps) {
-  const { data, isLoading } = useMealsCalendar(year, month, calendarOwner)
+  const { data, isLoading, isError, refetch } = useMealsCalendar(year, month, calendarOwner)
 
   const calendarDays = useMemo(() => {
     const firstDay = new Date(year, month - 1, 1)
@@ -111,6 +111,16 @@ export default function MealCalendar({
       </div>
 
       {/* Day names header */}
+      {isError && (
+        <div className="border-line bg-destructive/5 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2">
+          <span className="text-destructive text-[12px]">
+            Couldn’t load meals for this month. This is an error, not an empty month.
+          </span>
+          <Button size="xs" variant="outline" onClick={() => void refetch()}>
+            Retry
+          </Button>
+        </div>
+      )}
       <div className="grid grid-cols-7 border-b border-line">
         {DAY_NAMES.map((day) => (
           <div

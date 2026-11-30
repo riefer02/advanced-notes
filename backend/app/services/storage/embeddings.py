@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from collections.abc import Mapping
 from datetime import datetime
 from typing import Any
@@ -163,21 +164,27 @@ class EmbeddingStorageMixin:
                 sql = sql.bindparams(bindparam("note_ids", expanding=True))
 
             with self._session_scope() as session:
-                rows = (
-                    session.execute(sql, params)
-                    .mappings()
-                    .all()
-                )
+                # Filtered HNSW search can lose recall as the global index
+                # grows: approximate neighbors are found before the user
+                # filter. Relaxed iterative scan keeps scanning until enough
+                # rows survive the filter. Both settings are transaction-local
+                # and may not exist on older pgvector, so use a savepoint so a
+                # failure cannot abort the search transaction.
+                savepoint = session.begin_nested()
+                try:
+                    session.execute(text("SET LOCAL hnsw.iterative_scan = relaxed_order"))
+                    session.execute(text("SET LOCAL hnsw.ef_search = 100"))
+                    savepoint.commit()
+                except Exception:  # noqa: BLE001 - older pgvector
+                    savepoint.rollback()
+                rows = session.execute(sql, params).mappings().all()
             return [{"note_id": r["note_id"], "score": float(r["score"] or 0.0)} for r in rows]
 
         # SQLite fallback: load candidate embeddings and score in Python
         with self._session_scope() as session:
-            query = (
-                session.query(NoteEmbeddingORM)
-                .filter(
-                    NoteEmbeddingORM.user_id == user_id,
-                    NoteEmbeddingORM.embedding_model == embedding_model,
-                )
+            query = session.query(NoteEmbeddingORM).filter(
+                NoteEmbeddingORM.user_id == user_id,
+                NoteEmbeddingORM.embedding_model == embedding_model,
             )
             if candidate_note_ids:
                 query = query.filter(NoteEmbeddingORM.note_id.in_(candidate_note_ids))
@@ -198,7 +205,9 @@ class EmbeddingStorageMixin:
         scored.sort(key=lambda x: x["score"], reverse=True)
         return scored[:limit]
 
-    def _date_range_to_datetimes(self, start_date: str | None, end_date: str | None) -> tuple[datetime | None, datetime | None]:
+    def _date_range_to_datetimes(
+        self, start_date: str | None, end_date: str | None
+    ) -> tuple[datetime | None, datetime | None]:
         if not start_date and not end_date:
             return None, None
 
@@ -210,11 +219,16 @@ class EmbeddingStorageMixin:
 
         def to_end(d: str) -> datetime | None:
             try:
-                return datetime.fromisoformat(d).replace(hour=23, minute=59, second=59, microsecond=999999)
+                return datetime.fromisoformat(d).replace(
+                    hour=23, minute=59, second=59, microsecond=999999
+                )
             except Exception:
                 return None
 
-        return (to_start(start_date) if start_date else None, to_end(end_date) if end_date else None)
+        return (
+            to_start(start_date) if start_date else None,
+            to_end(end_date) if end_date else None,
+        )
 
     def _filter_candidate_note_ids(
         self,
@@ -260,7 +274,7 @@ class EmbeddingStorageMixin:
                     ]
                     query = query.filter(or_(*include_any))
                 else:
-                    include_any = [NoteORM.tags.like(f'%\"{tag}\"%') for tag in include_tags]
+                    include_any = [NoteORM.tags.like(f'%"{tag}"%') for tag in include_tags]
                     query = query.filter(or_(*include_any))
 
             if exclude_tags:
@@ -271,7 +285,7 @@ class EmbeddingStorageMixin:
                     ]
                     query = query.filter(~or_(*exclude_any))
                 else:
-                    exclude_any = [NoteORM.tags.like(f'%\"{tag}\"%') for tag in exclude_tags]
+                    exclude_any = [NoteORM.tags.like(f'%"{tag}"%') for tag in exclude_tags]
                     query = query.filter(~or_(*exclude_any))
 
             rows = query.limit(max(1, max_candidates)).all()
@@ -282,7 +296,7 @@ class EmbeddingStorageMixin:
         user_id: str,
         *,
         fts_query: str,
-        query_embedding_literal: str,
+        query_embedding_literal: str | None,
         folder_paths: list[str] | None = None,
         include_tags: list[str] | None = None,
         exclude_tags: list[str] | None = None,
@@ -304,13 +318,20 @@ class EmbeddingStorageMixin:
         semantic_k = min(200, limit * 5)
         fts_k = min(200, limit * 5)
 
-        semantic_hits = self.semantic_search(
-            user_id=user_id,
-            query_embedding_literal=query_embedding_literal,
-            limit=semantic_k,
-            candidate_note_ids=candidate_ids,
-            embedding_model=embedding_model,
-        )
+        semantic_scores: dict[str, float] = {}
+        if query_embedding_literal:
+            semantic_hits = self.semantic_search(
+                user_id=user_id,
+                query_embedding_literal=query_embedding_literal,
+                limit=semantic_k,
+                candidate_note_ids=candidate_ids,
+                embedding_model=embedding_model,
+            )
+            for hit in semantic_hits:
+                score = float(hit.get("score") or 0.0)
+                if math.isfinite(score):
+                    semantic_scores[hit["note_id"]] = score
+
         fts_results = self.search_notes(user_id, fts_query, limit=fts_k)
 
         fts_scores: dict[str, float] = {}
@@ -323,18 +344,14 @@ class EmbeddingStorageMixin:
                 for r in fts_results:
                     fts_scores[r.note.id] = float(r.rank or 0.0) / max_rank
 
-        semantic_scores: dict[str, float] = {
-            h["note_id"]: float(h.get("score") or 0.0) for h in semantic_hits
-        }
-
         note_ids = set(semantic_scores.keys()) | set(fts_scores.keys())
         if candidate_ids is not None:
             note_ids &= set(candidate_ids)
 
         def blended(nid: str) -> float:
-            s = semantic_scores.get(nid, 0.0)
             f = fts_scores.get(nid, 0.0)
-            return 0.65 * s + 0.35 * f
+            score = f if not semantic_scores else 0.65 * semantic_scores.get(nid, 0.0) + 0.35 * f
+            return score if math.isfinite(score) else 0.0
 
         ranked_ids = sorted(note_ids, key=blended, reverse=True)
         # Cap the body fetch; visibility filtering can drop a few, so keep a

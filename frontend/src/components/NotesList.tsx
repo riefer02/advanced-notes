@@ -53,6 +53,12 @@ export default function NotesList({
   const isLoading = isSearchMode ? searchLoading : isTagMode ? tagLoading : notesLoading
   const error = isSearchMode ? searchError : isTagMode ? tagError : notesError
 
+  const retry = () => {
+    if (isSearchMode) void searchQueryHook.refetch()
+    else if (isTagMode) void tagQueryHook.refetch()
+    else void notesQuery.refetch()
+  }
+
   // Pages can overlap when a new note shifts offsets; dedupe by id.
   const pageNotes = useMemo(() => {
     const seen = new Set<string>()
@@ -109,11 +115,16 @@ export default function NotesList({
               ? 'Failed to load notes by tag'
               : 'Failed to load notes'}
         </p>
-        {onBrowseAll && (
-          <Button variant="outline" size="sm" className="mt-3" onClick={onBrowseAll}>
-            Back to all notes
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={retry}>
+            Try again
           </Button>
-        )}
+          {onBrowseAll && (
+            <Button variant="ghost" size="sm" onClick={onBrowseAll}>
+              Back to all notes
+            </Button>
+          )}
+        </div>
       </div>
     )
   }

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import UTC, datetime
 
 from flask import Blueprint, g, jsonify, request
 
@@ -22,9 +23,11 @@ from ._helpers import api_error, api_error_from_exception
 bp = Blueprint("analytics", __name__)
 
 MAX_EVENTS_PER_BATCH = 50
+MAX_EVENTS_PER_USER_PER_DAY = 5000
 MAX_EVENT_NAME_LENGTH = 64
 MAX_PROPERTIES_BYTES = 2048
 MAX_PROPERTY_KEYS = 20
+MAX_PROPERTY_STRING_LENGTH = 200
 
 # Lowercase snake_case, optionally dot-separated for namespacing
 # (e.g. "search.result_opened" or "search.opened").
@@ -40,22 +43,16 @@ def _validate_event(raw: object, index: int) -> tuple[dict | None, str | None]:
     if not isinstance(name, str) or not name:
         return None, f"events[{index}].name is required"
     if len(name) > MAX_EVENT_NAME_LENGTH:
-        return None, (
-            f"events[{index}].name must be {MAX_EVENT_NAME_LENGTH} characters or less"
-        )
+        return None, (f"events[{index}].name must be {MAX_EVENT_NAME_LENGTH} characters or less")
     if not _EVENT_NAME_RE.match(name):
-        return None, (
-            f"events[{index}].name must be lowercase snake_case or dot-separated"
-        )
+        return None, (f"events[{index}].name must be lowercase snake_case or dot-separated")
 
     properties = raw.get("properties")
     if properties is not None:
         if not isinstance(properties, dict):
             return None, f"events[{index}].properties must be an object"
         if len(properties) > MAX_PROPERTY_KEYS:
-            return None, (
-                f"events[{index}].properties must have {MAX_PROPERTY_KEYS} keys or fewer"
-            )
+            return None, (f"events[{index}].properties must have {MAX_PROPERTY_KEYS} keys or fewer")
         try:
             encoded = json.dumps(properties, separators=(",", ":"))
         except (TypeError, ValueError):
@@ -63,6 +60,17 @@ def _validate_event(raw: object, index: int) -> tuple[dict | None, str | None]:
         if len(encoded.encode("utf-8")) > MAX_PROPERTIES_BYTES:
             return None, (
                 f"events[{index}].properties must be {MAX_PROPERTIES_BYTES} bytes or less"
+            )
+        for key, value in properties.items():
+            if not isinstance(key, str) or not key:
+                return None, (f"events[{index}].properties keys must be non-empty strings")
+            if value is None or isinstance(value, (bool, int, float)):
+                continue
+            if isinstance(value, str) and len(value) <= MAX_PROPERTY_STRING_LENGTH:
+                continue
+            return None, (
+                f"events[{index}].properties values must be scalars "
+                f"(strings ≤{MAX_PROPERTY_STRING_LENGTH} chars)"
             )
 
     return {"name": name, "properties": properties}, None
@@ -86,9 +94,7 @@ def record_events():
         if not raw_events:
             return api_error("events must not be empty", 400)
         if len(raw_events) > MAX_EVENTS_PER_BATCH:
-            return api_error(
-                f"events must contain at most {MAX_EVENTS_PER_BATCH} entries", 400
-            )
+            return api_error(f"events must contain at most {MAX_EVENTS_PER_BATCH} entries", 400)
 
         events: list[dict] = []
         for index, raw in enumerate(raw_events):
@@ -96,6 +102,15 @@ def record_events():
             if error is not None or event is None:
                 return api_error(error or "Invalid event", 400)
             events.append(event)
+
+        start_of_day = (
+            datetime.now(UTC)
+            .replace(tzinfo=None)
+            .replace(hour=0, minute=0, second=0, microsecond=0)
+        )
+        existing = svc.storage.count_analytics_events_since(user_id, start_of_day)
+        if existing + len(events) > MAX_EVENTS_PER_USER_PER_DAY:
+            return api_error("Daily analytics limit reached", 429)
 
         accepted = svc.storage.record_analytics_events(user_id, events)
         return jsonify({"accepted": accepted}), 202

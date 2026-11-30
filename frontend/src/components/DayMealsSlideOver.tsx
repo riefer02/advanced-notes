@@ -55,7 +55,7 @@ export default function DayMealsSlideOver({
   onAddMealForDate,
   calendarOwner,
 }: DayMealsSlideOverProps) {
-  const { data, isLoading } = useMeals({
+  const { data, isLoading, isError, refetch } = useMeals({
     start_date: date || '',
     end_date: date || '',
     limit: 50,
@@ -101,6 +101,19 @@ export default function DayMealsSlideOver({
         {isLoading ? (
           <div className="flex justify-center py-8">
             <div className="border-line border-t-ink-muted size-8 animate-spin rounded-full border-2" />
+          </div>
+        ) : isError ? (
+          <div className="py-12 text-center">
+            <div className="bg-surface-muted text-destructive mx-auto mb-3 grid size-12 place-items-center rounded-full">
+              <UtensilsCrossed className="size-5" aria-hidden />
+            </div>
+            <p className="text-destructive text-[13px] font-medium">Couldn’t load this day</p>
+            <p className="text-ink-subtle mt-1 text-xs">
+              This is a loading error, not an empty day.
+            </p>
+            <Button size="sm" variant="outline" className="mt-4" onClick={() => void refetch()}>
+              Try again
+            </Button>
           </div>
         ) : !data?.meals.length ? (
           <div className="py-12 text-center">

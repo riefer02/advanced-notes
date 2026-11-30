@@ -77,12 +77,9 @@ class AccountStorageMixin:
         counts: dict[str, int] = {}
 
         with self._session_scope() as session:
+
             def delete(model, *criteria) -> None:
-                deleted = (
-                    session.query(model)
-                    .filter(*criteria)
-                    .delete(synchronize_session=False)
-                )
+                deleted = session.query(model).filter(*criteria).delete(synchronize_session=False)
                 if deleted:
                     name = model.__tablename__
                     counts[name] = counts.get(name, 0) + int(deleted)
@@ -120,6 +117,22 @@ class AccountStorageMixin:
             delete(AnalyticsEventORM, AnalyticsEventORM.user_id == user_id)
             delete(DigestORM, DigestORM.user_id == user_id)
             delete(AskHistoryORM, AskHistoryORM.user_id == user_id)
+
+            # Collect notification ids before deleting the rows they describe:
+            # feedback/problem emails contain user-authored text, and the
+            # outbox is only pruned by the daily ops retention job.
+            feedback_ids = [
+                row_id
+                for (row_id,) in session.query(FeedbackORM.id)
+                .filter(FeedbackORM.user_id == user_id)
+                .all()
+            ]
+            problem_report_ids = [
+                row_id
+                for (row_id,) in session.query(ProblemReportORM.id)
+                .filter(ProblemReportORM.user_id == user_id)
+                .all()
+            ]
             delete(FeedbackORM, FeedbackORM.user_id == user_id)
             delete(ProblemReportORM, ProblemReportORM.user_id == user_id)
             delete(OpsEventORM, OpsEventORM.user_id == user_id)
@@ -146,6 +159,12 @@ class AccountStorageMixin:
             )
 
             # Admin email records that explicitly name this account.
+            notify_keys = [f"feedback:{feedback_id}" for feedback_id in feedback_ids] + [
+                f"problem:{report_id}" for report_id in problem_report_ids
+            ]
+            notify_keys.append(f"new_user:{user_id}")
+            delete(EmailOutboxORM, EmailOutboxORM.dedupe_key.in_(notify_keys))
+
             if email:
                 delete(EmailOutboxORM, EmailOutboxORM.to_address == email)
                 delete(EmailEventORM, EmailEventORM.recipients.like(f"%{email}%"))

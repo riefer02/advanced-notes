@@ -9,6 +9,7 @@ import {
   extractVinylFromPhotos,
   type VinylRecord,
 } from '../lib/api'
+import { track } from '../lib/analytics'
 import { queryKeys } from '../lib/queryKeys'
 
 // ============================================================================
@@ -84,7 +85,10 @@ export function useCreateVinylRecord() {
       condition?: string
       notes?: string
     }) => createVinylRecord(data),
-    onSuccess: () => invalidateVinylQueries(queryClient),
+    onSuccess: () => {
+      track('vinyl_added')
+      invalidateVinylQueries(queryClient)
+    },
   })
 }
 

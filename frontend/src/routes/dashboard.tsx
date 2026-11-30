@@ -20,7 +20,7 @@ import { Button } from '@/components/ui/button'
 import { DetailCard, DetailCardHeader } from '@/components/ui/detail'
 import { PageHeader } from '@/components/ui/page-header'
 import { StatCard } from '@/components/ui/stat-card'
-import { FirstRunChecklist } from '../components/FirstRunChecklist'
+import { FirstQuestionPrompt, FirstRunChecklist } from '../components/FirstRunChecklist'
 import { QueryStateRenderer } from '../components/QueryStateRenderer'
 import { useAppShell } from '../components/layout/AppShell'
 import { useDashboardStats } from '../hooks/useDashboard'
@@ -251,6 +251,7 @@ function DashboardPage() {
           {(loaded: DashboardStats) => (
             <>
               {isEmptyAccount(loaded) && <FirstRunChecklist />}
+              {loaded.notes.total > 0 && <FirstQuestionPrompt />}
               <StatsGrid stats={loaded} />
               {!isEmptyAccount(loaded) && <InsightLine stats={loaded} />}
             </>

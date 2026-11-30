@@ -22,6 +22,8 @@ export interface StatCardProps {
   badge?: ReactNode
   /** False for read-only tiles (admin) that should not imply a click target. */
   interactive?: boolean
+  /** Let long explanatory meta wrap instead of truncating. */
+  metaWrap?: boolean
   className?: string
 }
 
@@ -37,6 +39,7 @@ export function StatCard({
   accent = 'neutral',
   badge,
   interactive = true,
+  metaWrap = false,
   className,
 }: StatCardProps) {
   return (
@@ -62,7 +65,14 @@ export function StatCard({
           {meta && (
             <>
               <span aria-hidden className="bg-line-strong size-0.5 shrink-0 rounded-full" />
-              <span className="text-ink-subtle truncate text-[11px] leading-4">{meta}</span>
+              <span
+                className={cn(
+                  'text-ink-subtle text-[11px] leading-4',
+                  metaWrap ? 'whitespace-normal' : 'truncate'
+                )}
+              >
+                {meta}
+              </span>
             </>
           )}
           {badge}

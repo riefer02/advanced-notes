@@ -11,8 +11,10 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as VinylRouteImport } from './routes/vinyl'
 import { Route as TodosRouteImport } from './routes/todos'
+import { Route as TermsRouteImport } from './routes/terms'
 import { Route as SummariesRouteImport } from './routes/summaries'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as NotesRouteImport } from './routes/notes'
 import { Route as MealsRouteImport } from './routes/meals'
 import { Route as LibraryRouteImport } from './routes/library'
@@ -35,6 +37,11 @@ const TodosRoute = TodosRouteImport.update({
   path: '/todos',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SummariesRoute = SummariesRouteImport.update({
   id: '/summaries',
   path: '/summaries',
@@ -43,6 +50,11 @@ const SummariesRoute = SummariesRouteImport.update({
 const SettingsRoute = SettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const NotesRoute = NotesRouteImport.update({
@@ -111,8 +123,10 @@ export interface FileRoutesByFullPath {
   '/library': typeof LibraryRoute
   '/meals': typeof MealsRoute
   '/notes': typeof NotesRoute
+  '/privacy': typeof PrivacyRoute
   '/settings': typeof SettingsRoute
   '/summaries': typeof SummariesRoute
+  '/terms': typeof TermsRoute
   '/todos': typeof TodosRoute
   '/vinyl': typeof VinylRoute
   '/sign-in/$': typeof SignInSplatRoute
@@ -128,8 +142,10 @@ export interface FileRoutesByTo {
   '/library': typeof LibraryRoute
   '/meals': typeof MealsRoute
   '/notes': typeof NotesRoute
+  '/privacy': typeof PrivacyRoute
   '/settings': typeof SettingsRoute
   '/summaries': typeof SummariesRoute
+  '/terms': typeof TermsRoute
   '/todos': typeof TodosRoute
   '/vinyl': typeof VinylRoute
   '/sign-in/$': typeof SignInSplatRoute
@@ -146,8 +162,10 @@ export interface FileRoutesById {
   '/library': typeof LibraryRoute
   '/meals': typeof MealsRoute
   '/notes': typeof NotesRoute
+  '/privacy': typeof PrivacyRoute
   '/settings': typeof SettingsRoute
   '/summaries': typeof SummariesRoute
+  '/terms': typeof TermsRoute
   '/todos': typeof TodosRoute
   '/vinyl': typeof VinylRoute
   '/sign-in/$': typeof SignInSplatRoute
@@ -165,8 +183,10 @@ export interface FileRouteTypes {
     | '/library'
     | '/meals'
     | '/notes'
+    | '/privacy'
     | '/settings'
     | '/summaries'
+    | '/terms'
     | '/todos'
     | '/vinyl'
     | '/sign-in/$'
@@ -182,8 +202,10 @@ export interface FileRouteTypes {
     | '/library'
     | '/meals'
     | '/notes'
+    | '/privacy'
     | '/settings'
     | '/summaries'
+    | '/terms'
     | '/todos'
     | '/vinyl'
     | '/sign-in/$'
@@ -199,8 +221,10 @@ export interface FileRouteTypes {
     | '/library'
     | '/meals'
     | '/notes'
+    | '/privacy'
     | '/settings'
     | '/summaries'
+    | '/terms'
     | '/todos'
     | '/vinyl'
     | '/sign-in/$'
@@ -217,8 +241,10 @@ export interface RootRouteChildren {
   LibraryRoute: typeof LibraryRoute
   MealsRoute: typeof MealsRoute
   NotesRoute: typeof NotesRoute
+  PrivacyRoute: typeof PrivacyRoute
   SettingsRoute: typeof SettingsRoute
   SummariesRoute: typeof SummariesRoute
+  TermsRoute: typeof TermsRoute
   TodosRoute: typeof TodosRoute
   VinylRoute: typeof VinylRoute
   SignInSplatRoute: typeof SignInSplatRoute
@@ -241,6 +267,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TodosRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/summaries': {
       id: '/summaries'
       path: '/summaries'
@@ -253,6 +286,13 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/notes': {
@@ -345,8 +385,10 @@ const rootRouteChildren: RootRouteChildren = {
   LibraryRoute: LibraryRoute,
   MealsRoute: MealsRoute,
   NotesRoute: NotesRoute,
+  PrivacyRoute: PrivacyRoute,
   SettingsRoute: SettingsRoute,
   SummariesRoute: SummariesRoute,
+  TermsRoute: TermsRoute,
   TodosRoute: TodosRoute,
   VinylRoute: VinylRoute,
   SignInSplatRoute: SignInSplatRoute,

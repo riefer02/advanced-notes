@@ -202,14 +202,17 @@ export default function MealComposer({
 
     try {
       const meal = await createMeal.mutateAsync({
-        meal_type: mealType,
-        meal_date: mealDate,
-        meal_time: mealTime || undefined,
-        transcription: note.trim() || undefined,
-        items: items.map((item) => ({
-          name: item.name,
-          portion: item.portion || undefined,
-        })),
+        data: {
+          meal_type: mealType,
+          meal_date: mealDate,
+          meal_time: mealTime || undefined,
+          transcription: note.trim() || undefined,
+          items: items.map((item) => ({
+            name: item.name,
+            portion: item.portion || undefined,
+          })),
+        },
+        source: photoMode ? 'photo' : 'manual',
       })
       setItems([])
       setItemName('')

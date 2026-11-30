@@ -2,6 +2,7 @@
 Tests for sharing & collaboration features:
 profiles, friendships, resource shares, cross-user access.
 """
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -60,9 +61,10 @@ def auth(user_id):
     return _auth(user_id)
 
 
-def _create_meal(app, user_id, meal_date="2026-02-08"):
+def _create_meal(app, user_id, meal_date="2026-02-08", transcription="Had a sandwich"):
     """Create a meal entry directly via storage."""
     from app.services.container import get_services
+
     with app.app_context():
         svc = get_services()
         metadata = MealEntryMetadata(
@@ -72,7 +74,7 @@ def _create_meal(app, user_id, meal_date="2026-02-08"):
         )
         meal_id = svc.storage.save_meal_entry(
             user_id=user_id,
-            transcription="Had a sandwich",
+            transcription=transcription,
             metadata=metadata,
             food_items=[{"name": "sandwich", "portion": "1", "confidence": 0.9}],
         )
@@ -167,7 +169,9 @@ class TestFriendships:
 
     def test_cannot_friend_nonexistent_user(self, client):
         client.get("/api/profile", headers=auth(ALICE))
-        resp = client.post("/api/friends/request", headers=auth(ALICE), json={"user_id": "nonexistent"})
+        resp = client.post(
+            "/api/friends/request", headers=auth(ALICE), json={"user_id": "nonexistent"}
+        )
         assert resp.status_code == 404
 
     def test_duplicate_request_rejected(self, client):
@@ -195,9 +199,7 @@ class TestFriendships:
         ).get_json()
         client.post(f"/api/friends/{first['id']}/decline", headers=auth(BOB))
 
-        again = client.post(
-            "/api/friends/request", headers=auth(ALICE), json={"user_id": BOB}
-        )
+        again = client.post("/api/friends/request", headers=auth(ALICE), json={"user_id": BOB})
         assert again.status_code == 201
         payload = again.get_json()
         assert payload["id"] == first["id"]
@@ -308,7 +310,11 @@ class TestFriendships:
 
     def test_search_excludes_non_discoverable(self, client):
         client.get("/api/profile", headers=auth(ALICE))
-        client.put("/api/profile", headers=auth(ALICE), json={"display_name": "Alice Wonder", "discoverable": False})
+        client.put(
+            "/api/profile",
+            headers=auth(ALICE),
+            json={"display_name": "Alice Wonder", "discoverable": False},
+        )
 
         client.get("/api/profile", headers=auth(BOB))
         resp = client.get("/api/friends/search?q=Alice", headers=auth(BOB))
@@ -334,11 +340,15 @@ class TestShares:
     def test_create_share(self, client):
         self._make_friends(client, ALICE, BOB)
 
-        resp = client.post("/api/shares", headers=auth(ALICE), json={
-            "shared_with_id": BOB,
-            "resource_type": "vinyl_library",
-            "permission": "view",
-        })
+        resp = client.post(
+            "/api/shares",
+            headers=auth(ALICE),
+            json={
+                "shared_with_id": BOB,
+                "resource_type": "vinyl_library",
+                "permission": "view",
+            },
+        )
         assert resp.status_code == 201
         data = resp.get_json()
         assert data["owner_id"] == ALICE
@@ -349,45 +359,65 @@ class TestShares:
         client.get("/api/profile", headers=auth(ALICE))
         client.get("/api/profile", headers=auth(BOB))
 
-        resp = client.post("/api/shares", headers=auth(ALICE), json={
-            "shared_with_id": BOB,
-            "resource_type": "vinyl_library",
-            "permission": "view",
-        })
+        resp = client.post(
+            "/api/shares",
+            headers=auth(ALICE),
+            json={
+                "shared_with_id": BOB,
+                "resource_type": "vinyl_library",
+                "permission": "view",
+            },
+        )
         assert resp.status_code == 403
 
     def test_cannot_share_with_self(self, client):
         client.get("/api/profile", headers=auth(ALICE))
-        resp = client.post("/api/shares", headers=auth(ALICE), json={
-            "shared_with_id": ALICE,
-            "resource_type": "vinyl_library",
-        })
+        resp = client.post(
+            "/api/shares",
+            headers=auth(ALICE),
+            json={
+                "shared_with_id": ALICE,
+                "resource_type": "vinyl_library",
+            },
+        )
         assert resp.status_code == 400
 
     def test_invalid_resource_type(self, client):
         self._make_friends(client, ALICE, BOB)
-        resp = client.post("/api/shares", headers=auth(ALICE), json={
-            "shared_with_id": BOB,
-            "resource_type": "invalid",
-        })
+        resp = client.post(
+            "/api/shares",
+            headers=auth(ALICE),
+            json={
+                "shared_with_id": BOB,
+                "resource_type": "invalid",
+            },
+        )
         assert resp.status_code == 400
 
     def test_vinyl_edit_not_allowed(self, client):
         self._make_friends(client, ALICE, BOB)
-        resp = client.post("/api/shares", headers=auth(ALICE), json={
-            "shared_with_id": BOB,
-            "resource_type": "vinyl_library",
-            "permission": "edit",
-        })
+        resp = client.post(
+            "/api/shares",
+            headers=auth(ALICE),
+            json={
+                "shared_with_id": BOB,
+                "resource_type": "vinyl_library",
+                "permission": "edit",
+            },
+        )
         assert resp.status_code == 400
 
     def test_accept_share(self, client):
         self._make_friends(client, ALICE, BOB)
 
-        resp = client.post("/api/shares", headers=auth(ALICE), json={
-            "shared_with_id": BOB,
-            "resource_type": "vinyl_library",
-        })
+        resp = client.post(
+            "/api/shares",
+            headers=auth(ALICE),
+            json={
+                "shared_with_id": BOB,
+                "resource_type": "vinyl_library",
+            },
+        )
         sid = resp.get_json()["id"]
 
         resp = client.post(f"/api/shares/{sid}/accept", headers=auth(BOB))
@@ -397,10 +427,14 @@ class TestShares:
     def test_only_recipient_can_accept(self, client):
         self._make_friends(client, ALICE, BOB)
 
-        resp = client.post("/api/shares", headers=auth(ALICE), json={
-            "shared_with_id": BOB,
-            "resource_type": "vinyl_library",
-        })
+        resp = client.post(
+            "/api/shares",
+            headers=auth(ALICE),
+            json={
+                "shared_with_id": BOB,
+                "resource_type": "vinyl_library",
+            },
+        )
         sid = resp.get_json()["id"]
 
         resp = client.post(f"/api/shares/{sid}/accept", headers=auth(ALICE))
@@ -409,10 +443,14 @@ class TestShares:
     def test_decline_share(self, client):
         self._make_friends(client, ALICE, BOB)
 
-        resp = client.post("/api/shares", headers=auth(ALICE), json={
-            "shared_with_id": BOB,
-            "resource_type": "vinyl_library",
-        })
+        resp = client.post(
+            "/api/shares",
+            headers=auth(ALICE),
+            json={
+                "shared_with_id": BOB,
+                "resource_type": "vinyl_library",
+            },
+        )
         sid = resp.get_json()["id"]
 
         resp = client.post(f"/api/shares/{sid}/decline", headers=auth(BOB))
@@ -422,10 +460,14 @@ class TestShares:
     def test_revoke_share(self, client):
         self._make_friends(client, ALICE, BOB)
 
-        resp = client.post("/api/shares", headers=auth(ALICE), json={
-            "shared_with_id": BOB,
-            "resource_type": "vinyl_library",
-        })
+        resp = client.post(
+            "/api/shares",
+            headers=auth(ALICE),
+            json={
+                "shared_with_id": BOB,
+                "resource_type": "vinyl_library",
+            },
+        )
         sid = resp.get_json()["id"]
         client.post(f"/api/shares/{sid}/accept", headers=auth(BOB))
 
@@ -435,10 +477,14 @@ class TestShares:
     def test_list_shares(self, client):
         self._make_friends(client, ALICE, BOB)
 
-        client.post("/api/shares", headers=auth(ALICE), json={
-            "shared_with_id": BOB,
-            "resource_type": "vinyl_library",
-        })
+        client.post(
+            "/api/shares",
+            headers=auth(ALICE),
+            json={
+                "shared_with_id": BOB,
+                "resource_type": "vinyl_library",
+            },
+        )
 
         resp = client.get("/api/shares", headers=auth(ALICE))
         assert resp.status_code == 200
@@ -453,10 +499,14 @@ class TestShares:
 
     def test_list_received_shares(self, client):
         self._make_friends(client, ALICE, BOB)
-        client.post("/api/shares", headers=auth(ALICE), json={
-            "shared_with_id": BOB,
-            "resource_type": "vinyl_library",
-        })
+        client.post(
+            "/api/shares",
+            headers=auth(ALICE),
+            json={
+                "shared_with_id": BOB,
+                "resource_type": "vinyl_library",
+            },
+        )
 
         resp = client.get("/api/shares/received", headers=auth(BOB))
         assert resp.status_code == 200
@@ -464,25 +514,45 @@ class TestShares:
 
     def test_duplicate_share_rejected(self, client):
         self._make_friends(client, ALICE, BOB)
-        client.post("/api/shares", headers=auth(ALICE), json={
-            "shared_with_id": BOB, "resource_type": "vinyl_library",
-        })
-        resp = client.post("/api/shares", headers=auth(ALICE), json={
-            "shared_with_id": BOB, "resource_type": "vinyl_library",
-        })
+        client.post(
+            "/api/shares",
+            headers=auth(ALICE),
+            json={
+                "shared_with_id": BOB,
+                "resource_type": "vinyl_library",
+            },
+        )
+        resp = client.post(
+            "/api/shares",
+            headers=auth(ALICE),
+            json={
+                "shared_with_id": BOB,
+                "resource_type": "vinyl_library",
+            },
+        )
         assert resp.status_code == 409
 
     def test_reshare_after_revoke_reactivates(self, client):
         self._make_friends(client, ALICE, BOB)
-        first = client.post("/api/shares", headers=auth(ALICE), json={
-            "shared_with_id": BOB, "resource_type": "vinyl_library",
-        }).get_json()
+        first = client.post(
+            "/api/shares",
+            headers=auth(ALICE),
+            json={
+                "shared_with_id": BOB,
+                "resource_type": "vinyl_library",
+            },
+        ).get_json()
 
         client.delete(f"/api/shares/{first['id']}", headers=auth(ALICE))
 
-        again = client.post("/api/shares", headers=auth(ALICE), json={
-            "shared_with_id": BOB, "resource_type": "vinyl_library",
-        })
+        again = client.post(
+            "/api/shares",
+            headers=auth(ALICE),
+            json={
+                "shared_with_id": BOB,
+                "resource_type": "vinyl_library",
+            },
+        )
         assert again.status_code == 201
         payload = again.get_json()
         assert payload["id"] == first["id"]
@@ -491,9 +561,14 @@ class TestShares:
     def test_unfriending_revokes_shares(self, client):
         fid = self._make_friends(client, ALICE, BOB)
 
-        resp = client.post("/api/shares", headers=auth(ALICE), json={
-            "shared_with_id": BOB, "resource_type": "vinyl_library",
-        })
+        resp = client.post(
+            "/api/shares",
+            headers=auth(ALICE),
+            json={
+                "shared_with_id": BOB,
+                "resource_type": "vinyl_library",
+            },
+        )
         sid = resp.get_json()["id"]
         client.post(f"/api/shares/{sid}/accept", headers=auth(BOB))
 
@@ -521,20 +596,28 @@ class TestVinylSharing:
         client.post(f"/api/friends/{fid}/accept", headers=auth(BOB))
 
         # Alice creates a vinyl record
-        resp = client.post("/api/vinyl", headers=auth(ALICE), json={
-            "artist": "Pink Floyd",
-            "album_title": "The Dark Side of the Moon",
-            "release_year": 1973,
-            "genre": ["Progressive Rock"],
-        })
+        resp = client.post(
+            "/api/vinyl",
+            headers=auth(ALICE),
+            json={
+                "artist": "Pink Floyd",
+                "album_title": "The Dark Side of the Moon",
+                "release_year": 1973,
+                "genre": ["Progressive Rock"],
+            },
+        )
         assert resp.status_code == 201
         record_id = resp.get_json()["id"]
 
         # Alice shares vinyl library with Bob
-        resp = client.post("/api/shares", headers=auth(ALICE), json={
-            "shared_with_id": BOB,
-            "resource_type": "vinyl_library",
-        })
+        resp = client.post(
+            "/api/shares",
+            headers=auth(ALICE),
+            json={
+                "shared_with_id": BOB,
+                "resource_type": "vinyl_library",
+            },
+        )
         share_id = resp.get_json()["id"]
         client.post(f"/api/shares/{share_id}/accept", headers=auth(BOB))
 
@@ -574,9 +657,13 @@ class TestVinylSharing:
         record_id, _ = self._setup_vinyl_share(client)
 
         # Bob cannot update
-        resp = client.put(f"/api/vinyl/{record_id}", headers=auth(BOB), json={
-            "artist": "Hacked",
-        })
+        resp = client.put(
+            f"/api/vinyl/{record_id}",
+            headers=auth(BOB),
+            json={
+                "artist": "Hacked",
+            },
+        )
         # Should return 404 because the record doesn't belong to Bob
         assert resp.status_code == 404
 
@@ -589,9 +676,14 @@ class TestVinylSharing:
         client.get("/api/profile", headers=auth(BOB))
 
         # Alice creates a record
-        client.post("/api/vinyl", headers=auth(ALICE), json={
-            "artist": "Pink Floyd", "album_title": "DSOTM",
-        })
+        client.post(
+            "/api/vinyl",
+            headers=auth(ALICE),
+            json={
+                "artist": "Pink Floyd",
+                "album_title": "DSOTM",
+            },
+        )
 
         # Bob tries without share
         resp = client.get(f"/api/vinyl?owner={ALICE}", headers=auth(BOB))
@@ -604,14 +696,24 @@ class TestVinylSharing:
         fid = resp.get_json()["id"]
         client.post(f"/api/friends/{fid}/accept", headers=auth(BOB))
 
-        client.post("/api/vinyl", headers=auth(ALICE), json={
-            "artist": "Pink Floyd", "album_title": "DSOTM",
-        })
+        client.post(
+            "/api/vinyl",
+            headers=auth(ALICE),
+            json={
+                "artist": "Pink Floyd",
+                "album_title": "DSOTM",
+            },
+        )
 
         # Create share but do NOT accept
-        client.post("/api/shares", headers=auth(ALICE), json={
-            "shared_with_id": BOB, "resource_type": "vinyl_library",
-        })
+        client.post(
+            "/api/shares",
+            headers=auth(ALICE),
+            json={
+                "shared_with_id": BOB,
+                "resource_type": "vinyl_library",
+            },
+        )
 
         resp = client.get(f"/api/vinyl?owner={ALICE}", headers=auth(BOB))
         assert resp.status_code == 403
@@ -632,9 +734,14 @@ class TestVinylSharing:
 
     def test_own_vinyl_unchanged(self, client):
         """Existing single-user vinyl flows continue to work."""
-        resp = client.post("/api/vinyl", headers=auth(ALICE), json={
-            "artist": "Led Zeppelin", "album_title": "IV",
-        })
+        resp = client.post(
+            "/api/vinyl",
+            headers=auth(ALICE),
+            json={
+                "artist": "Led Zeppelin",
+                "album_title": "IV",
+            },
+        )
         assert resp.status_code == 201
 
         resp = client.get("/api/vinyl", headers=auth(ALICE))
@@ -656,11 +763,15 @@ class TestMealCalendarSharing:
         fid = resp.get_json()["id"]
         client.post(f"/api/friends/{fid}/accept", headers=auth(BOB))
 
-        resp = client.post("/api/shares", headers=auth(ALICE), json={
-            "shared_with_id": BOB,
-            "resource_type": "meal_calendar",
-            "permission": permission,
-        })
+        resp = client.post(
+            "/api/shares",
+            headers=auth(ALICE),
+            json={
+                "shared_with_id": BOB,
+                "resource_type": "meal_calendar",
+                "permission": permission,
+            },
+        )
         share_id = resp.get_json()["id"]
         client.post(f"/api/shares/{share_id}/accept", headers=auth(BOB))
         return share_id
@@ -689,6 +800,39 @@ class TestMealCalendarSharing:
         )
         assert resp.status_code == 200
         assert len(resp.get_json()["meals"]) >= 1
+
+    def test_editor_private_meals_do_not_leak_to_viewer(self, client, app):
+        """An editor's personal meals must not appear on the owner's calendar."""
+        self._setup_meal_share(client, app, "edit")
+
+        client.get("/api/profile", headers=auth(CHARLIE))
+        resp = client.post("/api/friends/request", headers=auth(ALICE), json={"user_id": CHARLIE})
+        fid = resp.get_json()["id"]
+        client.post(f"/api/friends/{fid}/accept", headers=auth(CHARLIE))
+        resp = client.post(
+            "/api/shares",
+            headers=auth(ALICE),
+            json={
+                "shared_with_id": CHARLIE,
+                "resource_type": "meal_calendar",
+                "permission": "view",
+            },
+        )
+        share_id = resp.get_json()["id"]
+        client.post(f"/api/shares/{share_id}/accept", headers=auth(CHARLIE))
+
+        _create_meal(app, ALICE, transcription="Alice calendar meal")
+        _create_meal(app, BOB, transcription="Bob private diary meal")
+
+        resp = client.get(
+            f"/api/meals?start_date=2026-02-01&end_date=2026-02-28&calendar_owner={ALICE}",
+            headers=auth(CHARLIE),
+        )
+
+        assert resp.status_code == 200
+        transcriptions = [meal["transcription"] for meal in resp.get_json()["meals"]]
+        assert "Alice calendar meal" in transcriptions
+        assert "Bob private diary meal" not in transcriptions
 
     def test_no_access_without_share(self, client, app):
         client.get("/api/profile", headers=auth(ALICE))
@@ -730,9 +874,14 @@ class TestPermissionEdgeCases:
         client.post(f"/api/friends/{fid}/accept", headers=auth(BOB))
 
         # Share with Bob only
-        resp = client.post("/api/shares", headers=auth(ALICE), json={
-            "shared_with_id": BOB, "resource_type": "vinyl_library",
-        })
+        resp = client.post(
+            "/api/shares",
+            headers=auth(ALICE),
+            json={
+                "shared_with_id": BOB,
+                "resource_type": "vinyl_library",
+            },
+        )
         sid = resp.get_json()["id"]
         client.post(f"/api/shares/{sid}/accept", headers=auth(BOB))
 
@@ -742,9 +891,14 @@ class TestPermissionEdgeCases:
 
     def test_owner_always_has_access_via_owner_param(self, client):
         """Using ?owner=self should work (backward compat)."""
-        client.post("/api/vinyl", headers=auth(ALICE), json={
-            "artist": "Test", "album_title": "Test",
-        })
+        client.post(
+            "/api/vinyl",
+            headers=auth(ALICE),
+            json={
+                "artist": "Test",
+                "album_title": "Test",
+            },
+        )
 
         resp = client.get(f"/api/vinyl?owner={ALICE}", headers=auth(ALICE))
         assert resp.status_code == 200
@@ -758,11 +912,15 @@ class TestPermissionEdgeCases:
         fid = resp.get_json()["id"]
         client.post(f"/api/friends/{fid}/accept", headers=auth(BOB))
 
-        resp = client.post("/api/shares", headers=auth(ALICE), json={
-            "shared_with_id": BOB,
-            "resource_type": "meal_calendar",
-            "permission": "view",
-        })
+        resp = client.post(
+            "/api/shares",
+            headers=auth(ALICE),
+            json={
+                "shared_with_id": BOB,
+                "resource_type": "meal_calendar",
+                "permission": "view",
+            },
+        )
         sid = resp.get_json()["id"]
         client.post(f"/api/shares/{sid}/accept", headers=auth(BOB))
 
@@ -791,11 +949,15 @@ class TestPermissionEdgeCases:
         fid = resp.get_json()["id"]
         client.post(f"/api/friends/{fid}/accept", headers=auth(BOB))
 
-        resp = client.post("/api/shares", headers=auth(ALICE), json={
-            "shared_with_id": BOB,
-            "resource_type": "meal_calendar",
-            "permission": "edit",
-        })
+        resp = client.post(
+            "/api/shares",
+            headers=auth(ALICE),
+            json={
+                "shared_with_id": BOB,
+                "resource_type": "meal_calendar",
+                "permission": "edit",
+            },
+        )
         sid = resp.get_json()["id"]
         client.post(f"/api/shares/{sid}/accept", headers=auth(BOB))
 
@@ -926,6 +1088,7 @@ class TestProfileEnhancements:
     def test_avatar_upload(self, app, client, monkeypatch):
         """PUT /profile/avatar stores avatar and returns presigned URL."""
         from app.config import Config
+
         monkeypatch.setattr(Config, "S3_BUCKET", "test-bucket")
 
         uploaded = {}
@@ -939,6 +1102,7 @@ class TestProfileEnhancements:
             return f"https://s3.example.com/{storage_key}?signed=1"
 
         from app.services import s3_avatar
+
         monkeypatch.setattr(s3_avatar, "upload_avatar", fake_upload)
         monkeypatch.setattr(s3_avatar, "presign_get_avatar", fake_presign)
         monkeypatch.setattr(s3_avatar, "s3_available", lambda: True)
@@ -946,6 +1110,7 @@ class TestProfileEnhancements:
         client.get("/api/profile", headers=auth(ALICE))
 
         import io
+
         data = io.BytesIO(b"\xff\xd8\xff\xe0" + b"\x00" * 100)  # fake JPEG
         resp = client.put(
             "/api/profile/avatar",
@@ -962,14 +1127,17 @@ class TestProfileEnhancements:
     def test_avatar_upload_too_large(self, app, client, monkeypatch):
         """1MB+ avatar returns 413."""
         from app.config import Config
+
         monkeypatch.setattr(Config, "S3_BUCKET", "test-bucket")
 
         from app.services import s3_avatar
+
         monkeypatch.setattr(s3_avatar, "s3_available", lambda: True)
 
         client.get("/api/profile", headers=auth(ALICE))
 
         import io
+
         big_data = io.BytesIO(b"\x00" * (1024 * 1024 + 1))
         resp = client.put(
             "/api/profile/avatar",
@@ -983,14 +1151,17 @@ class TestProfileEnhancements:
     def test_avatar_upload_wrong_mime(self, app, client, monkeypatch):
         """Non-image MIME returns 400."""
         from app.config import Config
+
         monkeypatch.setattr(Config, "S3_BUCKET", "test-bucket")
 
         from app.services import s3_avatar
+
         monkeypatch.setattr(s3_avatar, "s3_available", lambda: True)
 
         client.get("/api/profile", headers=auth(ALICE))
 
         import io
+
         data = io.BytesIO(b"not an image")
         resp = client.put(
             "/api/profile/avatar",
@@ -1003,15 +1174,18 @@ class TestProfileEnhancements:
     def test_avatar_upload_rejects_spoofed_content_type(self, app, client, monkeypatch):
         """A declared image type that disagrees with the bytes is rejected."""
         from app.config import Config
+
         monkeypatch.setattr(Config, "S3_BUCKET", "test-bucket")
 
         from app.services import s3_avatar
+
         monkeypatch.setattr(s3_avatar, "s3_available", lambda: True)
         monkeypatch.setattr(s3_avatar, "upload_avatar", lambda **kw: None)
 
         client.get("/api/profile", headers=auth(ALICE))
 
         import io
+
         data = io.BytesIO(b"<html><script>alert(1)</script></html>")
         resp = client.put(
             "/api/profile/avatar",
@@ -1025,11 +1199,15 @@ class TestProfileEnhancements:
     def test_avatar_delete(self, app, client, monkeypatch):
         """DELETE /profile/avatar clears avatar."""
         from app.config import Config
+
         monkeypatch.setattr(Config, "S3_BUCKET", "test-bucket")
 
         from app.services import s3_avatar
+
         monkeypatch.setattr(s3_avatar, "upload_avatar", lambda **kw: None)
-        monkeypatch.setattr(s3_avatar, "presign_get_avatar", lambda **kw: "https://example.com/avatar")
+        monkeypatch.setattr(
+            s3_avatar, "presign_get_avatar", lambda **kw: "https://example.com/avatar"
+        )
         monkeypatch.setattr(s3_avatar, "delete_avatar", lambda **kw: None)
         monkeypatch.setattr(s3_avatar, "s3_available", lambda: True)
 
@@ -1037,6 +1215,7 @@ class TestProfileEnhancements:
 
         # Upload first
         import io
+
         data = io.BytesIO(b"\xff\xd8\xff\xe0" + b"\x00" * 100)
         client.put(
             "/api/profile/avatar",
@@ -1053,16 +1232,21 @@ class TestProfileEnhancements:
     def test_avatar_url_in_response(self, app, client, monkeypatch):
         """Profile response has presigned avatar URL when avatar exists."""
         from app.config import Config
+
         monkeypatch.setattr(Config, "S3_BUCKET", "test-bucket")
 
         from app.services import s3_avatar
+
         monkeypatch.setattr(s3_avatar, "upload_avatar", lambda **kw: None)
-        monkeypatch.setattr(s3_avatar, "presign_get_avatar", lambda **kw: "https://example.com/signed-avatar")
+        monkeypatch.setattr(
+            s3_avatar, "presign_get_avatar", lambda **kw: "https://example.com/signed-avatar"
+        )
         monkeypatch.setattr(s3_avatar, "s3_available", lambda: True)
 
         client.get("/api/profile", headers=auth(ALICE))
 
         import io
+
         data = io.BytesIO(b"\xff\xd8\xff\xe0" + b"\x00" * 100)
         client.put(
             "/api/profile/avatar",
@@ -1079,16 +1263,21 @@ class TestProfileEnhancements:
     def test_no_storage_key_leak(self, app, client, monkeypatch):
         """avatar_storage_key should not appear in JSON response."""
         from app.config import Config
+
         monkeypatch.setattr(Config, "S3_BUCKET", "test-bucket")
 
         from app.services import s3_avatar
+
         monkeypatch.setattr(s3_avatar, "upload_avatar", lambda **kw: None)
-        monkeypatch.setattr(s3_avatar, "presign_get_avatar", lambda **kw: "https://example.com/signed")
+        monkeypatch.setattr(
+            s3_avatar, "presign_get_avatar", lambda **kw: "https://example.com/signed"
+        )
         monkeypatch.setattr(s3_avatar, "s3_available", lambda: True)
 
         client.get("/api/profile", headers=auth(ALICE))
 
         import io
+
         data = io.BytesIO(b"\xff\xd8\xff\xe0" + b"\x00" * 100)
         client.put(
             "/api/profile/avatar",
@@ -1144,6 +1333,7 @@ class TestProfileEnhancements:
         assert u1 != u2
         # Both should be valid per the regex
         import re
+
         pattern = re.compile(r"^[a-z0-9][a-z0-9_.]{1,28}[a-z0-9]$")
         assert pattern.match(u1), f"Invalid username: {u1}"
         assert pattern.match(u2), f"Invalid username: {u2}"
@@ -1151,11 +1341,15 @@ class TestProfileEnhancements:
     def test_friend_list_has_avatar_url(self, app, client, monkeypatch):
         """After user A uploads avatar, user B's friend list shows A's avatar_url."""
         from app.config import Config
+
         monkeypatch.setattr(Config, "S3_BUCKET", "test-bucket")
 
         from app.services import s3_avatar
+
         monkeypatch.setattr(s3_avatar, "upload_avatar", lambda **kw: None)
-        monkeypatch.setattr(s3_avatar, "presign_get_avatar", lambda **kw: "https://example.com/alice-avatar")
+        monkeypatch.setattr(
+            s3_avatar, "presign_get_avatar", lambda **kw: "https://example.com/alice-avatar"
+        )
         monkeypatch.setattr(s3_avatar, "s3_available", lambda: True)
 
         client.get("/api/profile", headers=auth(ALICE))
@@ -1163,6 +1357,7 @@ class TestProfileEnhancements:
 
         # Alice uploads avatar
         import io
+
         data = io.BytesIO(b"\xff\xd8\xff\xe0" + b"\x00" * 100)
         client.put(
             "/api/profile/avatar",

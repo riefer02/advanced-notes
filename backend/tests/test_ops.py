@@ -160,9 +160,7 @@ def test_problem_report_triage_flow(app):
     assert updated.status_code == 200
     assert updated.get_json()["status"] == "resolved"
 
-    open_only = app.test_client().get(
-        "/api/admin/reports?status=new", headers=_admin_headers()
-    )
+    open_only = app.test_client().get("/api/admin/reports?status=new", headers=_admin_headers())
     assert open_only.get_json()["total"] == 0
 
 
@@ -200,11 +198,7 @@ def test_outbox_retry_requeues_failed_and_reclaims_stuck(app):
     from app.database import EmailOutbox
 
     with svc.storage._session_scope() as session:
-        row = (
-            session.query(EmailOutbox)
-            .filter(EmailOutbox.id == stuck_claim[0]["id"])
-            .one()
-        )
+        row = session.query(EmailOutbox).filter(EmailOutbox.id == stuck_claim[0]["id"]).one()
         row.claimed_at = datetime.utcnow() - timedelta(minutes=10)
 
     response = app.test_client().post(
@@ -282,3 +276,27 @@ def test_ops_digest_reports_recent_errors(app, monkeypatch):
     assert outbox["counts"]["pending"] == 1
     # Deduped per day when the worker calls it repeatedly.
     assert email.maybe_enqueue_ops_digest() is False
+
+
+def test_failed_outbox_degrades_readiness(app):
+    svc = app.extensions["services"]
+    svc.storage.enqueue_email(
+        dedupe_key="failed:health",
+        to_address="admin@example.com",
+        subject="failed",
+        body="body",
+    )
+    claimed = svc.storage.claim_due_emails()
+    svc.storage.mark_email_failed(claimed[0]["id"], "smtp down", max_attempts=1)
+
+    response = app.test_client().get("/api/health/ready")
+
+    assert response.status_code == 503
+    assert response.get_json()["components"]["outbox"]["status"] == "failed"
+
+
+def test_request_id_is_echoed(app):
+    response = app.test_client().get("/api/health", headers={"X-Request-ID": "review-123"})
+
+    assert response.status_code == 200
+    assert response.headers["X-Request-ID"] == "review-123"

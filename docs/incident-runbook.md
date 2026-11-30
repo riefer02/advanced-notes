@@ -1,7 +1,7 @@
 # Incident Runbook
 
 **Audience:** Andrew (administrator)
-**Last updated:** 2026-11-10
+**Last updated:** 2026-11-29
 
 The goal is a five-minute answer to: **is this a total outage, a database problem,
 an upstream provider problem, or one broken feature?**
@@ -13,7 +13,7 @@ an upstream provider problem, or one broken feature?**
 | Signal | Likely meaning | First check |
 |---|---|---|
 | External uptime monitor fires | Total outage, bad deploy, or DB down | Railway deploy status + `/api/health/ready` |
-| Sentry alert (once enabled) | A specific exception is spiking | Sentry issue → release → `/admin` |
+| Sentry alert (if `SENTRY_DSN` is set) | A specific exception is spiking | Sentry issue → release → `/admin` |
 | Daily ops digest | Errors, failed emails, or new reports | `/admin` |
 | User emails / feedback | Feature-level breakage | `/admin/reports` + `/admin/ops/events` |
 
@@ -25,6 +25,17 @@ GET https://<backend-domain>/api/health/ready
 ```
 
 Expect `200` normally, `503` when degraded. Alert after 2 consecutive failures.
+
+**Configured 2026-11-29 (Checkly, Hobby):**
+
+| Monitor | URL | Frequency | Alerts |
+|---|---|---|---|
+| Chisos API readiness | `https://api.chisos.xyz/api/health/ready` (status 200) | 1 min | Email to admin on fail + recover |
+| Chisos frontend | `https://chisos.xyz/` (status 200) | 1 min | Email to admin on fail + recover |
+
+The email channel is set to auto-subscribe newly created checks. If a deploy makes
+readiness flap, check Railway's deploy status first; readiness fails on `503` from
+the database, stale outbox, or a stale email-worker heartbeat.
 
 ---
 
@@ -96,7 +107,7 @@ Do not start changing code until you can name which component is down.
 - **Do:**
   1. Do not retry blindly. Read the Alembic error.
   2. Verify locally: `DATABASE_URL=sqlite:///... alembic upgrade head`.
-  3. Check for a lock timeout (60s advisory lock) caused by another replica still migrating.
+  3. Check for a lock timeout (300s advisory lock) caused by another replica still migrating.
   4. Roll back the deploy; fix the migration; ship separately.
   5. Destructive migrations require a fresh backup and a tested downgrade.
 
@@ -110,16 +121,30 @@ Do not start changing code until you can name which component is down.
 
 ---
 
-## 4. Backups (not yet verified)
+## 4. Backups (stub only — not scheduled)
 
 Until a restore drill passes, **assume there is no backup**.
 
-Planned target:
-- Nightly `pg_dump --format=custom` to S3 with 30-day lifecycle.
-- Restore into a staging database monthly.
-- Record the restore time and row counts in `docs/roadmap.md`.
+`scripts/backup_postgres.sh` is a manual escape hatch, not a backup system. It
+prints a `pg_dump --format=custom` plan by default and only executes with
+`--run`:
 
-Never run a destructive migration before this exists.
+```bash
+DATABASE_URL=postgres://... BACKUP_S3_URI=s3://bucket/chisos \
+  ./scripts/backup_postgres.sh --run
+```
+
+It is **not** scheduled and has **not** been restore-tested. The pro move is a
+dedicated Railway cron service (postgres:18 image) writing to a versioned S3
+bucket with 30–90 day lifecycle. Until then:
+
+- Take a manual dump before every migration deploy.
+- Restore into a scratch database monthly:
+  `pg_restore --clean --if-exists --no-owner --no-acl -d "$SCRATCH_DATABASE_URL" <file>.dump`
+- Record the restore time and row counts for `notes`, `meals`, `vinyl_records`,
+  and `analytics_events` in `docs/roadmap.md`.
+
+Never run a destructive migration before a restore drill passes.
 
 ---
 

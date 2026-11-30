@@ -138,7 +138,9 @@ class SharingStorageMixin:
                 > 0
             )
 
-    def search_user_profiles(self, query: str, *, limit: int = 20, exclude_user_id: str | None = None) -> list[UserProfileDTO]:
+    def search_user_profiles(
+        self, query: str, *, limit: int = 20, exclude_user_id: str | None = None
+    ) -> list[UserProfileDTO]:
         with self._session_scope() as session:
             like = f"%{query}%"
             q = session.query(UserProfileORM).filter(
@@ -159,9 +161,7 @@ class SharingStorageMixin:
             return {}
         with self._session_scope() as session:
             profiles = (
-                session.query(UserProfileORM)
-                .filter(UserProfileORM.user_id.in_(user_ids))
-                .all()
+                session.query(UserProfileORM).filter(UserProfileORM.user_id.in_(user_ids)).all()
             )
             return {p.user_id: self._profile_to_dto(p) for p in profiles}
 
@@ -220,9 +220,7 @@ class SharingStorageMixin:
                     session.flush()
             except IntegrityError:
                 friendship = (
-                    session.query(FriendshipORM)
-                    .filter(FriendshipORM.pair_key == pair_key)
-                    .one()
+                    session.query(FriendshipORM).filter(FriendshipORM.pair_key == pair_key).one()
                 )
             return self._friendship_to_dto(friendship)
 
@@ -389,12 +387,20 @@ class SharingStorageMixin:
 
     def get_resource_share(self, share_id: str) -> ResourceShareDTO | None:
         with self._session_scope() as session:
-            s = session.query(ResourceShareORM).filter(ResourceShareORM.id == share_id).one_or_none()
+            s = (
+                session.query(ResourceShareORM)
+                .filter(ResourceShareORM.id == share_id)
+                .one_or_none()
+            )
             return self._share_to_dto(s) if s else None
 
     def update_share_status(self, share_id: str, status: str) -> ResourceShareDTO | None:
         with self._session_scope() as session:
-            s = session.query(ResourceShareORM).filter(ResourceShareORM.id == share_id).one_or_none()
+            s = (
+                session.query(ResourceShareORM)
+                .filter(ResourceShareORM.id == share_id)
+                .one_or_none()
+            )
             if not s:
                 return None
             s.status = status
@@ -412,7 +418,9 @@ class SharingStorageMixin:
             )
             return [self._share_to_dto(s) for s in shares]
 
-    def list_shares_as_recipient(self, user_id: str, *, status: str | None = None) -> list[ResourceShareDTO]:
+    def list_shares_as_recipient(
+        self, user_id: str, *, status: str | None = None
+    ) -> list[ResourceShareDTO]:
         with self._session_scope() as session:
             q = session.query(ResourceShareORM).filter(ResourceShareORM.shared_with_id == user_id)
             if status:
@@ -469,19 +477,13 @@ class SharingStorageMixin:
             return s is not None
 
     def get_calendar_member_ids(self, owner_id: str) -> list[str]:
-        with self._session_scope() as session:
-            shares = (
-                session.query(ResourceShareORM)
-                .filter(
-                    ResourceShareORM.owner_id == owner_id,
-                    ResourceShareORM.resource_type == "meal_calendar",
-                    ResourceShareORM.status == "accepted",
-                    ResourceShareORM.permission == "edit",
-                    ResourceShareORM.resource_key == "",
-                )
-                .all()
-            )
-            return [owner_id] + [s.shared_with_id for s in shares]
+        """Return whose meals may appear on a shared calendar.
+
+        Meals added through a shared calendar are saved under the calendar
+        owner (``routes/meals.py``), so only the owner belongs here. Including
+        editors would expose their private meal history to every viewer.
+        """
+        return [owner_id]
 
     def revoke_shares_between(self, user_a: str, user_b: str) -> int:
         with self._session_scope() as session:
@@ -489,8 +491,10 @@ class SharingStorageMixin:
                 session.query(ResourceShareORM)
                 .filter(
                     or_(
-                        (ResourceShareORM.owner_id == user_a) & (ResourceShareORM.shared_with_id == user_b),
-                        (ResourceShareORM.owner_id == user_b) & (ResourceShareORM.shared_with_id == user_a),
+                        (ResourceShareORM.owner_id == user_a)
+                        & (ResourceShareORM.shared_with_id == user_b),
+                        (ResourceShareORM.owner_id == user_b)
+                        & (ResourceShareORM.shared_with_id == user_a),
                     )
                 )
                 .all()

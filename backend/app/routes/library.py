@@ -37,12 +37,20 @@ def get_library():
         if kind and kind not in _KINDS:
             return api_error("'type' must be note, meal, vinyl, or todo", 400)
 
+        query = (request.args.get("q") or "").strip()
+        if len(query) > 200:
+            return api_error("'q' must be 200 characters or less", 400)
+
         items: list[dict] = []
         counts = {"note": 0, "meal": 0, "vinyl": 0, "todo": 0}
         has_more = False
 
         if not kind or kind == "note":
-            notes = svc.storage.list_notes(user_id, limit=limit)
+            notes = (
+                [hit.note for hit in svc.storage.search_notes(user_id, query, limit=limit)]
+                if query
+                else svc.storage.list_notes(user_id, limit=limit)
+            )
             counts["note"] = len(notes)
             has_more = has_more or len(notes) >= limit
             for note in notes:
@@ -56,11 +64,15 @@ def get_library():
                 )
 
         if not kind or kind == "meal":
-            meals = svc.storage.list_meals_by_date_range(
-                user_id,
-                start_date="1900-01-01",
-                end_date="2100-12-31",
-                limit=limit,
+            meals = (
+                svc.storage.search_meals(user_id, query, limit=limit)
+                if query
+                else svc.storage.list_meals_by_date_range(
+                    user_id,
+                    start_date="1900-01-01",
+                    end_date="2100-12-31",
+                    limit=limit,
+                )
             )
             counts["meal"] = len(meals)
             has_more = has_more or len(meals) >= limit
@@ -75,7 +87,7 @@ def get_library():
                 )
 
         if not kind or kind == "vinyl":
-            records = svc.storage.list_vinyl_records(user_id, limit=limit)
+            records = svc.storage.list_vinyl_records(user_id, limit=limit, search=query or None)
             counts["vinyl"] = len(records)
             has_more = has_more or len(records) >= limit
             for record in records:
@@ -94,6 +106,14 @@ def get_library():
                 for todo in svc.storage.list_todos(user_id, limit=limit)
                 if todo.status != "suggested"
             ]
+            if query:
+                needle = query.lower()
+                todos = [
+                    todo
+                    for todo in todos
+                    if needle in (todo.title or "").lower()
+                    or needle in (todo.description or "").lower()
+                ]
             counts["todo"] = len(todos)
             has_more = has_more or len(todos) >= limit
             for todo in todos:

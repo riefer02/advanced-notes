@@ -25,6 +25,8 @@ class _FakeResponse:
 def _reset_jwks_cache(monkeypatch):
     monkeypatch.setattr(auth_module, "_jwks_cache", None)
     monkeypatch.setattr(auth_module, "_jwks_cache_expires_at", 0.0)
+    monkeypatch.setattr(auth_module, "_jwks_last_forced_refresh_at", 0.0)
+    monkeypatch.setattr(auth_module, "_unknown_kids", {})
 
 
 @pytest.fixture()
@@ -118,15 +120,44 @@ def test_unknown_kid_forces_a_refresh(monkeypatch):
     assert len(calls) == 2
 
 
+def test_unknown_kids_are_negative_cached_and_throttled(monkeypatch):
+    """A forged kid must not trigger one Clerk fetch per request."""
+    calls = []
+
+    def fake_get(url, timeout):  # noqa: ANN001, ARG001
+        calls.append(url)
+        return _FakeResponse({"keys": [{"kid": "known"}]})
+
+    class _FakeJwt:
+        @staticmethod
+        def get_unverified_header(token):  # noqa: ANN001
+            return {"kid": token}
+
+        @staticmethod
+        def decode(token, key, **kwargs):  # noqa: ANN001, ARG004
+            return {"sub": "user-1"}
+
+    monkeypatch.setattr(auth_module.requests, "get", fake_get)
+    monkeypatch.setattr(auth_module, "jwt", _FakeJwt)
+
+    for index in range(5):
+        assert verify_clerk_token(f"bogus-{index}") is None
+
+    # One initial cache load plus one forced refresh; the rest are throttled.
+    assert len(calls) <= 2
+
+    before = len(calls)
+    assert verify_clerk_token("bogus-0") is None
+    assert len(calls) == before
+
+
 def test_require_auth_returns_503_when_jwks_unavailable(app, monkeypatch):
     def boom(token):  # noqa: ANN001, ARG001
         raise JWKSUnavailableError("idp down")
 
     monkeypatch.setattr(auth_module, "verify_clerk_token", boom)
 
-    resp = app.test_client().get(
-        "/protected", headers={"Authorization": "Bearer token"}
-    )
+    resp = app.test_client().get("/protected", headers={"Authorization": "Bearer token"})
 
     assert resp.status_code == 503
 
@@ -134,20 +165,14 @@ def test_require_auth_returns_503_when_jwks_unavailable(app, monkeypatch):
 def test_require_auth_rejects_token_without_sub(app, monkeypatch):
     monkeypatch.setattr(auth_module, "verify_clerk_token", lambda token: {"sub": None})
 
-    resp = app.test_client().get(
-        "/protected", headers={"Authorization": "Bearer token"}
-    )
+    resp = app.test_client().get("/protected", headers={"Authorization": "Bearer token"})
 
     assert resp.status_code == 401
 
 
 def test_require_auth_accepts_valid_token(app, monkeypatch):
-    monkeypatch.setattr(
-        auth_module, "verify_clerk_token", lambda token: {"sub": "user-1"}
-    )
+    monkeypatch.setattr(auth_module, "verify_clerk_token", lambda token: {"sub": "user-1"})
 
-    resp = app.test_client().get(
-        "/protected", headers={"Authorization": "Bearer token"}
-    )
+    resp = app.test_client().get("/protected", headers={"Authorization": "Bearer token"})
 
     assert resp.status_code == 200

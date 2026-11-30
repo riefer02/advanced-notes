@@ -38,6 +38,9 @@ def _route_template() -> str:
 
 
 def _safe_request_id() -> str:
+    existing = getattr(g, "request_id", None)
+    if existing:
+        return existing
     candidate = (request.headers.get("X-Request-ID") or "").strip()
     return candidate if _REQUEST_ID_RE.match(candidate) else str(uuid4())
 
@@ -139,9 +142,7 @@ def report_server_error(exc: Exception, *, status: int = 500) -> None:
     """
     route = _route_template()
     request_id = _safe_request_id()
-    traceback_text = "".join(
-        traceback.format_exception(type(exc), exc, exc.__traceback__)
-    )
+    traceback_text = "".join(traceback.format_exception(type(exc), exc, exc.__traceback__))
 
     logger.error(
         "Server error on %s %s [request_id=%s]",
@@ -226,7 +227,6 @@ def require_audio_clips(f):
         return f(*args, **kwargs)
 
     return decorated
-
 
 
 def require_quota(service_type: str):

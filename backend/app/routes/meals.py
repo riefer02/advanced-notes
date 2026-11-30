@@ -407,12 +407,14 @@ def list_meals():
                 offset=offset,
             )
 
-        return jsonify({
-            "meals": [m.model_dump() for m in meals],
-            "total": len(meals),
-            "limit": limit,
-            "offset": offset,
-        })
+        return jsonify(
+            {
+                "meals": [m.model_dump() for m in meals],
+                "total": len(meals),
+                "limit": limit,
+                "offset": offset,
+            }
+        )
 
     except Exception as e:
         return api_error_from_exception(e)
@@ -469,7 +471,9 @@ def get_meals_calendar():
             if not svc.storage.has_access(user_id, calendar_owner, "meal_calendar"):
                 return api_error("Not authorized to view this calendar", 403)
             member_ids = svc.storage.get_calendar_member_ids(calendar_owner)
-            calendar_data = svc.storage.get_meals_calendar_for_users(member_ids, year_int, month_int)
+            calendar_data = svc.storage.get_meals_calendar_for_users(
+                member_ids, year_int, month_int
+            )
         else:
             calendar_data = svc.storage.get_meals_calendar(user_id, year_int, month_int)
 
@@ -500,11 +504,11 @@ def get_meal(meal_id: str):
                 and calendar_owner != user_id
                 and svc.storage.has_access(user_id, calendar_owner, "meal_calendar")
             ):
-                    member_ids = svc.storage.get_calendar_member_ids(calendar_owner)
-                    for mid in member_ids:
-                        meal = svc.storage.get_meal_entry(mid, meal_id)
-                        if meal:
-                            break
+                member_ids = svc.storage.get_calendar_member_ids(calendar_owner)
+                for mid in member_ids:
+                    meal = svc.storage.get_meal_entry(mid, meal_id)
+                    if meal:
+                        break
 
         if not meal:
             return api_error("Meal not found", 404)
@@ -519,6 +523,8 @@ def get_meal(meal_id: str):
 @require_auth
 def update_meal(meal_id: str):
     """Update a meal entry."""
+    from datetime import date
+
     user_id = g.user_id
     svc = get_services()
 
@@ -527,13 +533,37 @@ def update_meal(meal_id: str):
         if not data:
             return api_error("No data provided", 400)
 
+        meal_type = data.get("meal_type")
+        if meal_type is not None:
+            meal_type = meal_type.strip().lower() if isinstance(meal_type, str) else ""
+            if meal_type not in _MEAL_TYPES:
+                return api_error("'meal_type' must be breakfast, lunch, dinner, or snack", 400)
+
+        meal_date = data.get("meal_date")
+        if meal_date is not None:
+            try:
+                meal_date = date.fromisoformat(str(meal_date).strip()).isoformat()
+            except ValueError:
+                return api_error("'meal_date' must be a valid ISO date (YYYY-MM-DD)", 400)
+
+        meal_time = data.get("meal_time")
+        if meal_time is not None:
+            try:
+                meal_time = _normalize_meal_time(meal_time)
+            except (TypeError, ValueError):
+                return api_error("'meal_time' must be a valid time (HH:MM)", 400)
+
+        transcription = data.get("transcription")
+        if transcription is not None and not isinstance(transcription, str):
+            return api_error("'transcription' must be a string", 400)
+
         success = svc.storage.update_meal_entry(
             user_id,
             meal_id,
-            meal_type=data.get("meal_type"),
-            meal_date=data.get("meal_date"),
-            meal_time=data.get("meal_time"),
-            transcription=data.get("transcription"),
+            meal_type=meal_type,
+            meal_date=meal_date,
+            meal_time=meal_time,
+            transcription=transcription,
         )
 
         if not success:
@@ -606,12 +636,19 @@ def update_meal_item(meal_id: str, item_id: str):
 
     try:
         data = request.get_json() or {}
+        name = data.get("name")
+        portion = data.get("portion")
+        if name is not None and not isinstance(name, str):
+            return api_error("'name' must be a string", 400)
+        if portion is not None and not isinstance(portion, str):
+            return api_error("'portion' must be a string", 400)
 
         item = svc.storage.update_meal_item(
             user_id,
             item_id,
-            name=data.get("name"),
-            portion=data.get("portion"),
+            name=name,
+            portion=portion,
+            meal_id=meal_id,
         )
 
         if not item:
@@ -631,7 +668,7 @@ def delete_meal_item(meal_id: str, item_id: str):
     svc = get_services()
 
     try:
-        success = svc.storage.delete_meal_item(user_id, item_id)
+        success = svc.storage.delete_meal_item(user_id, item_id, meal_id=meal_id)
 
         if not success:
             return api_error("Item not found", 404)

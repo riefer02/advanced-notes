@@ -14,12 +14,17 @@ from .query_planner import QueryPlan
 
 
 class AskAnswer(BaseModel):
-    answer_markdown: str = Field(
-        description="A helpful, well-structured answer in markdown."
+    answer_markdown: str = Field(description="A helpful, well-structured answer in markdown.")
+    cited_source_ids: list[str] = Field(
+        default_factory=list,
+        description=(
+            "List of source IDs that support the answer, using the provided "
+            "SOURCE_ID values (note:<id>, meal:<id>, vinyl:<id>)."
+        ),
     )
     cited_note_ids: list[str] = Field(
         default_factory=list,
-        description="List of note IDs that support the answer. Use only IDs from the provided notes.",
+        description="Legacy note-only citations; prefer cited_source_ids.",
     )
     followups: list[str] = Field(
         default_factory=list,
@@ -29,6 +34,7 @@ class AskAnswer(BaseModel):
 
 class TokenUsageInfo(BaseModel):
     """Token usage information from OpenAI API response."""
+
     prompt_tokens: int = 0
     completion_tokens: int = 0
     total_tokens: int = 0
@@ -36,15 +42,18 @@ class TokenUsageInfo(BaseModel):
 
 class AskResult(BaseModel):
     """Result of ask including usage info."""
+
     answer: AskAnswer
     usage: TokenUsageInfo | None = None
     model: str = ""
 
 
-class RetrievedNote(BaseModel):
-    note_id: str
+class RetrievedSource(BaseModel):
+    kind: str
+    source_id: str
     title: str
     updated_at: str
+    date: str | None = None
     tags: list[str]
     snippet: str
     score: float
@@ -62,9 +71,13 @@ class AskService:
         self.model = model or chat_model()
 
     def answer(
-        self, question: str, plan: QueryPlan, notes: list[RetrievedNote], return_usage: bool = False
+        self,
+        question: str,
+        plan: QueryPlan,
+        sources: list[RetrievedSource],
+        return_usage: bool = False,
     ) -> AskAnswer | AskResult:
-        prompt = self._build_prompt(question=question, plan=plan, notes=notes)
+        prompt = self._build_prompt(question=question, plan=plan, sources=sources)
         try:
             completion = self.client.beta.chat.completions.parse(
                 model=self.model,
@@ -72,8 +85,9 @@ class AskService:
                     {
                         "role": "system",
                         "content": (
-                            "You are a careful personal-notes assistant. "
-                            "Answer only from the provided notes, and cite sources by note_id. "
+                            "You are a careful personal-memory assistant. "
+                            "Answer only from the provided sources, and cite sources "
+                            "by their SOURCE_ID (note:<id>, meal:<id>, vinyl:<id>). "
                             "If information is missing, say so explicitly."
                         ),
                     },
@@ -106,25 +120,24 @@ class AskService:
             print(f"OpenAI API error during ask answer: {e}")
             raise
 
-    def _build_prompt(self, question: str, plan: QueryPlan, notes: list[RetrievedNote]) -> str:
-        notes_blocks = []
-        for n in notes:
-            notes_blocks.append(
+    def _build_prompt(self, question: str, plan: QueryPlan, sources: list[RetrievedSource]) -> str:
+        source_blocks = []
+        for source in sources:
+            source_blocks.append(
                 "\n".join(
                     [
-                        f"NOTE_ID: {n.note_id}",
-                        f"TITLE: {n.title}",
-                        f"UPDATED_AT: {n.updated_at}",
-                        f"TAGS: {', '.join(n.tags)}",
-                        f"SCORE: {n.score:.3f}",
+                        f"SOURCE_ID: {source.source_id}",
+                        f"KIND: {source.kind}",
+                        f"TITLE: {source.title}",
+                        f"UPDATED_AT: {source.updated_at}",
+                        f"TAGS: {', '.join(source.tags)}",
+                        f"SCORE: {source.score:.3f}",
                         "CONTENT_EXCERPT:",
-                        n.content_excerpt,
+                        source.content_excerpt,
                     ]
                 )
             )
 
-        notes_text = "\n\n---\n\n".join(notes_blocks) if notes_blocks else "(no notes)"
+        sources_text = "\n\n---\n\n".join(source_blocks) if source_blocks else "(no sources)"
 
-        return f"""USER QUESTION:\n\"\"\"{question}\"\"\"\n\nQUERY PLAN (for context):\n{plan.model_dump_json()}\n\nRETRIEVED NOTES:\n\"\"\"\n{notes_text}\n\"\"\"\n\nTASK:\n1) Answer the question using only the retrieved notes.\n2) Write a clear markdown response.\n3) Add a short \"Sources\" section listing the note IDs you used.\n4) If you cannot answer, explain what is missing.\n"""
-
-
+        return f"""USER QUESTION:\n\"\"\"{question}\"\"\"\n\nQUERY PLAN (for context):\n{plan.model_dump_json()}\n\nRETRIEVED SOURCES:\n\"\"\"\n{sources_text}\n\"\"\"\n\nTASK:\n1) Answer the question using only the retrieved sources.\n2) Write a clear markdown response.\n3) Cite the SOURCE_ID values you used (note:<id>, meal:<id>, vinyl:<id>) in cited_source_ids and include a short \"Sources\" section.\n4) If you cannot answer, explain what is missing.\n"""

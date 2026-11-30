@@ -11,17 +11,13 @@ def _seed(storage, user_id: str) -> None:
     storage.save_note(
         user_id=user_id,
         content="Export body",
-        metadata=NoteMetadata(
-            title="Export note", folder_path="inbox", tags=["export", "test"]
-        ),
+        metadata=NoteMetadata(title="Export note", folder_path="inbox", tags=["export", "test"]),
     )
     storage.create_todo(user_id, "Export todo", description="A task")
     storage.save_meal_entry(
         user_id=user_id,
         transcription="Soup and bread",
-        metadata=MealEntryMetadata(
-            meal_type="lunch", meal_date="2026-01-02", confidence=None
-        ),
+        metadata=MealEntryMetadata(meal_type="lunch", meal_date="2026-01-02", confidence=None),
         food_items=[{"name": "Soup", "portion": "1 bowl", "confidence": None}],
     )
     storage.save_vinyl_record(user_id, artist="Artist", album_title="Album")
@@ -82,3 +78,19 @@ def test_export_rejects_unknown_format(client):
     response = client.get("/api/export?format=pdf", headers={"X-Test-User-Id": "user-a"})
     assert response.status_code == 400
     assert "format" in response.get_json()["error"]
+
+
+def test_zip_includes_audio_bytes_when_provided():
+    from app.routes.export import _zip_bytes
+
+    payload = {
+        "exported_at": "2026-01-01T00:00:00Z",
+        "notes": [],
+        "audio_clips": [],
+    }
+
+    data = _zip_bytes(payload, [("audio/clip.webm", b"audio-bytes")])
+
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        assert archive.read("audio/clip.webm") == b"audio-bytes"
+        assert "audio/*" in archive.read("README.txt").decode()

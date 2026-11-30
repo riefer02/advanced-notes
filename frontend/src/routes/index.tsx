@@ -17,8 +17,9 @@ function LandingPage() {
     }
   }, [isLoaded, isSignedIn, navigate])
 
-  // Show nothing while checking auth to avoid flash
-  if (!isLoaded || isSignedIn) {
+  // Keep the marketing shell visible while Clerk loads; only the signed-in
+  // redirect waits for auth. A blank first paint is worse than a brief skeleton.
+  if (isLoaded && isSignedIn) {
     return null
   }
 
@@ -34,12 +35,18 @@ function LandingPage() {
               </h1>
             </div>
             <div className="flex items-center gap-4">
-              <SignInButton mode="modal">
-                <Button variant="ghost">Sign In</Button>
-              </SignInButton>
-              <Link to="/sign-up/$">
-                <Button>Get Started</Button>
-              </Link>
+              {isLoaded ? (
+                <>
+                  <SignInButton mode="modal">
+                    <Button variant="ghost">Sign In</Button>
+                  </SignInButton>
+                  <Link to="/sign-up/$">
+                    <Button>Get Started</Button>
+                  </Link>
+                </>
+              ) : (
+                <div className="bg-surface-muted h-8 w-36 animate-pulse rounded-md" aria-hidden />
+              )}
             </div>
           </div>
         </div>
@@ -50,15 +57,15 @@ function LandingPage() {
         <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20">
           <div className="text-center space-y-8">
             <h2 className="text-ink text-5xl leading-tight font-bold tracking-[-0.03em] md:text-6xl">
-              Your Life,
+              Ask your life
               <span className="from-brand to-domain-vinyl block bg-linear-to-r bg-clip-text text-transparent">
-                Intelligently Organized
+                a question.
               </span>
             </h2>
 
             <p className="text-ink-muted mx-auto max-w-2xl text-xl leading-relaxed">
-              Voice notes, meal tracking, task management, and a vinyl collection — all powered by
-              AI. Speak it, type it, or snap your records. Chisos handles the rest.
+              Chisos remembers what you say, eat, listen to, and do — then answers with the exact
+              moment it came from. Capture in seconds. Understand yourself later.
             </p>
 
             <div className="flex flex-col sm:flex-row gap-4 justify-center items-center pt-8">
@@ -67,11 +74,42 @@ function LandingPage() {
                   Get Started Free
                 </Button>
               </Link>
-              <SignInButton mode="modal">
+              <a href="#how">
                 <Button variant="outline" size="lg" className="text-lg px-8 py-4 h-auto border-2">
-                  Sign In
+                  See how it works
                 </Button>
-              </SignInButton>
+              </a>
+            </div>
+
+            <div className="border-line bg-surface/70 mx-auto mt-10 max-w-2xl rounded-xl border p-4 text-left shadow-sm">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-ink-subtle text-[11px] font-medium tracking-[0.08em] uppercase">
+                  You ask
+                </p>
+                <span className="border-line text-ink-subtle rounded-full border px-2 py-0.5 text-[10px]">
+                  Example
+                </span>
+              </div>
+              <p className="text-ink mt-1 text-[15px] font-medium">
+                “What did I cook with chicken in February?”
+              </p>
+              <div className="border-line bg-surface-muted/50 mt-3 rounded-lg border p-3">
+                <p className="text-ink-muted text-[13px] leading-6">
+                  You cooked chicken three times: a roast on Feb 3, tacos on Feb 12, and a soup on
+                  Feb 18. The soup note mentions using the leftover roast.
+                </p>
+                <div className="border-line mt-2 flex flex-wrap gap-2 border-t pt-2">
+                  <span className="border-line bg-surface text-ink-subtle rounded-full border px-2 py-0.5 text-[10px]">
+                    Feb 3 · dinner
+                  </span>
+                  <span className="border-line bg-surface text-ink-subtle rounded-full border px-2 py-0.5 text-[10px]">
+                    Feb 12 · lunch
+                  </span>
+                  <span className="border-line bg-surface text-ink-subtle rounded-full border px-2 py-0.5 text-[10px]">
+                    Feb 18 · dinner
+                  </span>
+                </div>
+              </div>
             </div>
           </div>
         </section>
@@ -80,12 +118,10 @@ function LandingPage() {
         <section className="bg-surface border-line border-y py-20">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="text-center mb-16">
-              <h3 className="text-ink text-3xl font-bold tracking-[-0.025em]">
-                Everything in one place
-              </h3>
+              <h3 className="text-ink text-3xl font-bold tracking-[-0.025em]">Feed it your life</h3>
               <p className="text-ink-muted mx-auto mt-3 max-w-xl">
-                Six tools that work together to keep your life organized — no app-switching
-                required.
+                Notes, meals, records, and tasks stop being separate apps. They become evidence you
+                can ask questions about.
               </p>
             </div>
 
@@ -226,11 +262,13 @@ function LandingPage() {
         </section>
 
         {/* How It Works */}
-        <section className="py-20">
+        <section id="how" className="py-20">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="text-center mb-16">
-              <h3 className="text-ink text-3xl font-bold tracking-[-0.025em]">Simple to use</h3>
-              <p className="text-ink-muted mt-3">Three steps to an organized life.</p>
+              <h3 className="text-ink text-3xl font-bold tracking-[-0.025em]">
+                One memory, analyzed
+              </h3>
+              <p className="text-ink-muted mt-3">Capture → ask → verify.</p>
             </div>
 
             <div className="grid md:grid-cols-3 gap-12 max-w-4xl mx-auto">
@@ -240,8 +278,7 @@ function LandingPage() {
                 </div>
                 <h4 className="text-ink mb-2 font-semibold">Capture</h4>
                 <p className="text-ink-muted text-sm">
-                  Record a voice note, snap a photo of your vinyl, or speak your meal. Works on
-                  desktop and mobile.
+                  Say it, type it, or snap it. No folder, title, or tag decision required.
                 </p>
               </div>
 
@@ -249,10 +286,10 @@ function LandingPage() {
                 <div className="bg-domain-vinyl/10 text-domain-vinyl mx-auto mb-4 flex size-12 items-center justify-center rounded-full text-xl font-bold">
                   2
                 </div>
-                <h4 className="text-ink mb-2 font-semibold">AI Organizes</h4>
+                <h4 className="text-ink mb-2 font-semibold">Ask</h4>
                 <p className="text-ink-muted text-sm">
-                  Chisos transcribes, categorizes, extracts tasks, and files everything
-                  automatically. No manual sorting.
+                  Ask a plain-English question about your life. Chisos finds the moments that answer
+                  it.
                 </p>
               </div>
 
@@ -260,10 +297,10 @@ function LandingPage() {
                 <div className="bg-positive-soft text-positive mx-auto mb-4 flex size-12 items-center justify-center rounded-full text-xl font-bold">
                   3
                 </div>
-                <h4 className="text-ink mb-2 font-semibold">Find Anything</h4>
+                <h4 className="text-ink mb-2 font-semibold">Verify</h4>
                 <p className="text-ink-muted text-sm">
-                  Ask questions in plain English, browse summaries, or search across everything
-                  you've captured.
+                  Every answer links to the exact note, meal, or record behind it. Open the moment
+                  and judge for yourself.
                 </p>
               </div>
             </div>
@@ -274,9 +311,9 @@ function LandingPage() {
         <section className="brand-gradient py-16">
           <div className="max-w-3xl mx-auto px-4 text-center">
             <h3 className="mb-4 text-3xl font-bold tracking-[-0.025em] text-white">
-              Ready to get organized?
+              Ready to ask your first question?
             </h3>
-            <p className="mb-8 text-white/90">Free to start. No credit card required.</p>
+            <p className="mb-8 text-white/90">Start with one thought. No credit card required.</p>
             <Link to="/sign-up/$">
               <Button
                 size="lg"
@@ -285,7 +322,7 @@ function LandingPage() {
                 Get Started Free
               </Button>
             </Link>
-            <p className="mt-4 text-xs text-white/75">
+            <p className="mt-4 text-xs text-white/90">
               Free to start: 100 transcription minutes and 500 AI calls per month.
             </p>
           </div>
@@ -293,8 +330,22 @@ function LandingPage() {
 
         {/* Footer */}
         <footer className="bg-surface-muted border-line border-t py-8">
-          <div className="text-ink-subtle mx-auto max-w-7xl px-4 text-center text-sm sm:px-6 lg:px-8">
-            Chisos
+          <div className="text-ink-subtle mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-4 text-center text-sm sm:flex-row sm:px-6 lg:px-8">
+            <span>Chisos</span>
+            <div className="flex items-center gap-4">
+              <Link to="/privacy" className="hover:text-ink transition-colors">
+                Privacy
+              </Link>
+              <Link to="/terms" className="hover:text-ink transition-colors">
+                Terms
+              </Link>
+              <a
+                href="mailto:me@andrewriefenstahl.com"
+                className="hover:text-ink transition-colors"
+              >
+                Contact
+              </a>
+            </div>
           </div>
         </footer>
       </main>

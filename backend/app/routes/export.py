@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import io
 import json
+import mimetypes
 import re
 import zipfile
 from datetime import UTC, date, datetime
@@ -16,6 +17,8 @@ from datetime import UTC, date, datetime
 from flask import Blueprint, Response, g, request, send_file
 
 from ..auth import require_auth
+from ..config import Config
+from ..services import s3_audio
 from ..services.container import get_services
 from ._helpers import api_error, api_error_from_exception
 
@@ -83,9 +86,7 @@ def _all_vinyl(storage, user_id: str) -> list[dict]:
     return [
         record.model_dump(mode="json")
         for record in _paginate(
-            lambda limit, offset: storage.list_vinyl_records(
-                user_id, limit=limit, offset=offset
-            )
+            lambda limit, offset: storage.list_vinyl_records(user_id, limit=limit, offset=offset)
         )
     ]
 
@@ -119,6 +120,7 @@ def _build_payload(storage, user_id: str) -> dict:
     vinyl = _all_vinyl(storage, user_id)
     digests = _all_digests(storage, user_id)
     ask_history = _all_ask_history(storage, user_id)
+    audio_clips = storage.list_audio_clips_for_user(user_id)
 
     return {
         "exported_at": datetime.now(UTC).isoformat(),
@@ -134,6 +136,7 @@ def _build_payload(storage, user_id: str) -> dict:
             "vinyl": len(vinyl),
             "digests": len(digests),
             "ask_history": len(ask_history),
+            "audio_clips": len(audio_clips),
         },
         "notes": notes,
         "todos": todos,
@@ -141,7 +144,29 @@ def _build_payload(storage, user_id: str) -> dict:
         "vinyl": vinyl,
         "digests": digests,
         "ask_history": ask_history,
+        "audio_clips": [clip.model_dump(mode="json") for clip in audio_clips],
     }
+
+
+def _collect_audio_files(clips) -> tuple[list[tuple[str, bytes]], int]:  # noqa: ANN001
+    """Fetch ready audio clips for the ZIP; return files and skipped count."""
+    if not Config.audio_clips_enabled():
+        return [], len(clips)
+
+    files: list[tuple[str, bytes]] = []
+    skipped = 0
+    for clip in clips:
+        if clip.status != "ready" or not clip.storage_key:
+            skipped += 1
+            continue
+        try:
+            data = s3_audio.download_object(storage_key=clip.storage_key)
+        except Exception:  # noqa: BLE001 - one missing object must not fail the export
+            skipped += 1
+            continue
+        ext = mimetypes.guess_extension(s3_audio.base_mime(clip.mime_type)) or ".bin"
+        files.append((f"audio/{clip.id}{ext}", data))
+    return files, skipped
 
 
 def _slug(value: str) -> str:
@@ -171,31 +196,39 @@ def _note_markdown(note: dict) -> str:
     return "\n".join(part for part in parts if part is not None)
 
 
-def _zip_bytes(payload: dict) -> bytes:
+def _zip_bytes(
+    payload: dict,
+    audio_files: list[tuple[str, bytes]] | None = None,
+    skipped_audio: int = 0,
+) -> bytes:
     buffer = io.BytesIO()
-    readme = "\n".join(
-        [
-            "Chisos data export",
-            f"Generated: {payload['exported_at']}",
-            "",
-            "Contents:",
-            "- data.json: profile, settings, folders, tags, notes, todos, meals, vinyl,",
-            "  digests, and Ask history.",
-            "- notes/*.md: one Markdown file per note, including metadata and content.",
-            "",
-            "Audio files are not included in this export. Note text and transcripts are.",
-            "",
-        ]
-    )
+    audio_files = audio_files or []
+    readme_lines = [
+        "Chisos data export",
+        f"Generated: {payload['exported_at']}",
+        "",
+        "Contents:",
+        "- data.json: profile, settings, folders, tags, notes, todos, meals, vinyl,",
+        "  digests, Ask history, and audio-clip metadata.",
+        "- notes/*.md: one Markdown file per note, including metadata and content.",
+        "- audio/*: original recordings when audio clips are enabled and ready.",
+        "",
+    ]
+    if skipped_audio:
+        readme_lines.append(
+            f"{skipped_audio} audio clip(s) were not included (not ready or unavailable in storage)."
+        )
+        readme_lines.append("")
+    readme_lines.append("Note text and transcripts are always included.")
 
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
-        archive.writestr("README.txt", readme)
-        archive.writestr(
-            "data.json", json.dumps(payload, ensure_ascii=False, indent=2)
-        )
+        archive.writestr("README.txt", "\n".join(readme_lines))
+        archive.writestr("data.json", json.dumps(payload, ensure_ascii=False, indent=2))
         for note in payload["notes"]:
             filename = f"notes/{_slug(note.get('title') or 'note')}-{note['id'][:8]}.md"
             archive.writestr(filename, _note_markdown(note))
+        for filename, data in audio_files:
+            archive.writestr(filename, data)
 
     buffer.seek(0)
     return buffer.read()
@@ -225,7 +258,8 @@ def export_account():
                 },
             )
 
-        body = _zip_bytes(payload)
+        audio_files, skipped_audio = _collect_audio_files(payload["audio_clips"])
+        body = _zip_bytes(payload, audio_files, skipped_audio)
         return send_file(
             io.BytesIO(body),
             mimetype="application/zip",

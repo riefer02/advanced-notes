@@ -11,6 +11,7 @@ import {
   type QueryClient,
 } from '@tanstack/react-query'
 import * as api from '../lib/api'
+import { track } from '../lib/analytics'
 import { queryKeys } from '../lib/queryKeys'
 
 const TAG_PAGE_SIZE = 50
@@ -197,7 +198,10 @@ export function useTranscribeAudio() {
 
   return useMutation({
     mutationFn: (audioBlob: Blob) => api.transcribeAudio(audioBlob),
-    onSuccess: () => invalidateNoteQueries(queryClient),
+    onSuccess: (data) => {
+      if (data.categorization?.note_id) track('note_created', { source: 'audio' })
+      invalidateNoteQueries(queryClient)
+    },
   })
 }
 
@@ -212,6 +216,7 @@ export function useCreateNote() {
   return useMutation({
     mutationFn: (input: api.CreateNoteInput) => api.createNote(input),
     onSuccess: (note) => {
+      track('note_created', { source: 'typed' })
       queryClient.setQueryData(queryKeys.notes.detail(note.id), note)
       invalidateNoteQueries(queryClient)
     },

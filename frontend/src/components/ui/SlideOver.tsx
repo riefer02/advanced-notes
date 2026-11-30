@@ -100,6 +100,13 @@ export default function SlideOver({
     panelRef.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus()
 
     const onKeyDown = (event: KeyboardEvent) => {
+      // A Radix dialog (e.g. ConfirmDialog) portals outside this drawer and
+      // owns its own focus trap. Don't pull focus back into the drawer behind
+      // it, or keyboard users can never reach the dialog's buttons.
+      if (document.querySelector('[data-slot="dialog-content"][data-state="open"]')) {
+        return
+      }
+
       const openDialogs = Array.from(
         document.querySelectorAll<HTMLElement>('[role="dialog"][aria-hidden="false"]')
       )

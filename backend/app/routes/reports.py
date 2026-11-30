@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import logging
 
-from flask import Blueprint, g, jsonify, request
+from flask import Blueprint, current_app, g, jsonify, request
 
 from ..auth import optional_auth
 from ..config import Config
@@ -29,10 +29,13 @@ _user_limiter = SlidingWindowLimiter(
 
 
 def _client_ip() -> str:
+    if current_app.config.get("TRUST_PROXY_HEADERS"):
+        # ProxyFix has already replaced remote_addr with the client address.
+        return (request.remote_addr or "unknown")[:64]
     forwarded = request.headers.get("X-Forwarded-For", "")
     if forwarded:
-        return forwarded.split(",")[0].strip()
-    return request.remote_addr or "unknown"
+        return forwarded.split(",")[0].strip()[:64]
+    return (request.remote_addr or "unknown")[:64]
 
 
 @bp.post("/report-problem")
@@ -42,7 +45,7 @@ def report_problem():
     data = request.get_json(silent=True) or {}
 
     message = str(data.get("message") or "").strip()[:2000]
-    page = str(data.get("page") or "")[:500]
+    page = str(data.get("page") or request.referrer or "").strip()[:500]
     contact_email = str(data.get("email") or "").strip()[:320]
     ip = _client_ip()
     user_id = getattr(g, "user_id", None)
@@ -67,7 +70,7 @@ def report_problem():
         report_id = svc.storage.create_problem_report(
             user_id=user_id,
             message=message or None,
-            page=page or request.referrer or None,
+            page=page or None,
             contact_email=contact_email or None,
             ip=ip,
             user_agent=request.user_agent.string[:300] or None,

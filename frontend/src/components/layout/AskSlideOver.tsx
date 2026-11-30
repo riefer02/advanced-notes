@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useAuth } from '@clerk/clerk-react'
 import ReactMarkdown from 'react-markdown'
 import {
   CalendarDays,
@@ -12,6 +13,7 @@ import {
   FileText,
 } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
+import { useNavigate } from '@tanstack/react-router'
 
 import SlideOver from '../ui/SlideOver'
 import { Button } from '@/components/ui/button'
@@ -21,13 +23,15 @@ import { Callout, DetailSection, Disclosure, MetaBar, MetaItem } from '@/compone
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import NoteDetail from '../NoteDetail'
 import { askNotes, deleteNote, fetchNote } from '../../lib/api'
-import type { AskResponse, Note } from '../../lib/api'
+import type { AskResponse, AskSource, Note } from '../../lib/api'
 import { formatShortDate, pluralize } from '../../lib/format'
 import { track } from '../../lib/analytics'
 
 const ASK_STAGES = ['Planning', 'Searching your notes', 'Writing the answer'] as const
 
 export function AskSlideOver({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
+  const { userId } = useAuth()
+  const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [askQuery, setAskQuery] = useState('')
   const [isAsking, setIsAsking] = useState(false)
@@ -67,31 +71,44 @@ export function AskSlideOver({ isOpen, onClose }: { isOpen: boolean; onClose: ()
     return () => timers.forEach((timer) => window.clearTimeout(timer))
   }, [isAsking])
 
-  const handleAskQuery = useCallback(async (query: string) => {
-    const q = query.trim()
-    if (!q) return
-    const requestId = askRequestRef.current + 1
-    askRequestRef.current = requestId
-    setAskQuery(q)
-    setIsAsking(true)
-    setAskResult(null)
-    setAskError(null)
-    setCopyState('idle')
-    try {
-      const result = await askNotes(q, 12, false)
-      if (askRequestRef.current === requestId) {
-        setAskResult(result)
-        track('ask_submitted', { status: 'success' })
+  const handleAskQuery = useCallback(
+    async (query: string) => {
+      const q = query.trim()
+      if (!q) return
+      const requestId = askRequestRef.current + 1
+      askRequestRef.current = requestId
+      setAskQuery(q)
+      setIsAsking(true)
+      setAskResult(null)
+      setAskError(null)
+      setCopyState('idle')
+      try {
+        const result = await askNotes(q, 12, false)
+        if (askRequestRef.current === requestId) {
+          setAskResult(result)
+          try {
+            window.localStorage.setItem(`chisos:has-asked:${userId ?? 'anonymous'}`, '1')
+          } catch {
+            // Storage can be unavailable; the prompt simply stays for this visit.
+          }
+          track('ask_submitted', { status: 'success' })
+          if (result.sources.length > 0) {
+            track('question_answered')
+          } else {
+            track('ask_no_results')
+          }
+        }
+      } catch (error) {
+        if (askRequestRef.current !== requestId) return
+        console.error('Failed to ask notes:', error)
+        setAskError(error instanceof Error ? error.message : 'Failed to ask notes')
+        track('ask_submitted', { status: 'failure' })
+      } finally {
+        if (askRequestRef.current === requestId) setIsAsking(false)
       }
-    } catch (error) {
-      if (askRequestRef.current !== requestId) return
-      console.error('Failed to ask notes:', error)
-      setAskError(error instanceof Error ? error.message : 'Failed to ask notes')
-      track('ask_submitted', { status: 'failure' })
-    } finally {
-      if (askRequestRef.current === requestId) setIsAsking(false)
-    }
-  }, [])
+    },
+    [userId]
+  )
 
   const cancelAsk = () => {
     // Abandon the in-flight request: a late response is ignored.
@@ -143,6 +160,27 @@ export function AskSlideOver({ isOpen, onClose }: { isOpen: boolean; onClose: ()
     } finally {
       if (sourceRequestRef.current === requestId) setIsLoadingSourceNote(false)
     }
+  }
+
+  const openSource = (source: AskSource) => {
+    track('citation_opened', { kind: source.kind })
+    if (source.kind === 'note' && source.note_id) {
+      void openSourceNote(source.note_id)
+      return
+    }
+    if (source.kind === 'meal') {
+      void navigate({
+        to: '/meals',
+        search: source.date ? { date: source.date } : {},
+      })
+      onClose()
+      return
+    }
+    void navigate({
+      to: '/vinyl',
+      search: { record: source.source_id.replace(/^vinyl:/, '') },
+    })
+    onClose()
   }
 
   const handleDeleteSourceNote = async () => {
@@ -355,8 +393,8 @@ export function AskSlideOver({ isOpen, onClose }: { isOpen: boolean; onClose: ()
                   <div className="space-y-1.5">
                     {askResult.sources.map((source) => (
                       <button
-                        key={source.note_id}
-                        onClick={() => void openSourceNote(source.note_id)}
+                        key={source.source_id}
+                        onClick={() => openSource(source)}
                         className="border-line bg-surface hover:border-line-strong hover:shadow-card focus-visible:ring-ring w-full rounded-xl border p-2.5 text-left transition-[border-color,box-shadow] focus-visible:ring-2 focus-visible:outline-none"
                       >
                         <div className="flex items-center justify-between gap-3">
@@ -365,7 +403,12 @@ export function AskSlideOver({ isOpen, onClose }: { isOpen: boolean; onClose: ()
                               {source.title}
                             </div>
                             <div className="text-ink-subtle mt-0.5 text-[11px]">
-                              {formatShortDate(source.updated_at)} · matched your question
+                              {source.kind === 'note'
+                                ? formatShortDate(source.updated_at)
+                                : source.kind === 'meal'
+                                  ? (source.date ?? 'Meal')
+                                  : 'Record'}{' '}
+                              · matched your question
                             </div>
                           </div>
                           <ChevronRight className="text-ink-subtle size-4 shrink-0" aria-hidden />

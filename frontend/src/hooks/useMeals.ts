@@ -14,6 +14,7 @@ import {
   type CreateMealInput,
   type MealType,
 } from '../lib/api'
+import { track } from '../lib/analytics'
 import { queryKeys } from '../lib/queryKeys'
 
 // ============================================================================
@@ -80,7 +81,10 @@ export function useTranscribeMeal(calendarOwner?: string) {
   return useMutation({
     mutationFn: ({ audioBlob, mealDate }: { audioBlob: Blob; mealDate?: string }) =>
       transcribeMeal(audioBlob, calendarOwner, mealDate),
-    onSuccess: () => invalidateMealQueries(queryClient),
+    onSuccess: () => {
+      track('meal_logged', { source: 'voice' })
+      invalidateMealQueries(queryClient)
+    },
   })
 }
 
@@ -88,8 +92,12 @@ export function useCreateMeal(calendarOwner?: string) {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: (data: CreateMealInput) => createMeal(data, calendarOwner),
-    onSuccess: () => invalidateMealQueries(queryClient),
+    mutationFn: ({ data }: { data: CreateMealInput; source?: 'manual' | 'photo' }) =>
+      createMeal(data, calendarOwner),
+    onSuccess: (_meal, variables) => {
+      track('meal_logged', { source: variables.source ?? 'manual' })
+      invalidateMealQueries(queryClient)
+    },
   })
 }
 

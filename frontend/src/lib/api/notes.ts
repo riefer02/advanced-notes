@@ -145,9 +145,14 @@ export interface AskQueryPlan {
 }
 
 export interface AskSource {
-  note_id: string
+  kind: 'note' | 'meal' | 'vinyl'
+  source_id: string
+  /** Present for note sources; kept for legacy clients. */
+  note_id?: string | null
   title: string
   updated_at: string
+  /** Present for meal sources (YYYY-MM-DD). */
+  date?: string | null
   tags: string[]
   snippet: string
   score: number

@@ -12,6 +12,8 @@ import threading
 import time
 from datetime import UTC, datetime
 
+from ..observability import capture_exception
+
 logger = logging.getLogger(__name__)
 
 _FLUSH_INTERVAL_SECONDS = 15
@@ -50,18 +52,27 @@ def start_email_worker(app, interval: float = _FLUSH_INTERVAL_SECONDS) -> thread
                     by_user.setdefault(clip.user_id, []).append(clip.id)
                 for user_id, clip_ids in by_user.items():
                     svc.storage.delete_audio_clips(user_id, clip_ids)
-            except Exception:  # noqa: BLE001 - maintenance must not kill the loop
+            except Exception as e:  # noqa: BLE001 - maintenance must not kill the loop
                 logger.exception("Stale audio cleanup failed")
+                capture_exception(e)
 
         today = datetime.now(UTC).date()
         if state["last_retention"] != today:
-            state["last_retention"] = today
             try:
                 pruned = svc.storage.prune_ops_data(older_than_days=30)
-                if any(pruned.values()):
-                    logger.info("Pruned operational data: %s", pruned)
-            except Exception:  # noqa: BLE001
+                analytics_pruned = svc.storage.prune_analytics_events(older_than_days=365)
+                # Only mark the day done after success; a transient failure
+                # should retry on the next maintenance tick.
+                state["last_retention"] = today
+                if any(pruned.values()) or analytics_pruned:
+                    logger.info(
+                        "Pruned operational data: %s analytics_events=%s",
+                        pruned,
+                        analytics_pruned,
+                    )
+            except Exception as e:  # noqa: BLE001
                 logger.exception("Operational retention failed")
+                capture_exception(e)
 
     def loop() -> None:
         with app.app_context():
@@ -77,8 +88,9 @@ def start_email_worker(app, interval: float = _FLUSH_INTERVAL_SECONDS) -> thread
                     svc.email.maybe_enqueue_ops_digest()
                     sent = svc.email.flush()
                     beat(svc.storage, f"interval={interval}s sent={sent}")
-            except Exception:  # noqa: BLE001 - the loop must survive
+            except Exception as e:  # noqa: BLE001 - the loop must survive
                 logger.exception("Email outbox flush failed")
+                capture_exception(e)
             time.sleep(interval * random.uniform(0.8, 1.2))
 
     thread = threading.Thread(target=loop, name="email-outbox", daemon=True)

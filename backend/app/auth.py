@@ -22,13 +22,17 @@ from .services.resilience import retry_with_backoff
 logger = logging.getLogger(__name__)
 
 # Clerk configuration from environment
-CLERK_DOMAIN = os.getenv('CLERK_DOMAIN', 'clerk.your-domain.com')
+CLERK_DOMAIN = os.getenv("CLERK_DOMAIN", "clerk.your-domain.com")
 
 # Cache for JWKS. Signing keys rotate, so entries expire; an unknown `kid`
 # forces an immediate refresh (see verify_clerk_token).
 _JWKS_TTL_SECONDS = 3600
+_JWKS_MIN_FORCED_REFRESH_SECONDS = 30
+_UNKNOWN_KID_TTL_SECONDS = 60
 _jwks_cache: dict[str, Any] | None = None
 _jwks_cache_expires_at: float = 0.0
+_jwks_last_forced_refresh_at: float = 0.0
+_unknown_kids: dict[str, float] = {}
 _jwks_lock = threading.Lock()
 
 
@@ -51,13 +55,13 @@ def get_jwks(*, force_refresh: bool = False) -> dict[str, Any]:
         JWKSUnavailableError: the IdP could not be reached and no cached copy
             is available.
     """
-    global _jwks_cache, _jwks_cache_expires_at
+    global _jwks_cache, _jwks_cache_expires_at, _jwks_last_forced_refresh_at
 
     now = time.monotonic()
     if not force_refresh and _jwks_cache is not None and now < _jwks_cache_expires_at:
         return _jwks_cache
 
-    jwks_url = f'https://{CLERK_DOMAIN}/.well-known/jwks.json'
+    jwks_url = f"https://{CLERK_DOMAIN}/.well-known/jwks.json"
 
     def _fetch_jwks():
         response = requests.get(jwks_url, timeout=Config.JWKS_TIMEOUT_SECONDS)
@@ -65,11 +69,21 @@ def get_jwks(*, force_refresh: bool = False) -> dict[str, Any]:
         return response.json()
 
     # Single-flight refresh: a key rotation must not make every in-flight
-    # request fetch JWKS at once.
+    # request fetch JWKS at once. Unknown-kid refreshes are additionally
+    # rate-limited: a forged token with a random kid must not trigger one
+    # Clerk fetch per request.
     with _jwks_lock:
         now = time.monotonic()
         if not force_refresh and _jwks_cache is not None and now < _jwks_cache_expires_at:
             return _jwks_cache
+        if (
+            force_refresh
+            and _jwks_cache is not None
+            and now - _jwks_last_forced_refresh_at < _JWKS_MIN_FORCED_REFRESH_SECONDS
+        ):
+            return _jwks_cache
+        if force_refresh:
+            _jwks_last_forced_refresh_at = now
 
         try:
             jwks = retry_with_backoff(
@@ -92,32 +106,53 @@ def get_jwks(*, force_refresh: bool = False) -> dict[str, Any]:
 
 
 def _find_key(jwks: dict[str, Any], kid: str) -> dict[str, Any] | None:
-    for jwk_key in jwks.get('keys', []):
-        if jwk_key.get('kid') == kid:
+    for jwk_key in jwks.get("keys", []):
+        if jwk_key.get("kid") == kid:
             return jwk_key
     return None
+
+
+def _kid_is_known_bad(kid: str) -> bool:
+    expires_at = _unknown_kids.get(kid)
+    if expires_at is None:
+        return False
+    if time.monotonic() >= expires_at:
+        _unknown_kids.pop(kid, None)
+        return False
+    return True
+
+
+def _remember_unknown_kid(kid: str) -> None:
+    # Bound the negative cache so a flood of random kids cannot grow it
+    # without limit.
+    if len(_unknown_kids) > 1000:
+        _unknown_kids.clear()
+    _unknown_kids[kid] = time.monotonic() + _UNKNOWN_KID_TTL_SECONDS
 
 
 def verify_clerk_token(token: str) -> dict[str, Any] | None:
     """
     Verify a Clerk JWT token.
-    
+
     Args:
         token: The JWT token string
-        
+
     Returns:
         Decoded token payload if valid, None otherwise
     """
     try:
-        # Get the JWKS
-        jwks = get_jwks()
-
-        # Decode the token header to get the key ID
+        # Read the header first: a malformed token or a known-bad kid must not
+        # reach the IdP at all.
         unverified_header = jwt.get_unverified_header(token)
-        kid = unverified_header.get('kid')
+        kid = unverified_header.get("kid")
 
         if not kid:
             return None
+        if _kid_is_known_bad(kid):
+            return None
+
+        # Get the JWKS
+        jwks = get_jwks()
 
         # Find the matching key in JWKS
         key = _find_key(jwks, kid)
@@ -128,6 +163,7 @@ def verify_clerk_token(token: str) -> dict[str, Any] | None:
             logger.info("Key %s not in cached JWKS; refreshing", kid)
             key = _find_key(get_jwks(force_refresh=True), kid)
             if not key:
+                _remember_unknown_kid(kid)
                 logger.warning("Key %s not found in refreshed JWKS", kid)
                 return None
 
@@ -135,12 +171,12 @@ def verify_clerk_token(token: str) -> dict[str, Any] | None:
         payload = jwt.decode(
             token,
             key,
-            algorithms=['RS256'],
+            algorithms=["RS256"],
             options={
-                'verify_aud': False,  # Clerk doesn't use aud claim by default
-                'verify_iss': True,
+                "verify_aud": False,  # Clerk doesn't use aud claim by default
+                "verify_iss": True,
             },
-            issuer=f'https://{CLERK_DOMAIN}'
+            issuer=f"https://{CLERK_DOMAIN}",
         )
 
         return payload
@@ -158,22 +194,22 @@ def verify_clerk_token(token: str) -> dict[str, Any] | None:
 def get_auth_token() -> str | None:
     """
     Extract bearer token from Authorization header.
-    
+
     Returns:
         Token string if present, None otherwise
     """
-    auth_header = request.headers.get('Authorization', '')
-    
-    if not auth_header.startswith('Bearer '):
+    auth_header = request.headers.get("Authorization", "")
+
+    if not auth_header.startswith("Bearer "):
         return None
-    
+
     return auth_header[7:]  # Remove 'Bearer ' prefix
 
 
 def require_auth(f):
     """
     Decorator to require authentication for a Flask route.
-    
+
     Usage:
         @app.route('/protected')
         @require_auth
@@ -182,6 +218,7 @@ def require_auth(f):
             user_id = g.user['sub']
             return {'message': 'Success'}
     """
+
     @wraps(f)
     def decorated_function(*args, **kwargs):
         # TESTING seam: allow deterministic auth without external JWKS/network.
@@ -190,42 +227,44 @@ def require_auth(f):
             test_user_id = request.headers.get("X-Test-User-Id")
             if test_user_id:
                 from flask import g
+
                 g.user = {"sub": test_user_id}
                 g.user_id = test_user_id
                 return f(*args, **kwargs)
 
         # Get token from header
         token = get_auth_token()
-        
+
         if not token:
-            return jsonify({'error': 'Missing authentication token'}), 401
-        
+            return jsonify({"error": "Missing authentication token"}), 401
+
         # Verify token
         try:
             payload = verify_clerk_token(token)
         except JWKSUnavailableError:
-            return jsonify({'error': 'Authentication temporarily unavailable'}), 503
+            return jsonify({"error": "Authentication temporarily unavailable"}), 503
 
-        if not payload or not payload.get('sub'):
-            return jsonify({'error': 'Invalid authentication token'}), 401
+        if not payload or not payload.get("sub"):
+            return jsonify({"error": "Invalid authentication token"}), 401
 
         # Store user info in Flask's g object
         from flask import g
+
         g.user = payload
-        g.user_id = payload['sub']  # Clerk uses 'sub' for user ID
+        g.user_id = payload["sub"]  # Clerk uses 'sub' for user ID
 
         return f(*args, **kwargs)
-    
+
     return decorated_function
 
 
 def optional_auth(f):
     """
     Decorator that allows but doesn't require authentication.
-    
+
     If a valid token is provided, user info is added to g.user.
     If no token or invalid token, request continues without user info.
-    
+
     Usage:
         @app.route('/maybe-protected')
         @optional_auth
@@ -238,11 +277,12 @@ def optional_auth(f):
                 # User is not authenticated
                 return {'message': 'Hello guest'}
     """
+
     @wraps(f)
     def decorated_function(*args, **kwargs):
         # Get token from header
         token = get_auth_token()
-        
+
         if token:
             # Verify token
             try:
@@ -253,10 +293,10 @@ def optional_auth(f):
             if payload:
                 # Store user info in Flask's g object
                 from flask import g
-                g.user = payload
-                g.user_id = payload.get('sub')
-        
-        return f(*args, **kwargs)
-    
-    return decorated_function
 
+                g.user = payload
+                g.user_id = payload.get("sub")
+
+        return f(*args, **kwargs)
+
+    return decorated_function

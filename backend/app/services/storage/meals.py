@@ -114,11 +114,7 @@ class MealStorageMixin:
             if not entry:
                 return None
 
-            items = (
-                session.query(MealItemORM)
-                .filter(MealItemORM.meal_entry_id == meal_id)
-                .all()
-            )
+            items = session.query(MealItemORM).filter(MealItemORM.meal_entry_id == meal_id).all()
             return _meal_entry_to_dto(entry, items)
 
     def update_meal_entry(
@@ -200,13 +196,10 @@ class MealStorageMixin:
         end = dt_date.fromisoformat(end_date)
 
         with self._session_scope() as session:
-            query = (
-                session.query(MealEntryORM)
-                .filter(
-                    MealEntryORM.user_id == user_id,
-                    MealEntryORM.meal_date >= start,
-                    MealEntryORM.meal_date <= end,
-                )
+            query = session.query(MealEntryORM).filter(
+                MealEntryORM.user_id == user_id,
+                MealEntryORM.meal_date >= start,
+                MealEntryORM.meal_date <= end,
             )
             if meal_type:
                 query = query.filter(MealEntryORM.meal_type == meal_type)
@@ -291,12 +284,14 @@ class MealStorageMixin:
             date_str = meal.meal_date
             if date_str not in result:
                 result[date_str] = []
-            result[date_str].append(MealCalendarEntry(
-                id=meal.id,
-                meal_type=meal.meal_type,
-                item_count=len(meal.items),
-                user_id=meal.user_id,
-            ))
+            result[date_str].append(
+                MealCalendarEntry(
+                    id=meal.id,
+                    meal_type=meal.meal_type,
+                    item_count=len(meal.items),
+                    user_id=meal.user_id,
+                )
+            )
 
         return result
 
@@ -339,13 +334,16 @@ class MealStorageMixin:
         item_id: str,
         name: str | None = None,
         portion: str | None = None,
+        *,
+        meal_id: str | None = None,
     ) -> MealItemDTO | None:
         with self._session_scope() as session:
-            item = (
-                session.query(MealItemORM)
-                .filter(MealItemORM.user_id == user_id, MealItemORM.id == item_id)
-                .one_or_none()
+            query = session.query(MealItemORM).filter(
+                MealItemORM.user_id == user_id, MealItemORM.id == item_id
             )
+            if meal_id:
+                query = query.filter(MealItemORM.meal_entry_id == meal_id)
+            item = query.one_or_none()
             if not item:
                 return None
 
@@ -357,13 +355,14 @@ class MealStorageMixin:
             session.add(item)
             return _meal_item_to_dto(item)
 
-    def delete_meal_item(self, user_id: str, item_id: str) -> bool:
+    def delete_meal_item(self, user_id: str, item_id: str, *, meal_id: str | None = None) -> bool:
         with self._session_scope() as session:
-            result = (
-                session.query(MealItemORM)
-                .filter(MealItemORM.user_id == user_id, MealItemORM.id == item_id)
-                .delete(synchronize_session=False)
+            query = session.query(MealItemORM).filter(
+                MealItemORM.user_id == user_id, MealItemORM.id == item_id
             )
+            if meal_id:
+                query = query.filter(MealItemORM.meal_entry_id == meal_id)
+            result = query.delete(synchronize_session=False)
             return result > 0
 
     def get_meal_counts(self, user_id: str, year: int, month: int) -> dict:
@@ -388,7 +387,8 @@ class MealStorageMixin:
                     MealEntryORM.meal_date >= month_start,
                     MealEntryORM.meal_date < next_month_start,
                 )
-                .scalar() or 0
+                .scalar()
+                or 0
             )
 
             today_count = int(
@@ -397,7 +397,8 @@ class MealStorageMixin:
                     MealEntryORM.user_id == user_id,
                     MealEntryORM.meal_date == today,
                 )
-                .scalar() or 0
+                .scalar()
+                or 0
             )
 
             return {
@@ -422,9 +423,7 @@ class MealStorageMixin:
         if not user_ids:
             return []
         with self._session_scope() as session:
-            query = session.query(MealEntryORM).filter(
-                MealEntryORM.user_id.in_(user_ids)
-            )
+            query = session.query(MealEntryORM).filter(MealEntryORM.user_id.in_(user_ids))
             if start_date:
                 query = query.filter(MealEntryORM.meal_date >= start_date)
             if end_date:
@@ -442,7 +441,9 @@ class MealStorageMixin:
             meal_ids = [m.id for m in meals_orm]
             items_by_meal: dict[str, list[MealItemORM]] = {}
             if meal_ids:
-                items = session.query(MealItemORM).filter(MealItemORM.meal_entry_id.in_(meal_ids)).all()
+                items = (
+                    session.query(MealItemORM).filter(MealItemORM.meal_entry_id.in_(meal_ids)).all()
+                )
                 for item in items:
                     items_by_meal.setdefault(item.meal_entry_id, []).append(item)
 
@@ -477,17 +478,21 @@ class MealStorageMixin:
             meal_ids = [m.id for m in meals_orm]
             item_counts: dict[str, int] = {}
             if meal_ids:
-                items = session.query(MealItemORM).filter(MealItemORM.meal_entry_id.in_(meal_ids)).all()
+                items = (
+                    session.query(MealItemORM).filter(MealItemORM.meal_entry_id.in_(meal_ids)).all()
+                )
                 for item in items:
                     item_counts[item.meal_entry_id] = item_counts.get(item.meal_entry_id, 0) + 1
 
             result: dict[str, list[MealCalendarEntry]] = {}
             for m in meals_orm:
                 date_str = str(m.meal_date)
-                result.setdefault(date_str, []).append(MealCalendarEntry(
-                    id=m.id,
-                    meal_type=m.meal_type,
-                    item_count=item_counts.get(m.id, 0),
-                    user_id=m.user_id,
-                ))
+                result.setdefault(date_str, []).append(
+                    MealCalendarEntry(
+                        id=m.id,
+                        meal_type=m.meal_type,
+                        item_count=item_counts.get(m.id, 0),
+                        user_id=m.user_id,
+                    )
+                )
             return result

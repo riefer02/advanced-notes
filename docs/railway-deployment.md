@@ -82,6 +82,8 @@
 | `OPS_DIGEST_HOUR_UTC`  | `9`                                | Daily ops digest hour (UTC)               |
 | `OPS_WORKER_STALE_SECONDS` | `120`                          | Readiness fails if worker is older        |
 | `OPS_OUTBOX_STALE_SECONDS` | `900`                         | Readiness fails if outbox is backed up    |
+| `SENTRY_DSN`           | `https://...`                      | Optional; enables Sentry error reporting  |
+| `WEB_THREADS`          | `4`                                | Gunicorn gthread threads per worker       |
 
 **Model access preflight:** the code defaults change with the deploy. Confirm
 the project can use both models before deploying; if either is missing, set the

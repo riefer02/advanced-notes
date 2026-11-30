@@ -51,7 +51,12 @@ export default function MealDetailSlideOver({
   calendarOwner,
   currentUserId,
 }: MealDetailSlideOverProps) {
-  const { data: meal, isLoading } = useMeal(mealId, calendarOwner)
+  const {
+    data: meal,
+    isLoading,
+    isError: mealError,
+    refetch: refetchMeal,
+  } = useMeal(mealId, calendarOwner)
   const isOwner = !currentUserId || !meal || meal.user_id === currentUserId
 
   const updateMealMutation = useUpdateMeal()
@@ -218,8 +223,23 @@ export default function MealDetailSlideOver({
             <div className="flex justify-center py-10">
               <div className="border-line border-t-ink size-7 animate-spin rounded-full border-2" />
             </div>
+          ) : mealError ? (
+            <div className="py-12 text-center">
+              <p className="text-destructive text-sm">Couldn’t load this meal</p>
+              <p className="text-ink-subtle mt-1 text-xs">
+                This is a loading error, not a deleted meal.
+              </p>
+              <Button
+                size="sm"
+                variant="outline"
+                className="mt-3"
+                onClick={() => void refetchMeal()}
+              >
+                Try again
+              </Button>
+            </div>
           ) : !meal ? (
-            <div className="text-center py-12">
+            <div className="py-12 text-center">
               <p className="text-ink-subtle text-sm">Meal not found</p>
             </div>
           ) : (

@@ -3,8 +3,7 @@ import json as _json
 from flask import Blueprint, g, jsonify, request
 
 from ..auth import require_auth
-from ..config import Config
-from ..services.ask_service import RetrievedNote
+from ..services.ask_service import RetrievedSource
 from ..services.container import get_services
 from ..services.embeddings import vector_to_json, vector_to_pg_literal
 from ..services.folder_utils import extract_folder_paths
@@ -19,6 +18,100 @@ from ._helpers import (
 )
 
 bp = Blueprint("ask", __name__)
+
+
+def _iso(value) -> str:  # noqa: ANN001
+    return value.isoformat() if hasattr(value, "isoformat") else str(value or "")
+
+
+def _meal_sources(
+    svc,  # noqa: ANN001
+    user_id: str,
+    keywords: list[str],
+    start_date: str | None,
+    end_date: str | None,
+    limit: int = 4,
+) -> list[RetrievedSource]:
+    """Keyword search over meals, filtered by the plan's date range."""
+    seen: dict[str, object] = {}
+    for keyword in keywords:
+        if not keyword.strip():
+            continue
+        for meal in svc.storage.search_meals(user_id, keyword, limit=limit):
+            if start_date and meal.meal_date < start_date:
+                continue
+            if end_date and meal.meal_date > end_date:
+                continue
+            seen[meal.id] = meal
+            if len(seen) >= limit:
+                break
+        if len(seen) >= limit:
+            break
+
+    sources: list[RetrievedSource] = []
+    for meal in list(seen.values())[:limit]:
+        item_names = ", ".join(item.name for item in meal.items)
+        content = meal.transcription or item_names
+        title = f"{meal.meal_type.title()} · {meal.meal_date}"
+        sources.append(
+            RetrievedSource(
+                kind="meal",
+                source_id=f"meal:{meal.id}",
+                title=title,
+                updated_at=_iso(meal.created_at),
+                date=meal.meal_date,
+                tags=[],
+                snippet=content[:220],
+                score=0.0,
+                content_excerpt=(content + (f"\nItems: {item_names}" if item_names else ""))[:2000],
+            )
+        )
+    return sources
+
+
+def _vinyl_sources(
+    svc,  # noqa: ANN001
+    user_id: str,
+    keywords: list[str],
+    limit: int = 4,
+) -> list[RetrievedSource]:
+    """Keyword search over the vinyl library."""
+    seen: dict[str, object] = {}
+    for keyword in keywords:
+        if not keyword.strip():
+            continue
+        for record in svc.storage.list_vinyl_records(user_id, search=keyword, limit=limit):
+            seen[record.id] = record
+            if len(seen) >= limit:
+                break
+        if len(seen) >= limit:
+            break
+
+    sources: list[RetrievedSource] = []
+    for record in list(seen.values())[:limit]:
+        title = f"{record.artist} — {record.album_title}"
+        excerpt = " · ".join(
+            part
+            for part in [
+                str(record.release_year) if record.release_year else "",
+                record.label or "",
+                ", ".join(record.genre or []),
+            ]
+            if part
+        )
+        sources.append(
+            RetrievedSource(
+                kind="vinyl",
+                source_id=f"vinyl:{record.id}",
+                title=title,
+                updated_at=_iso(record.created_at),
+                tags=list(record.genre or []),
+                snippet=excerpt[:220],
+                score=0.0,
+                content_excerpt=excerpt[:2000],
+            )
+        )
+    return sources
 
 
 @bp.post("/ask")
@@ -59,18 +152,21 @@ def ask_notes():
             service="query planner",
         )
 
-        # If embeddings are down, fall back to a zero vector: FTS still works
-        # and the request degrades to keyword search instead of failing.
+        # If embeddings are down, skip semantic search and rank keyword hits
+        # only. Never pass a zero vector to pgvector: cosine distance is
+        # undefined for it and can produce NaN scores (invalid JSON).
         q_vec = with_fallback(
             lambda: svc.embeddings.embed_query(plan.semantic_query),
-            fallback=lambda: [0.0] * Config.EMBEDDING_DIMENSIONS,
+            fallback=lambda: None,
             service="embeddings",
         )
-        q_literal = (
-            vector_to_pg_literal(q_vec)
-            if svc.storage.dialect == "postgresql"
-            else vector_to_json(q_vec)
-        )
+        q_literal = None
+        if q_vec is not None:
+            q_literal = (
+                vector_to_pg_literal(q_vec)
+                if svc.storage.dialect == "postgresql"
+                else vector_to_json(q_vec)
+            )
 
         fts_query = " ".join(plan.keywords).strip() if plan.keywords else plan.semantic_query
 
@@ -87,21 +183,16 @@ def ask_notes():
             embedding_model=svc.embeddings.model,
         )
 
-        warnings: list[str] = []
-        if not retrieval:
-            warnings.append("No matching notes found for this question.")
-
-        retrieved_notes: list[RetrievedNote] = []
+        retrieved_sources: list[RetrievedSource] = []
         for item in retrieval:
             note = item["note"]
             excerpt = (note.content or "")[:2000]
-            retrieved_notes.append(
-                RetrievedNote(
-                    note_id=note.id,
+            retrieved_sources.append(
+                RetrievedSource(
+                    kind="note",
+                    source_id=f"note:{note.id}",
                     title=note.title,
-                    updated_at=note.updated_at.isoformat()
-                    if hasattr(note.updated_at, "isoformat")
-                    else str(note.updated_at),
+                    updated_at=_iso(note.updated_at),
                     tags=note.tags,
                     snippet=item.get("snippet") or "",
                     score=float(item.get("score") or 0.0),
@@ -109,8 +200,29 @@ def ask_notes():
                 )
             )
 
+        keywords = list(plan.keywords)
+        if not keywords and fts_query:
+            keywords = [fts_query]
+        time_range = plan.time_range
+        retrieved_sources.extend(
+            _meal_sources(
+                svc,
+                user_id,
+                keywords,
+                start_date=time_range.start_date if time_range else None,
+                end_date=time_range.end_date if time_range else None,
+            )
+        )
+        retrieved_sources.extend(_vinyl_sources(svc, user_id, keywords))
+
+        warnings: list[str] = []
+        if q_literal is None:
+            warnings.append("Semantic search is unavailable; showing keyword matches.")
+        if not retrieved_sources:
+            warnings.append("No matching notes, meals, or records found for this question.")
+
         ask_result = require_external(
-            lambda: svc.asker.answer(query, plan, retrieved_notes, return_usage=True),
+            lambda: svc.asker.answer(query, plan, retrieved_sources, return_usage=True),
             service="ask service",
         )
         answer = ask_result.answer
@@ -127,31 +239,36 @@ def ask_notes():
             )
             _maybe_send_cost_alert(svc)
 
-        source_scores = {item["note"].id: float(item.get("score") or 0.0) for item in retrieval}
+        cited_source_ids = getattr(answer, "cited_source_ids", []) or answer.cited_note_ids
+        cited_source_ids = [
+            source_id if ":" in source_id else f"note:{source_id}" for source_id in cited_source_ids
+        ]
+        source_scores = {source.source_id: source.score for source in retrieved_sources}
         ask_id = svc.storage.save_ask_history(
             user_id=user_id,
             query=query,
             query_plan_json=plan.model_dump_json(),
             answer_markdown=answer.answer_markdown,
-            cited_note_ids_json=_json.dumps(answer.cited_note_ids),
+            cited_note_ids_json=_json.dumps(cited_source_ids),
             source_scores_json=_json.dumps(source_scores),
         )
 
-        sources = []
-        for item in retrieval:
-            note = item["note"]
-            sources.append(
-                {
-                    "note_id": note.id,
-                    "title": note.title,
-                    "updated_at": note.updated_at.isoformat()
-                    if hasattr(note.updated_at, "isoformat")
-                    else str(note.updated_at),
-                    "tags": note.tags,
-                    "snippet": item.get("snippet") or "",
-                    "score": float(item.get("score") or 0.0),
-                }
-            )
+        sources = [
+            {
+                "kind": source.kind,
+                "source_id": source.source_id,
+                "note_id": (
+                    source.source_id.removeprefix("note:") if source.kind == "note" else None
+                ),
+                "title": source.title,
+                "updated_at": source.updated_at,
+                "date": source.date,
+                "tags": source.tags,
+                "snippet": source.snippet,
+                "score": source.score,
+            }
+            for source in retrieved_sources
+        ]
 
         response = {
             "answer_markdown": answer.answer_markdown,

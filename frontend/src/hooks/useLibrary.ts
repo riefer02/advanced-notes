@@ -43,24 +43,25 @@ function toLibraryItem(item: LibraryApiItem): LibraryItem {
   }
 }
 
-export function useLibrary(limit = 25) {
-  const query = useQuery({
-    queryKey: queryKeys.library(limit),
-    queryFn: () => fetchLibrary({ limit }),
+export function useLibrary(limit = 25, query = '') {
+  const q = query.trim()
+  const result = useQuery({
+    queryKey: [...queryKeys.library(limit), q],
+    queryFn: () => fetchLibrary({ limit, q: q || undefined }),
     staleTime: 15_000,
   })
 
   const items = useMemo(
-    () => mergeLibraryItems((query.data?.items ?? []).map(toLibraryItem)),
-    [query.data]
+    () => mergeLibraryItems((result.data?.items ?? []).map(toLibraryItem)),
+    [result.data]
   )
 
   return {
     items,
-    isLoading: query.isLoading,
-    allFailed: query.isError && !query.data,
-    hasError: query.isError,
-    hasMore: query.data?.has_more ?? false,
-    refetch: query.refetch,
+    isLoading: result.isLoading,
+    allFailed: result.isError && !result.data,
+    hasError: result.isError,
+    hasMore: result.data?.has_more ?? false,
+    refetch: result.refetch,
   }
 }

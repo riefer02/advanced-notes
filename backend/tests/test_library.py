@@ -13,9 +13,7 @@ def _seed(storage, user_id: str = "u1") -> None:
     storage.save_meal_entry(
         user_id=user_id,
         transcription="Library meal",
-        metadata=MealEntryMetadata(
-            meal_type="lunch", meal_date="2026-02-03", confidence=None
-        ),
+        metadata=MealEntryMetadata(meal_type="lunch", meal_date="2026-02-03", confidence=None),
         food_items=[{"name": "Soup", "portion": None, "confidence": None}],
     )
     storage.save_vinyl_record(user_id, artist="Artist", album_title="Album")
@@ -46,9 +44,31 @@ def test_library_is_user_scoped_and_rejects_bad_type(client, app):
     _seed(app.extensions["services"].storage, "u2")
 
     response = client.get("/api/library", headers={"X-Test-User-Id": "u1"})
-    titles = [item["data"].get("title") for item in response.get_json()["items"] if item["kind"] == "note"]
+    titles = [
+        item["data"].get("title") for item in response.get_json()["items"] if item["kind"] == "note"
+    ]
     assert "Library note" in titles
     assert len(titles) == 1
 
     response = client.get("/api/library?type=pdf", headers={"X-Test-User-Id": "u1"})
     assert response.status_code == 400
+
+
+def test_library_query_searches_all_domains(client, app):
+    from urllib.parse import quote
+
+    _seed(app.extensions["services"].storage)
+
+    for needle, expected_kind in [
+        ("Library note", "note"),
+        ("Soup", "meal"),
+        ("Artist", "vinyl"),
+        ("Library todo", "todo"),
+    ]:
+        response = client.get(
+            f"/api/library?q={quote(needle)}",
+            headers={"X-Test-User-Id": "u1"},
+        )
+        assert response.status_code == 200
+        items = response.get_json()["items"]
+        assert any(item["kind"] == expected_kind for item in items), needle

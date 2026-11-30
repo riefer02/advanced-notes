@@ -620,9 +620,9 @@ Queues a test email through the same outbox/SES path. Returns
 
 ### GET `/admin/analytics/summary`
 
-Admin-only aggregate analytics for the last `days=1..365` (default 30): total events, distinct users, counts by event name, and daily counts. No per-user or property drill-down.
+Admin-only aggregate analytics for the last `days=1..365` (default 30): totals, distinct users, counts by event name, daily counts, activation, the north-star ratio, domain breadth, and weekly retention cohorts. No per-user or property drill-down.
 
-**Response**: `{generated_at, days, since, total_events, unique_users, by_name: [{name, count}], daily: [{date, count}]}`.
+**Response**: `{generated_at, days, since, total_events, unique_users, by_name: [{name, count}], daily: [{date, count}], activation: {window_days, new_users, mature_users, activated_users, rate}, north_star: {window_days, answered_questions, active_users, per_active_user}, breadth: {active_users, multi_domain_users, rate}, cohorts: [{week_start, cohort_size, w1, w2, w3, w4}]}`. A cohort rate is `null` when that week offset has not fully elapsed.
 
 ### POST `/admin/outbox/retry`
 
@@ -653,7 +653,7 @@ Download everything the signed-in user owns in one request.
 **Query params**
 - `format` — `zip` (default) or `json`.
 
-The JSON payload includes profile, settings, folders, tags, notes (active, archived, and trashed), todos, meals, vinyl, digests, and Ask history. The ZIP adds `data.json`, `README.txt`, and one Markdown file per note under `notes/`. Audio binaries are not included yet; note text and transcripts are.
+The JSON payload includes profile, settings, folders, tags, notes (active, archived, and trashed), todos, meals, vinyl, digests, Ask history, and audio-clip metadata. The ZIP adds `data.json`, `README.txt`, one Markdown file per note under `notes/`, and `audio/*` for ready clips when audio clips are enabled. Clips that are not ready or missing from storage are counted in the README. PDF is not included.
 
 **Response**: a `application/json` or `application/zip` attachment named `chisos-export-YYYY-MM-DD.*`.
 

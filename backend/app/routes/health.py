@@ -1,3 +1,4 @@
+import os
 from datetime import datetime
 
 from flask import Blueprint, current_app, jsonify
@@ -47,15 +48,19 @@ def readiness():
         try:
             outbox = svc.storage.get_outbox_stats()
             oldest = outbox.get("oldest_pending_age_seconds")
-            outbox_status = (
-                "stale"
-                if oldest is not None and oldest > Config.OPS_OUTBOX_STALE_SECONDS
-                else "ok"
-            )
+            counts = outbox.get("counts", {})
+            failed = int(counts.get("failed", 0) or 0)
+            if failed > 0:
+                outbox_status = "failed"
+            elif oldest is not None and oldest > Config.OPS_OUTBOX_STALE_SECONDS:
+                outbox_status = "stale"
+            else:
+                outbox_status = "ok"
             components["outbox"] = {
                 "status": outbox_status,
                 "oldest_pending_age_seconds": oldest,
-                "counts": outbox.get("counts", {}),
+                "failed": failed,
+                "counts": counts,
             }
         except Exception:  # noqa: BLE001
             outbox_status = "unknown"
@@ -67,14 +72,8 @@ def readiness():
                 worker_status = "missing"
                 worker_age = None
             else:
-                worker_age = max(
-                    0, int((datetime.utcnow() - last_seen).total_seconds())
-                )
-                worker_status = (
-                    "ok"
-                    if worker_age <= Config.OPS_WORKER_STALE_SECONDS
-                    else "stale"
-                )
+                worker_age = max(0, int((datetime.utcnow() - last_seen).total_seconds()))
+                worker_status = "ok" if worker_age <= Config.OPS_WORKER_STALE_SECONDS else "stale"
             components["worker"] = {
                 "status": worker_status,
                 "heartbeat_age_seconds": worker_age,
@@ -86,6 +85,13 @@ def readiness():
     healthy = db_ok and outbox_status in {"ok", "unknown"}
     if Config.require_worker_heartbeat() and worker_status != "ok":
         healthy = False
+
+    # Configuration is not liveness: an OpenAI/SES outage does not change this
+    # flag. Live provider checks belong outside the app (external monitor).
+    components["providers"] = {
+        "openai": {"configured": bool(os.getenv("OPENAI_API_KEY"))},
+        "email": {"configured": svc.email.is_configured()},
+    }
 
     return (
         jsonify(

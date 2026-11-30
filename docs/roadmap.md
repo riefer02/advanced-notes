@@ -1,6 +1,7 @@
 # Chisos Improvement Roadmap
 
-**Last updated:** 2026-11-25
+**Last updated:** 2026-11-30
+**Deploy status (2026-11-30):** the reliability, analytics, and cross-domain Ask slices are implemented locally and tested; they are **not yet committed or deployed**. Treat anything below marked "Built" as code-complete, not live.
 **Owner:** Andrew (administrator)
 **Working agreement:** one shippable slice per PR, verified against the checklist at the bottom. Dates are estimates, not promises. Anything not marked **Done** is not done, no matter how small.
 
@@ -8,7 +9,7 @@
 
 ## Product thesis
 
-Chisos should be the best place to **capture a thought in under five seconds and find it again with confidence**. The moat is not "another markdown editor" — it is **audio-first personal memory across life domains** (notes, todos, meals, records, friends) with answers that cite the exact source and can play it back.
+Chisos should be the best place to **ask your life a question and see the evidence**. Capture is the habit; the moat is a longitudinal first-person memory across life domains (notes, todos, meals, records, friends) with answers that cite the exact source and let you reopen the moment. The product is the corpus, the citation/verification loop, and the trust that it is yours.
 
 Three rules for every feature:
 
@@ -34,11 +35,11 @@ Three rules for every feature:
 | Search at scale | ✅ Done (2026-11-10) | Postgres GIN, SQLite FTS, HNSW, unified `/api/library` feed |
 | Tags/folders model | ✅ Done (2026-11-10) | Normalized tags/folders; tag results now paginate |
 | Usage / quotas | ✅ Done (2026-11-25) | Settings usage card, 80% warning, humanized 429s |
-| Product analytics | 🟡 Partial (2026-11-25) | Self-hosted events + admin aggregate; no retention or admin UI |
-| Account export / deletion | 🟡 Partial (2026-11-25) | JSON + Markdown ZIP and full purge; audio/PDF not in export |
+| Product analytics | 🟡 Built (2026-11-30) | Events + activation, north star, breadth, cohorts, citation trust, and 365d retention; pending deploy |
+| Account export / deletion | 🟡 Partial (2026-11-30) | JSON + Markdown ZIP, audio when enabled, and full purge; PDF pending |
 | Mobile / quick capture | 🟡 Partial (2026-11-25) | Installable PWA + offline notes; offline meals/vinyl, share target pending |
-| Backups + restore drill | ❌ Not started | Unverified; treat as no backup |
-| External uptime + Sentry | ❌ Not started | Out-of-band alerting still missing |
+| Backups + restore drill | 🟡 Stub only (2026-11-30) | `scripts/backup_postgres.sh` exists but is unscheduled and undrilled; treat as no backup |
+| External uptime + Sentry | 🟢 Uptime live; Sentry built (pending deploy) | Checkly monitors API readiness + frontend; Sentry activates with `SENTRY_DSN` |
 
 ---
 
@@ -72,8 +73,8 @@ Three rules for every feature:
 - [x] Daily ops digest (only when something happened)
 - [x] Dedupe error emails by route template, not raw path
 - [x] Persist 503/degraded-dependency events without email storms
-- [ ] **Sentry** (or equivalent) with release tagging — *Week 1*
-- [ ] External uptime monitor hitting `/api/health/ready` — *Week 1, config not code*
+- [ ] **Sentry** (or equivalent) with release tagging — *built 2026-11-30; enable with `SENTRY_DSN` after deploy*
+- [x] External uptime monitor hitting `/api/health/ready` — Checkly, 1-min, email alerts (2026-11-29)
 - [ ] Secondary alert webhook (Slack/Discord) for P0 events — *Week 2*
 - [ ] Bounce suppression list + admin-address bounce alert — *Week 2*
 - [ ] Railway deploy-failure notifications enabled + documented — *Week 1*
@@ -129,7 +130,7 @@ Three rules for every feature:
 **Exit criteria:** a keyboard-only user can capture, find, edit, and file a note; a phone user can capture and open the result in one tap.
 
 ### Phase 6 — Trust, privacy, portability · **Core done 2026-11-25**
-- [x] One-click Markdown + JSON export (2026-11-25; audio binaries excluded)
+- [x] One-click Markdown + JSON export (2026-11-25; audio binaries added 2026-11-30 when clips are enabled)
 - [ ] Audio retention controls (keep audio / transcript only / auto-purge N days)
 - [ ] Consent-first recording UX (disclosure + spoken consent line + consent log)
 - [x] Account deletion path that purges notes, audio, embeddings, shares, analytics (2026-11-25)
@@ -141,6 +142,7 @@ Three rules for every feature:
 
 ### Phase 7 — Differentiators · **Weeks 5–6 (Dec 8–19)**
 - [ ] Timestamped citations + audio deep links in Ask answers
+- [x] Cross-domain Ask citing notes, meals, and records (keyword retrieval; 2026-11-30)
 - [ ] Hybrid retrieval (BM25 + vectors + RRF) with reranker
 - [ ] Speaker-labeled transcripts (with realistic expectations) + action items → todos
 - [x] Typed-object feed across notes/meals/vinyl/todos (`/api/library`, 2026-11-25)
@@ -152,7 +154,7 @@ Three rules for every feature:
 **Exit criteria:** an answer can be verified in one click, and "what did I cook with chicken last month?" works across domains.
 
 ### Ongoing — Scale and operations
-- [ ] Nightly `pg_dump` to S3 + documented restore drill (before any destructive migration)
+- [ ] Nightly `pg_dump` to S3 + documented restore drill (before any destructive migration) — stub script only (2026-11-30)
 - [ ] PgBouncer or smaller pools before a second replica; `statement_timeout`
 - [ ] Generic `jobs` table; move embeddings/re-categorization off the request path
 - [ ] Outbox crash safety: `claimed_at`, reclaim `sending` after 5 minutes, dead-letter UI
@@ -176,11 +178,12 @@ Three rules for every feature:
 - [x] Settings usage/quota card and humanized 429s
 - [x] Account JSON/Markdown ZIP export and full account purge
 - [x] Self-hosted analytics ingestion + admin aggregate summary
+- [x] Activation, north-star, breadth, retention cohorts, and citation-opened trust metric on `/admin` (2026-11-30)
 - [x] Tag-result pagination and server-side meal search
+- [x] Analytics retention (365d) in the daily worker (2026-11-30)
 - [ ] Offline meals/vinyl + idempotency keys
-- [ ] Analytics retention and `/admin` analytics surface
 - [ ] Library cursor pagination / SQL UNION at scale
-- [ ] Audio binaries and PDF in the account export
+- [ ] PDF in the account export
 
 **Exit criteria:** the new surfaces are in production, but the next slice is offline breadth and analytics operations.
 
@@ -196,8 +199,8 @@ Three rules for every feature:
 | Request timeouts fit worker timeout | ✅ Done |
 | Admin learns about errors via durable record + digest | ✅ Done |
 | Note edits/deletes recoverable | ✅ Done (2026-11-10) |
-| Out-of-band outage alerting (external monitor) | ❌ Week 1 config |
-| Sentry-style exception capture | ❌ Week 1 |
+| Out-of-band outage alerting (external monitor) | ✅ Checkly (2026-11-29) |
+| Sentry-style exception capture | 🟡 Built (pending deploy); request IDs shipped |
 
 ### P1
 | Item | Status |
@@ -208,7 +211,7 @@ Three rules for every feature:
 | Embedding uniqueness + ANN + hash reuse | ✅ Done (2026-11-10) |
 | Quota counters | ✅ Done (2026-11-10) |
 | Outbox reclaim / dead letter | ✅ Reclaim + admin retry (2026-11-10); dead-letter alert pending |
-| Backups + restore drill | ❌ Before any destructive migration |
+| Backups + restore drill | 🟡 Stub script only; no cron or restore drill |
 | Migrations single-runner | ✅ Done (advisory lock) |
 | Structured logging + request IDs | ❌ Ongoing |
 | Lazy OpenAI clients (don't block boot) | ❌ Ongoing |
@@ -221,10 +224,10 @@ Three rules for every feature:
 | Focus management / keyboard rows | ✅ Drawers + rows (2026-11-25); j/k pending |
 | Toasts instead of native dialogs | 🟡 ConfirmDialog shipped; undo toasts pending |
 | Offline handling | 🟡 Notes queue + banner (2026-11-25); meals/vinyl pending |
-| Export | 🟡 JSON + Markdown ZIP (audio/PDF pending) |
+| Export | 🟡 JSON + Markdown ZIP + audio when enabled (PDF pending) |
 | Design-token cleanup / dark mode | ✅ Done |
 | Nav simplification | ✅ Today/Library IA (2026-11-25) |
-| Retention/pruning | ❌ Ongoing (analytics, token usage, Ask history) |
+| Retention/pruning | 🟡 Partial (analytics 365d done; token usage and Ask history pending) |
 | `jobs` table + idempotency keys | ❌ Ongoing |
 | Transcript entity | ✅ Done (2026-11-10) |
 
