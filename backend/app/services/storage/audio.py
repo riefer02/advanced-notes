@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from uuid import uuid4
 
-from sqlalchemy import desc
+from sqlalchemy import desc, func
 
 from ...database import AudioClip as AudioClipORM
 from ..models import AudioClip as AudioClipDTO
@@ -180,6 +180,22 @@ class AudioStorageMixin:
                 .delete(synchronize_session=False)
             )
             return result > 0
+
+    def get_pending_audio_usage(self, user_id: str) -> tuple[int, int]:
+        """Return ``(clip_count, total_bytes)`` for a user's pending uploads."""
+        with self._session_scope() as session:
+            count, total = (
+                session.query(
+                    func.count(AudioClipORM.id),
+                    func.coalesce(func.sum(AudioClipORM.bytes), 0),
+                )
+                .filter(
+                    AudioClipORM.user_id == user_id,
+                    AudioClipORM.status == "pending",
+                )
+                .one()
+            )
+            return int(count or 0), int(total or 0)
 
     def list_all_stale_pending_audio_clips(
         self,

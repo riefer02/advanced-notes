@@ -100,12 +100,27 @@ def _client():
     )
 
 
-def presign_put_object(*, storage_key: str, content_type: str) -> PresignedRequest:
+def presign_put_object(
+    *,
+    storage_key: str,
+    content_type: str,
+    expected_bytes: int | None = None,
+) -> PresignedRequest:
     s3, bucket = _client()
     expires = int(getattr(Config, "S3_PRESIGN_PUT_EXPIRES_SECONDS", 900))
+    params: dict[str, object] = {
+        "Bucket": bucket,
+        "Key": storage_key,
+        "ContentType": content_type,
+    }
+    # Signing ContentLength makes S3 reject any body that differs from the size
+    # we costed and stored. Without it a presigned PUT accepts up to 5 GB, which
+    # bypasses the 25 MB audio cap entirely.
+    if expected_bytes is not None:
+        params["ContentLength"] = int(expected_bytes)
     url = s3.generate_presigned_url(
         ClientMethod="put_object",
-        Params={"Bucket": bucket, "Key": storage_key, "ContentType": content_type},
+        Params=params,
         ExpiresIn=expires,
     )
     expires_at = (datetime.now(UTC) + timedelta(seconds=expires)).isoformat()
@@ -155,12 +170,21 @@ def put_object_bytes(*, storage_key: str, content_type: str, data: bytes) -> Non
 
 
 def download_object(*, storage_key: str) -> bytes:
-    """Fetch an object's bytes (used by the account export)."""
+    """Fetch an object's bytes (used by tests and small exports)."""
     if not storage_key:
         raise ValueError("storage_key is required")
     s3, bucket = _client()
     response = s3.get_object(Bucket=bucket, Key=storage_key)
     return response["Body"].read()
+
+
+def open_object_stream(storage_key: str):
+    """Open an object for streaming. Callers must close the returned body."""
+    if not storage_key:
+        raise ValueError("storage_key is required")
+    s3, bucket = _client()
+    response = s3.get_object(Bucket=bucket, Key=storage_key)
+    return response["Body"]
 
 
 def delete_object(*, storage_key: str) -> None:

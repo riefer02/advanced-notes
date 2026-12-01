@@ -76,3 +76,20 @@ def test_archiving_removes_tag_from_active_tag_list(client):
         client.get("/api/tags/archive-me/notes", headers=USER).get_json()["notes"]
         == []
     )
+
+
+def test_tag_pagination_is_stable_and_totals_are_exact(client):
+    notes = [
+        _create(client, f"Tagged {index}", ["paged"], content=f"body {index}")
+        for index in range(3)
+    ]
+
+    first = client.get("/api/tags/paged/notes?limit=2&offset=0", headers=USER).get_json()
+    second = client.get("/api/tags/paged/notes?limit=2&offset=2", headers=USER).get_json()
+
+    assert first["total"] == 3
+    assert second["total"] == 3
+    assert len(first["notes"]) == 2
+    assert len(second["notes"]) == 1
+    seen = [note["id"] for note in first["notes"] + second["notes"]]
+    assert sorted(seen) == sorted(note["id"] for note in notes)
