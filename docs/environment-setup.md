@@ -79,6 +79,13 @@ S3_ENDPOINT_URL=https://...
 # Optional: isolate keys by environment within one bucket
 APP_ENV=dev
 # or: S3_KEY_PREFIX=dev
+
+# Optional: bound direct-to-S3 uploads and account exports
+MAX_PENDING_AUDIO_CLIPS=40
+MAX_PENDING_AUDIO_BYTES=536870912   # 512 MB of unfinished uploads per user
+MAX_EXPORT_AUDIO_BYTES=2147483648   # audio included in one export (2 GB)
+MAX_CONCURRENT_AI_CALLS=2           # per-user in-flight AI requests (per worker)
+SQLITE_SEMANTIC_SCAN_LIMIT=2000     # vectors scored per Ask on SQLite
 ```
 
 See [`docs/audio-clips-s3.md`](./audio-clips-s3.md) for the upload/playback API flow and key prefix behavior.

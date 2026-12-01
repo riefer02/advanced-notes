@@ -7,6 +7,7 @@ from datetime import datetime
 from uuid import uuid4
 
 from sqlalchemy import desc
+from sqlalchemy.exc import IntegrityError
 
 from ...database import AskHistory as AskHistoryORM
 from ...database import Digest as DigestORM
@@ -80,7 +81,21 @@ class SettingsStorageMixin:
                 created_at=now,
                 updated_at=now,
             )
-            session.add(new_settings)
+            try:
+                session.add(new_settings)
+                session.flush()
+            except IntegrityError:
+                # A concurrent first read created the row; use the winner
+                # instead of returning 500. The context manager rolls back.
+                session.rollback()
+                winner = (
+                    session.query(UserSettingsORM)
+                    .filter(UserSettingsORM.user_id == user_id)
+                    .one_or_none()
+                )
+                if winner is None:
+                    raise
+                return _user_settings_to_dto(winner)
             return _user_settings_to_dto(new_settings)
 
     def update_user_settings(

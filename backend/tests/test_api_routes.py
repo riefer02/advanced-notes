@@ -92,6 +92,18 @@ class _FakeUsageTracking:
 
         return _UsageSummary()
 
+    def reserve_transcription_minutes(self, user_id, minutes=1.0):  # noqa: ANN001
+        return self.check_quota(user_id, "transcription")
+
+    def adjust_transcription_minutes(self, user_id, delta):  # noqa: ANN001
+        return None
+
+    def reserve_ai_call(self, user_id, service_type):  # noqa: ANN001
+        return self.check_quota(user_id, "ai_calls")
+
+    def refund_ai_call(self, user_id, service_type):  # noqa: ANN001
+        return None
+
     def check_quota(self, user_id, service_type):  # noqa: ANN001
         from datetime import UTC, datetime
 
@@ -208,6 +220,13 @@ def test_transcribe_uploads_audio_to_s3_and_links_clip(client, app, monkeypatch)
     assert uploaded["storage_key"]
 
     note_id = payload["categorization"]["note_id"]
+    clip = app.extensions["services"].storage.get_audio_clip(
+        "user-a", payload["audio"]["clip_id"]
+    )
+    assert clip is not None
+    assert clip.note_id == note_id
+    assert clip.status == "ready"
+
     transcripts = client.get(
         f"/api/notes/{note_id}/transcripts", headers={"X-Test-User-Id": "user-a"}
     )
@@ -995,3 +1014,127 @@ def test_ask_history_tolerates_malformed_citations(client, app):  # noqa: ANN001
     resp = client.get(f"/api/ask-history/{foreign_ask_id}", headers={"X-Test-User-Id": "user-a"})
     assert resp.status_code == 200
     assert resp.get_json()["cited_notes"] == [{"id": other_note_id, "title": None}]
+
+
+def test_transcribe_cleans_up_when_note_save_fails(client, app, monkeypatch):  # noqa: ANN001
+    """A failure between ASR and the note commit must not orphan a ready clip.
+
+    The note and the clip link now share one transaction, so a save failure
+    rolls both back and the caller can retry without creating a duplicate note.
+    """
+    from app.routes import _helpers as _route_helpers
+    from app.services import s3_audio as _s3_audio
+
+    monkeypatch.setattr(
+        _route_helpers,
+        "transcribe_bytes",
+        lambda *a, **k: ("hello", {"duration": 1.0, "model": "test-model"}),
+    )
+    # Force the degraded category path (no OpenAI call) via the fallback.
+    monkeypatch.setattr(
+        app.extensions["services"].categorizer,
+        "categorize",
+        lambda *a, **k: (_ for _ in ()).throw(RuntimeError("planner down")),
+    )
+    monkeypatch.setattr(_s3_audio, "put_object_bytes", lambda **kwargs: None)
+    monkeypatch.setattr(_s3_audio, "object_key_for_clip", lambda **kwargs: "user-a/clip.m4a")
+    monkeypatch.setattr(
+        app.extensions["services"].storage,
+        "dialect",
+        "sqlite",
+        raising=False,
+    )
+
+    deleted: list[str] = []
+    monkeypatch.setattr(
+        _s3_audio, "delete_object", lambda *, storage_key: deleted.append(storage_key)
+    )
+    failed: list[str] = []
+    monkeypatch.setattr(
+        app.extensions["services"].storage,
+        "mark_audio_clip_failed",
+        lambda user_id, clip_id: failed.append(clip_id),
+    )
+    monkeypatch.setattr(
+        app.extensions["services"].storage,
+        "save_note",
+        lambda *a, **k: (_ for _ in ()).throw(RuntimeError("database blip")),
+    )
+
+    resp = client.post(
+        "/api/transcribe",
+        data=b"x" * 2000,
+        headers={"X-Test-User-Id": "user-a", "Content-Type": "audio/m4a"},
+    )
+
+    assert resp.status_code == 500
+    assert deleted == ["user-a/clip.m4a"]
+    assert len(failed) == 1
+    notes = client.get("/api/notes", headers={"X-Test-User-Id": "user-a"}).get_json()
+    assert notes["notes"] == []
+
+
+def test_audio_clip_upload_is_bounded_per_user(client, app, monkeypatch):  # noqa: ANN001
+    """Pending direct-to-S3 uploads are capped instead of unbounded."""
+    from app.config import Config
+
+    monkeypatch.setattr(
+        _s3_audio,
+        "presign_put_object",
+        lambda **kwargs: _stub_presign("https://example.com/put", "PUT"),
+    )
+    monkeypatch.setattr(
+        _s3_audio,
+        "object_key_for_clip",
+        lambda **kwargs: f"{kwargs['user_id']}/{kwargs['clip_id']}.mp4",
+    )
+    monkeypatch.setattr(Config, "MAX_PENDING_AUDIO_CLIPS", 2, raising=False)
+    monkeypatch.setattr(Config, "MAX_PENDING_AUDIO_BYTES", 10_000, raising=False)
+
+    for _ in range(2):
+        ok = client.post(
+            "/api/audio-clips",
+            json={"mime_type": "audio/mp4", "bytes": 1234},
+            headers={"X-Test-User-Id": "user-a"},
+        )
+        assert ok.status_code == 200
+
+    blocked = client.post(
+        "/api/audio-clips",
+        json={"mime_type": "audio/mp4", "bytes": 1234},
+        headers={"X-Test-User-Id": "user-a"},
+    )
+    assert blocked.status_code == 429
+
+    # A different user still has their own allowance.
+    other = client.post(
+        "/api/audio-clips",
+        json={"mime_type": "audio/mp4", "bytes": 1234},
+        headers={"X-Test-User-Id": "user-b"},
+    )
+    assert other.status_code == 200
+
+
+def test_audio_clip_upload_presigns_the_declared_size(client, app, monkeypatch):  # noqa: ANN001
+    """The presigned PUT must pin ContentLength to the costed size."""
+    seen: dict[str, object] = {}
+
+    def _capture(**kwargs):
+        seen.update(kwargs)
+        return _stub_presign("https://example.com/put", "PUT")
+
+    monkeypatch.setattr(_s3_audio, "presign_put_object", _capture)
+    monkeypatch.setattr(
+        _s3_audio,
+        "object_key_for_clip",
+        lambda **kwargs: f"{kwargs['user_id']}/{kwargs['clip_id']}.mp4",
+    )
+
+    resp = client.post(
+        "/api/audio-clips",
+        json={"mime_type": "audio/mp4", "bytes": 4321},
+        headers={"X-Test-User-Id": "user-a"},
+    )
+
+    assert resp.status_code == 200
+    assert seen["expected_bytes"] == 4321

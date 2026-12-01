@@ -160,8 +160,8 @@ Three rules for every feature:
 - [ ] Outbox crash safety: `claimed_at`, reclaim `sending` after 5 minutes, dead-letter UI
   - [x] `claimed_at`, automatic reclaim, and admin "Retry email outbox" (2026-11-10)
   - [ ] Dead-letter alert when `failed > 0`, plus an admin retry history
-- [ ] JWKS unknown-`kid` throttle + negative cache
-- [ ] `ProxyFix` / correct client IP behind Railway
+- [x] JWKS unknown-`kid` throttle + negative cache
+- [x] `ProxyFix` / correct client IP behind Railway
 - [ ] Structured JSON logging + request IDs on every response
 - [ ] Retention/pruning for `token_usage`, `ask_history`, `ops_events`, `analytics_events`, sent emails
 - [ ] S3 lifecycle rules + orphan sweeper
@@ -206,6 +206,8 @@ Three rules for every feature:
 | Item | Status |
 |---|---|
 | Note revisions / soft delete / archive / pin | ✅ Done (2026-11-10); auto-purge pending |
+| Concurrent note edits | ✅ Optimistic version check → 409, no revision-collision 500 (2026-12-01) |
+| Production guards fail closed | ✅ `Procfile` sets `APP_ENV`; PaaS markers imply production (2026-12-01) |
 | Postgres FTS index + sanitized SQLite FTS | ✅ Done (2026-11-10) |
 | Tags/folders normalized | ✅ Done (2026-11-10) |
 | Embedding uniqueness + ANN + hash reuse | ✅ Done (2026-11-10) |
@@ -213,6 +215,12 @@ Three rules for every feature:
 | Outbox reclaim / dead letter | ✅ Reclaim + admin retry (2026-11-10); dead-letter alert pending |
 | Backups + restore drill | 🟡 Stub script only; no cron or restore drill |
 | Migrations single-runner | ✅ Done (advisory lock) |
+| Quota enforcement under bursts | ✅ Charge-first AI calls with refunds, one-minute transcription deposit, per-user in-flight cap (2026-12-01). Categorization degrades to the fallback folder when AI quota is spent; meal extraction is charged before ASR |
+| Capture pipeline atomicity | ✅ Note + clip link + transcript in one transaction (2026-12-01) |
+| Direct-to-S3 uploads bounded | ✅ Signed ContentLength + per-user pending caps (2026-12-01) |
+| Account export memory | ✅ Streamed to a temp file, audio streamed from S3 (2026-12-01) |
+| Tag page pagination | ✅ SQL LIMIT/OFFSET + exact total, no full materialisation (2026-12-01) |
+| SQLite semantic search | ✅ Bounded scan of recent embeddings (2026-12-01) |
 | Structured logging + request IDs | ❌ Ongoing |
 | Lazy OpenAI clients (don't block boot) | ❌ Ongoing |
 | JWKS throttle | ❌ Ongoing |

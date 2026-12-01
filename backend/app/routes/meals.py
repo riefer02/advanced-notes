@@ -1,5 +1,6 @@
 import base64
 import hashlib
+from contextlib import suppress
 
 from flask import Blueprint, g, jsonify, request
 
@@ -17,6 +18,7 @@ from ._helpers import (
     api_error,
     api_error_from_exception,
     parse_pagination,
+    quota_exceeded_response,
     require_audio_clips,
     require_quota,
 )
@@ -179,6 +181,12 @@ def transcribe_meal():
     # Meals added to a shared calendar belong to that calendar's owner.
     target_user_id = calendar_owner or user_id
 
+    # Extraction is a paid AI call and the meal cannot be saved without it, so
+    # charge it before spending money on ASR. A rejected charge is a clean 429.
+    extraction_quota = svc.usage_tracking.reserve_ai_call(user_id, "meal_extraction")
+    if not extraction_quota.allowed:
+        return quota_exceeded_response(extraction_quota)
+
     # An explicit capture date wins over anything the extractor infers from
     # the transcript ("yesterday", "last Friday", ...).
     requested_date = request.args.get("meal_date")
@@ -201,10 +209,26 @@ def transcribe_meal():
 
     try:
         current_date = requested_date or date.today().isoformat()
-        extraction_result = require_external(
-            lambda: svc.meal_extractor.extract(text, current_date),
-            service="meal extraction",
-        )
+        try:
+            extraction_result = require_external(
+                lambda: svc.meal_extractor.extract(text, current_date),
+                service="meal extraction",
+            )
+        except Exception:
+            # The provider call did not produce a result: do not charge for it.
+            svc.usage_tracking.refund_ai_call(user_id, "meal_extraction")
+            raise
+
+        # The unit was charged up front; record the event for cost only.
+        with suppress(Exception):
+            svc.usage_tracking.record_usage(
+                user_id=user_id,
+                service_type="meal_extraction",
+                model=getattr(svc.meal_extractor, "model", None) or "unknown",
+                endpoint="/api/meals/transcribe",
+                count_toward_quota=False,
+            )
+            _maybe_send_cost_alert(svc)
 
         meal_date = requested_date or extraction_result.meal_date or current_date
 
@@ -279,7 +303,7 @@ def transcribe_meal():
 
 @bp.post("/meals/extract-photo")
 @require_auth
-@require_quota("ai_calls")
+@require_quota("ai_calls", reserve_as="meal_photo_extraction")
 def extract_meal_photo():
     """Extract a meal preview from a photo without saving anything.
 
@@ -326,6 +350,7 @@ def extract_meal_photo():
             service_type="meal_photo_extraction",
             model=vision.model,
             endpoint="/api/meals/extract-photo",
+            count_toward_quota=False,
         )
         _maybe_send_cost_alert(svc)
 

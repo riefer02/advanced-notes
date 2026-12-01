@@ -115,3 +115,117 @@ def test_falls_back_to_token_usage_when_counters_are_absent(tmp_path):
 
     usage = service.get_current_usage("legacy-user")
     assert usage.transcription_minutes_used == 3.0
+
+
+def _set_ai_limit(service, user_id: str, limit: int) -> None:
+    from app.database import UsageQuota
+
+    service.get_or_create_quota(user_id)
+    with service._get_session() as session:
+        row = (
+            session.query(UsageQuota)
+            .filter(UsageQuota.user_id == user_id)
+            .one()
+        )
+        row.ai_calls_limit = limit
+
+
+def test_reserve_ai_call_blocks_at_the_limit(tmp_path):
+    service, _ = _service(tmp_path)
+    _set_ai_limit(service, "user-a", 2)
+
+    assert service.reserve_ai_call("user-a", "chat").allowed is True
+    assert service.reserve_ai_call("user-a", "chat").allowed is True
+
+    blocked = service.reserve_ai_call("user-a", "chat")
+    assert blocked.allowed is False
+    assert blocked.used == 2
+    # The rejected attempt is given back: the counter never exceeds the limit.
+    assert service.get_current_usage("user-a").ai_calls_used == 2
+
+
+def test_record_usage_after_reservation_does_not_double_count(tmp_path):
+    service, storage = _service(tmp_path)
+    _set_ai_limit(service, "user-a", 10)
+
+    assert service.reserve_ai_call("user-a", "chat").allowed is True
+    service.record_usage(
+        user_id="user-a",
+        service_type="chat",
+        model="gpt-6-luna",
+        prompt_tokens=1000,
+        completion_tokens=500,
+        count_toward_quota=False,
+    )
+
+    usage = service.get_current_usage("user-a")
+    assert usage.ai_calls_used == 1
+    # Cost is still accumulated even though the unit was pre-charged.
+    assert usage.estimated_cost_usd > 0
+
+    with storage._session_scope() as session:
+        rows = session.query(TokenUsage).all()
+    assert len(rows) == 1
+
+
+def test_refund_ai_call_returns_the_reservation(tmp_path):
+    service, _ = _service(tmp_path)
+    _set_ai_limit(service, "user-a", 10)
+
+    service.reserve_ai_call("user-a", "chat")
+    assert service.get_current_usage("user-a").ai_calls_used == 1
+
+    service.refund_ai_call("user-a", "chat")
+    assert service.get_current_usage("user-a").ai_calls_used == 0
+
+    # Refunding an empty counter is a no-op, never negative.
+    service.refund_ai_call("user-a", "chat")
+    assert service.get_current_usage("user-a").ai_calls_used == 0
+
+
+def _set_transcription_limit(service, user_id: str, limit: float) -> None:
+    from app.database import UsageQuota
+
+    service.get_or_create_quota(user_id)
+    with service._get_session() as session:
+        row = (
+            session.query(UsageQuota)
+            .filter(UsageQuota.user_id == user_id)
+            .one()
+        )
+        row.transcription_minutes_limit = limit
+
+
+def test_transcription_deposit_blocks_and_adjusts(tmp_path):
+    service, _ = _service(tmp_path)
+    _set_transcription_limit(service, "user-a", 5)
+
+    reserved = service.reserve_transcription_minutes("user-a", 1.0)
+    assert reserved.allowed is True
+    assert reserved.used == 1.0
+
+    service.adjust_transcription_minutes("user-a", -1.0)
+    assert service.get_current_usage("user-a").transcription_minutes_used == 0.0
+
+    # A release larger than the balance is clamped, never negative.
+    service.adjust_transcription_minutes("user-a", -10.0)
+    assert service.get_current_usage("user-a").transcription_minutes_used == 0.0
+
+
+def test_transcription_deposit_requires_a_minute_of_headroom(tmp_path):
+    """A deposit-first gate counts as "one more minute must fit"."""
+    service, _ = _service(tmp_path)
+    _set_transcription_limit(service, "user-a", 1)
+    service.record_usage(
+        user_id="user-a",
+        service_type="transcription",
+        model="gpt-transcribe",
+        audio_seconds=60,
+    )
+
+    blocked = service.reserve_transcription_minutes("user-a", 1.0)
+
+    assert blocked.allowed is False
+    assert blocked.used == 1.0
+    # The rejected deposit is given back.
+    assert service.get_current_usage("user-a").transcription_minutes_used == 1.0

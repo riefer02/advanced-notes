@@ -230,6 +230,10 @@ def require_auth(f):
 
                 g.user = {"sub": test_user_id}
                 g.user_id = test_user_id
+                # Mirror the claims the real path attaches so tests can cover
+                # profile bootstrap without minting a Clerk token.
+                g.user_email = request.headers.get("X-Test-User-Email")
+                g.user_name = request.headers.get("X-Test-User-Name")
                 return f(*args, **kwargs)
 
         # Get token from header
@@ -252,6 +256,10 @@ def require_auth(f):
 
         g.user = payload
         g.user_id = payload["sub"]  # Clerk uses 'sub' for user ID
+        # Optional claims. Present only when the Clerk JWT template exposes
+        # them; profile bootstrap degrades gracefully when they are absent.
+        g.user_email = payload.get("email")
+        g.user_name = payload.get("name")
 
         return f(*args, **kwargs)
 
@@ -296,6 +304,8 @@ def optional_auth(f):
 
                 g.user = payload
                 g.user_id = payload.get("sub")
+                g.user_email = payload.get("email")
+                g.user_name = payload.get("name")
 
         return f(*args, **kwargs)
 

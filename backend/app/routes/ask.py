@@ -116,7 +116,7 @@ def _vinyl_sources(
 
 @bp.post("/ask")
 @require_auth
-@require_quota("ai_calls")
+@require_quota("ai_calls", reserve_as="chat")
 def ask_notes():
     """Ask a natural-language question about your notes."""
     user_id = g.user_id
@@ -236,6 +236,7 @@ def ask_notes():
                 completion_tokens=ask_result.usage.completion_tokens,
                 total_tokens=ask_result.usage.total_tokens,
                 endpoint="/api/ask",
+                count_toward_quota=False,
             )
             _maybe_send_cost_alert(svc)
 
