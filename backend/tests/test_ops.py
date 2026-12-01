@@ -18,8 +18,8 @@ ADMIN = "admin-user"
 @pytest.fixture()
 def app(tmp_path, monkeypatch):
     monkeypatch.setenv("ADMIN_USER_IDS", ADMIN)
-    monkeypatch.setattr(Config, "APP_ENV", "development")
-    monkeypatch.setattr(Config, "FLASK_ENV", "development")
+    monkeypatch.setenv("APP_ENV", "development")
+    monkeypatch.delenv("FLASK_ENV", raising=False)
     return make_app(tmp_path, monkeypatch=monkeypatch, db_name="ops.db")
 
 
@@ -108,7 +108,7 @@ def test_readiness_degrades_when_database_is_down(app, monkeypatch):
 
 
 def test_readiness_requires_worker_heartbeat_in_production(app, monkeypatch):
-    monkeypatch.setattr(Config, "APP_ENV", "production")
+    monkeypatch.setenv("APP_ENV", "production")
 
     missing = app.test_client().get("/api/health/ready")
     assert missing.status_code == 503
