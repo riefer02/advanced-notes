@@ -181,8 +181,7 @@ function SummariesPage() {
   // no resolved citation list, so fall back to the markers in the answer text.
   const askCitationSources = useMemo(() => {
     const cited = parsedAsk?.cited ?? []
-    const ids =
-      cited.length > 0 ? cited : extractCitationIds(selectedAsk?.answer_markdown ?? '')
+    const ids = cited.length > 0 ? cited : extractCitationIds(selectedAsk?.answer_markdown ?? '')
     return ids.map((id) => {
       const noteId = id.replace(/^note:/i, '')
       return {
