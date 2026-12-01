@@ -383,6 +383,10 @@
   .markdown a {
     @apply text-brand underline underline-offset-2;
   }
+  /* Inline answer citations: superscript number matching the source list. */
+  .citation-chip {
+    @apply text-brand bg-brand-soft hover:bg-brand/15 mx-0.5 inline-flex min-w-4 -translate-y-1 cursor-pointer items-center justify-center rounded px-1 align-baseline text-[10px] leading-4 font-semibold no-underline transition-colors;
+  }
   .markdown strong {
     @apply text-ink font-semibold;
   }

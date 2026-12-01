@@ -3,7 +3,7 @@ import json as _json
 from flask import Blueprint, g, jsonify, request
 
 from ..auth import require_auth
-from ..services.ask_service import RetrievedSource
+from ..services.ask_service import RetrievedSource, extract_inline_citation_ids
 from ..services.container import get_services
 from ..services.embeddings import vector_to_json, vector_to_pg_literal
 from ..services.folder_utils import extract_folder_paths
@@ -244,6 +244,15 @@ def ask_notes():
         cited_source_ids = [
             source_id if ":" in source_id else f"note:{source_id}" for source_id in cited_source_ids
         ]
+        # Some answers only carry inline markers; keep the history citation list
+        # complete by folding in IDs that reference a source we actually retrieved.
+        known_source_ids = {source.source_id for source in retrieved_sources}
+        inline_source_ids = [
+            source_id
+            for source_id in extract_inline_citation_ids(answer.answer_markdown)
+            if source_id in known_source_ids
+        ]
+        cited_source_ids = list(dict.fromkeys([*cited_source_ids, *inline_source_ids]))
         source_scores = {source.source_id: source.score for source in retrieved_sources}
         ask_id = svc.storage.save_ask_history(
             user_id=user_id,

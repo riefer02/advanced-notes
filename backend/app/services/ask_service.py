@@ -6,11 +6,37 @@ The answer is a markdown response with citations referencing note IDs.
 
 from __future__ import annotations
 
+import re
+
 from openai import OpenAI, OpenAIError
 from pydantic import BaseModel, Field
 
 from .openai_provider import build_openai_client, chat_model, chat_reasoning_extra_body
 from .query_planner import QueryPlan
+
+#: Inline citation spellings models produce: 【note:<id>】, [[note:<id>]], [note:<id>].
+INLINE_CITATION_PATTERN = re.compile(
+    r"【\s*(?P<cjk>(?:note|meal|vinyl):[^】\s]+?)\s*】"
+    r"|\[\[\s*(?P<double>(?:note|meal|vinyl):[^\]\s]+?)\s*\]\]"
+    r"|\[(?P<single>(?:note|meal|vinyl):[^\]\s]+?)\]",
+    re.IGNORECASE,
+)
+
+
+def extract_inline_citation_ids(markdown: str) -> list[str]:
+    """Return inline-cited source IDs in first-seen order, de-duplicated."""
+    ids: list[str] = []
+    seen: set[str] = set()
+    for match in INLINE_CITATION_PATTERN.finditer(markdown or ""):
+        source_id = match.group("cjk") or match.group("double") or match.group("single")
+        if not source_id:
+            continue
+        key = source_id.lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        ids.append(source_id)
+    return ids
 
 
 class AskAnswer(BaseModel):
@@ -86,8 +112,8 @@ class AskService:
                         "role": "system",
                         "content": (
                             "You are a careful personal-memory assistant. "
-                            "Answer only from the provided sources, and cite sources "
-                            "by their SOURCE_ID (note:<id>, meal:<id>, vinyl:<id>). "
+                            "Answer only from the provided sources. Cite every claim "
+                            "inline with the exact SOURCE_ID, e.g. [[note:<id>]]. "
                             "If information is missing, say so explicitly."
                         ),
                     },
@@ -140,4 +166,4 @@ class AskService:
 
         sources_text = "\n\n---\n\n".join(source_blocks) if source_blocks else "(no sources)"
 
-        return f"""USER QUESTION:\n\"\"\"{question}\"\"\"\n\nQUERY PLAN (for context):\n{plan.model_dump_json()}\n\nRETRIEVED SOURCES:\n\"\"\"\n{sources_text}\n\"\"\"\n\nTASK:\n1) Answer the question using only the retrieved sources.\n2) Write a clear markdown response.\n3) Cite the SOURCE_ID values you used (note:<id>, meal:<id>, vinyl:<id>) in cited_source_ids and include a short \"Sources\" section.\n4) If you cannot answer, explain what is missing.\n"""
+        return f"""USER QUESTION:\n\"\"\"{question}\"\"\"\n\nQUERY PLAN (for context):\n{plan.model_dump_json()}\n\nRETRIEVED SOURCES:\n\"\"\"\n{sources_text}\n\"\"\"\n\nTASK:\n1) Answer the question using only the retrieved sources.\n2) Write a clear markdown response.\n3) Cite each claim inline, immediately after the sentence it supports, using an exact SOURCE_ID marker: [[note:<id>]], [[meal:<id>]], or [[vinyl:<id>]].\n4) Also list every SOURCE_ID you used in cited_source_ids. Do not add a separate \"Sources\" section; the app renders the source list itself.\n5) If you cannot answer, explain what is missing.\n"""

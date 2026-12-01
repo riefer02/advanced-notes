@@ -12,11 +12,13 @@ import { Callout, DetailCard, DetailCardHeader, DetailSection } from '@/componen
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { PageHeader } from '@/components/ui/page-header'
 import NoteDetail from '../components/NoteDetail'
+import { AnswerMarkdown } from '../components/AnswerMarkdown'
 import { useAppShell } from '../components/layout/AppShell'
 import { fetchAskHistory, fetchDigests, fetchNote } from '../lib/api'
 import type { AskHistoryItem, DigestHistoryItem, DigestResult, Note } from '../lib/api'
 import { queryKeys } from '../lib/queryKeys'
 import { formatDateTime } from '../lib/format'
+import { extractCitationIds } from '../lib/citations'
 import { track } from '../lib/analytics'
 import { useDeleteAskHistoryItem, useDeleteDigest, useGenerateSummary } from '../hooks/useNotes'
 
@@ -175,6 +177,22 @@ function SummariesPage() {
     return new Map(citations.map((note) => [note.id, note.title]))
   }, [selectedAsk])
 
+  // Inline `[n]` chips in the stored answer match this order. Older rows have
+  // no resolved citation list, so fall back to the markers in the answer text.
+  const askCitationSources = useMemo(() => {
+    const cited = parsedAsk?.cited ?? []
+    const ids =
+      cited.length > 0 ? cited : extractCitationIds(selectedAsk?.answer_markdown ?? '')
+    return ids.map((id) => {
+      const noteId = id.replace(/^note:/i, '')
+      return {
+        sourceId: `note:${noteId}`,
+        title: citedNoteTitles.get(noteId) ?? `Note ${noteId.slice(0, 8)}`,
+        kind: 'note' as const,
+      }
+    })
+  }, [parsedAsk, citedNoteTitles, selectedAsk])
+
   const closeSourceNote = () => {
     // Invalidate any in-flight fetch so a late response cannot reopen the drawer.
     sourceRequestRef.current += 1
@@ -206,6 +224,10 @@ function SummariesPage() {
     } finally {
       if (sourceRequestRef.current === requestId) setIsLoadingSourceNote(false)
     }
+  }
+
+  const openHistoryCitation = (sourceId: string) => {
+    void openSourceNote(sourceId.replace(/^note:/i, ''))
   }
 
   const handleConfirmDelete = async () => {
@@ -431,28 +453,37 @@ function SummariesPage() {
             <Callout tone="brand" label="Question">
               <p className="text-[13px] leading-5">{selectedAsk.query}</p>
             </Callout>
-            <div className="markdown">
-              <ReactMarkdown>{selectedAsk.answer_markdown}</ReactMarkdown>
-            </div>
+            <AnswerMarkdown
+              markdown={selectedAsk.answer_markdown}
+              sources={askCitationSources}
+              onOpenSource={openHistoryCitation}
+            />
 
             {parsedAsk?.cited?.length ? (
               <DetailSection label="Cited notes">
                 <div className="space-y-1.5">
-                  {parsedAsk.cited.map((nid) => {
-                    const title = citedNoteTitles.get(nid)
+                  {parsedAsk.cited.map((nid, index) => {
+                    const noteId = nid.replace(/^note:/i, '')
+                    const title = citedNoteTitles.get(noteId)
                     return (
                       <button
                         key={nid}
-                        onClick={() => void openSourceNote(nid)}
+                        onClick={() => void openSourceNote(noteId)}
+                        aria-label={`Open source ${index + 1}: ${title ?? `Note ${noteId.slice(0, 8)}`}`}
                         className="border-line bg-surface hover:border-line-strong hover:shadow-card focus-visible:ring-ring w-full rounded-xl border p-3 text-left transition-[border-color,box-shadow] focus-visible:ring-2 focus-visible:outline-none"
                       >
                         <div className="flex items-center justify-between gap-3">
-                          <div className="min-w-0">
-                            <div className="text-ink truncate text-[13px] font-medium">
-                              {title || `Note ${nid.slice(0, 8)}`}
-                            </div>
-                            <div className="text-ink-subtle mt-0.5 text-[11px]">
-                              matched your question
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <span className="bg-surface-muted text-ink-subtle grid size-5 shrink-0 place-items-center rounded text-[10px] font-semibold">
+                              {index + 1}
+                            </span>
+                            <div className="min-w-0">
+                              <div className="text-ink truncate text-[13px] font-medium">
+                                {title || `Note ${noteId.slice(0, 8)}`}
+                              </div>
+                              <div className="text-ink-subtle mt-0.5 text-[11px]">
+                                matched your question
+                              </div>
                             </div>
                           </div>
                           <ChevronRight className="text-ink-subtle size-4 shrink-0" aria-hidden />

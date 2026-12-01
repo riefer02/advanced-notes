@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAuth } from '@clerk/clerk-react'
-import ReactMarkdown from 'react-markdown'
 import {
   CalendarDays,
   Check,
@@ -22,8 +21,10 @@ import { Label } from '@/components/ui/label'
 import { Callout, DetailSection, Disclosure, MetaBar, MetaItem } from '@/components/ui/detail'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import NoteDetail from '../NoteDetail'
+import { AnswerMarkdown } from '../AnswerMarkdown'
 import { askNotes, deleteNote, fetchNote } from '../../lib/api'
 import type { AskResponse, AskSource, Note } from '../../lib/api'
+import { answerClipboardText } from '../../lib/citations'
 import { formatShortDate, pluralize } from '../../lib/format'
 import { track } from '../../lib/analytics'
 
@@ -119,7 +120,16 @@ export function AskSlideOver({ isOpen, onClose }: { isOpen: boolean; onClose: ()
   const handleCopyAnswer = async () => {
     if (!askResult) return
     try {
-      await navigator.clipboard.writeText(askResult.answer_markdown)
+      await navigator.clipboard.writeText(
+        answerClipboardText(
+          askResult.answer_markdown,
+          askResult.sources.map((source) => ({
+            sourceId: source.source_id,
+            title: source.title,
+            kind: source.kind,
+          }))
+        )
+      )
       setCopyState('copied')
       if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current)
       copyTimerRef.current = window.setTimeout(() => setCopyState('idle'), 2000)
@@ -206,6 +216,23 @@ export function AskSlideOver({ isOpen, onClose }: { isOpen: boolean; onClose: ()
   const timeRange = plan?.time_range
   const includeTags = plan?.include_tags ?? []
   const sources = askResult?.sources ?? []
+
+  const openCitation = (sourceId: string) => {
+    const source = sources.find(
+      (candidate) => candidate.source_id.toLowerCase() === sourceId.toLowerCase()
+    )
+    if (source) {
+      openSource(source)
+      return
+    }
+    // Inline markers can reference a note that ranked outside the returned
+    // sources; still let the user open it by ID.
+    const noteMatch = /^note:(.+)$/i.exec(sourceId)
+    if (noteMatch) {
+      track('citation_opened', { kind: 'note' })
+      void openSourceNote(noteMatch[1])
+    }
+  }
 
   return (
     <>
@@ -324,9 +351,15 @@ export function AskSlideOver({ isOpen, onClose }: { isOpen: boolean; onClose: ()
               </MetaBar>
 
               <div className="space-y-2">
-                <div className="markdown">
-                  <ReactMarkdown>{askResult.answer_markdown}</ReactMarkdown>
-                </div>
+                <AnswerMarkdown
+                  markdown={askResult.answer_markdown}
+                  sources={sources.map((source) => ({
+                    sourceId: source.source_id,
+                    title: source.title,
+                    kind: source.kind,
+                  }))}
+                  onOpenSource={openCitation}
+                />
                 <div className="flex items-center gap-2">
                   <Button variant="ghost" size="xs" onClick={() => void handleCopyAnswer()}>
                     {copyState === 'copied' ? <Check className="text-positive" /> : <Copy />}
@@ -391,24 +424,30 @@ export function AskSlideOver({ isOpen, onClose }: { isOpen: boolean; onClose: ()
               <div className="border-line border-t pt-4">
                 <DetailSection label={`Sources · ${askResult.sources.length}`}>
                   <div className="space-y-1.5">
-                    {askResult.sources.map((source) => (
+                    {askResult.sources.map((source, index) => (
                       <button
                         key={source.source_id}
                         onClick={() => openSource(source)}
+                        aria-label={`Open source ${index + 1}: ${source.title}`}
                         className="border-line bg-surface hover:border-line-strong hover:shadow-card focus-visible:ring-ring w-full rounded-xl border p-2.5 text-left transition-[border-color,box-shadow] focus-visible:ring-2 focus-visible:outline-none"
                       >
                         <div className="flex items-center justify-between gap-3">
-                          <div className="min-w-0">
-                            <div className="text-ink truncate text-[13px] font-medium">
-                              {source.title}
-                            </div>
-                            <div className="text-ink-subtle mt-0.5 text-[11px]">
-                              {source.kind === 'note'
-                                ? formatShortDate(source.updated_at)
-                                : source.kind === 'meal'
-                                  ? (source.date ?? 'Meal')
-                                  : 'Record'}{' '}
-                              · matched your question
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <span className="bg-surface-muted text-ink-subtle grid size-5 shrink-0 place-items-center rounded text-[10px] font-semibold">
+                              {index + 1}
+                            </span>
+                            <div className="min-w-0">
+                              <div className="text-ink truncate text-[13px] font-medium">
+                                {source.title}
+                              </div>
+                              <div className="text-ink-subtle mt-0.5 text-[11px]">
+                                {source.kind === 'note'
+                                  ? formatShortDate(source.updated_at)
+                                  : source.kind === 'meal'
+                                    ? (source.date ?? 'Meal')
+                                    : 'Record'}{' '}
+                                · matched your question
+                              </div>
                             </div>
                           </div>
                           <ChevronRight className="text-ink-subtle size-4 shrink-0" aria-hidden />
