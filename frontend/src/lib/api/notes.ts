@@ -259,6 +259,11 @@ export interface UpdateNoteInput {
   content?: string
   folder_path?: string
   tags?: string[]
+  /**
+   * Version the edit was based on. The API returns 409 when the note moved on
+   * (another tab/device) instead of silently overwriting or failing with 500.
+   */
+  version?: number
 }
 
 export interface CreateNoteInput {

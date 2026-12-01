@@ -13,6 +13,24 @@ from dotenv import load_dotenv
 load_dotenv()
 
 
+# Environments that must enforce the production guards (no SQLite fallback,
+# ProxyFix, required config). Kept as one set so `create_app`, `database.py`,
+# and readiness cannot drift apart.
+PRODUCTION_ENVIRONMENTS = frozenset({"production", "prod", "staging"})
+
+# PaaS markers that prove we are deployed even when APP_ENV/FLASK_ENV is
+# missing. A deploy that forgets to set APP_ENV must not silently downgrade
+# the guards above; detection fails closed instead.
+PLATFORM_ENV_MARKERS = (
+    "RAILWAY_ENVIRONMENT",
+    "RAILWAY_PROJECT_ID",
+    "RENDER",
+    "DYNO",
+    "FLY_APP_NAME",
+    "K_SERVICE",
+)
+
+
 # OpenAI models this app has used that are already scheduled for shutdown.
 # Kept as a warning (not an error) so a deploy that still pins an old model in
 # an environment variable keeps working until the actual shutdown date.
@@ -41,6 +59,25 @@ class Config:
     MAX_AUDIO_BYTES: int = 25 * 1024 * 1024  # OpenAI transcription limit
     MAX_IMAGE_BYTES: int = 6 * 1024 * 1024  # per vinyl image
     MAX_AVATAR_BYTES: int = 1 * 1024 * 1024  # per avatar image
+    # Direct-to-S3 audio uploads bypass Flask's body cap, so bound the amount
+    # of not-yet-finalised audio one account can leave in the bucket.
+    MAX_PENDING_AUDIO_CLIPS: int = int(os.getenv("MAX_PENDING_AUDIO_CLIPS", "40"))
+    MAX_PENDING_AUDIO_BYTES: int = int(
+        os.getenv("MAX_PENDING_AUDIO_BYTES", str(512 * 1024 * 1024))
+    )
+    # Per-user in-flight AI request cap. Monthly quota is a read-then-act check,
+    # so a burst of parallel requests can overrun it; this bounds the overrun.
+    MAX_CONCURRENT_AI_CALLS: int = int(os.getenv("MAX_CONCURRENT_AI_CALLS", "2"))
+    # Audio bytes included in one account export. The ZIP is streamed to disk,
+    # so this bounds disk as well as time; note data is always included.
+    MAX_EXPORT_AUDIO_BYTES: int = int(
+        os.getenv("MAX_EXPORT_AUDIO_BYTES", str(2 * 1024 * 1024 * 1024))
+    )
+    # SQLite has no ANN index, so semantic search scores vectors in Python.
+    # Bound the scan to the most recently updated embeddings on that dialect.
+    SQLITE_SEMANTIC_SCAN_LIMIT: int = int(
+        os.getenv("SQLITE_SEMANTIC_SCAN_LIMIT", "2000")
+    )
 
     # External call timeouts / retries. Every client must be bounded so a
     # hung provider cannot pin sync gunicorn workers indefinitely.
@@ -173,8 +210,36 @@ class Config:
 
     @classmethod
     def environment_name(cls) -> str:
-        """Deployment environment label (never a secret)."""
-        return (cls.APP_ENV or cls.FLASK_ENV or "development").strip().lower()
+        """Deployment environment label (never a secret).
+
+        An explicit APP_ENV/FLASK_ENV always wins. When neither is set we fail
+        closed on known PaaS markers: a deploy that forgets the variable must
+        not silently disable the production guards (ProxyFix, config
+        validation, and the SQLite refusal in ``database.py``).
+
+        Read from the environment rather than the import-time class attributes
+        so tests and late-bound config (Railway injects vars at boot) agree. The
+        class attributes remain a fallback for callers (and tests) that pin the
+        value in-process; the implicit "development" default is ignored so it
+        cannot mask a platform marker.
+        """
+        raw = (os.getenv("APP_ENV") or os.getenv("FLASK_ENV") or "").strip().lower()
+        if not raw:
+            for candidate in (cls.APP_ENV, cls.FLASK_ENV):
+                value = (candidate or "").strip().lower()
+                if value and value != "development":
+                    raw = value
+                    break
+        if raw:
+            return raw
+        if any(os.getenv(key) for key in PLATFORM_ENV_MARKERS):
+            return "production"
+        return "development"
+
+    @classmethod
+    def is_production(cls) -> bool:
+        """True for deployments that must enforce production guards."""
+        return cls.environment_name() in PRODUCTION_ENVIRONMENTS
 
     @classmethod
     def release_sha(cls) -> str | None:
@@ -188,7 +253,7 @@ class Config:
     @classmethod
     def require_worker_heartbeat(cls) -> bool:
         """Only production-like deployments should fail readiness for workers."""
-        return cls.environment_name() in {"production", "prod", "staging"}
+        return cls.is_production()
 
     @classmethod
     def email_enabled(cls) -> bool:
@@ -236,10 +301,10 @@ class Config:
         Priority:
           1) S3_KEY_PREFIX (explicit override)
           2) APP_ENV (generic)
-          3) FLASK_ENV (fallback)
+          3) Platform detection / FLASK_ENV (fallback)
         """
 
-        raw = (cls.S3_KEY_PREFIX or cls.APP_ENV or cls.FLASK_ENV or "").strip()
+        raw = (cls.S3_KEY_PREFIX or cls.environment_name()).strip()
         if not raw:
             return ""
 
@@ -283,7 +348,7 @@ class Config:
 
         if not cls.OPENAI_API_KEY:
             errors.append("OPENAI_API_KEY is not set")
-        if cls.environment_name() in {"production", "prod", "staging"}:
+        if cls.is_production():
             if not os.getenv("CLERK_DOMAIN"):
                 errors.append("CLERK_DOMAIN is not set")
             if not os.getenv("FRONTEND_URL"):

@@ -98,6 +98,18 @@ class _FakeUsageTracking:
             warning = False
         return _QuotaCheck()
 
+    def reserve_transcription_minutes(self, user_id, minutes=1.0):  # noqa: ANN001
+        return self.check_quota(user_id, "transcription")
+
+    def adjust_transcription_minutes(self, user_id, delta):  # noqa: ANN001
+        return None
+
+    def reserve_ai_call(self, user_id, service_type):
+        return self.check_quota(user_id, "ai_calls")
+
+    def refund_ai_call(self, user_id, service_type):
+        return None
+
     def get_current_usage(self, user_id):
         pass
 

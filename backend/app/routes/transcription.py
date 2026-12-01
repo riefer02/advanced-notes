@@ -1,4 +1,5 @@
 import logging
+from contextlib import suppress
 from uuid import uuid4
 
 from flask import Blueprint, g, jsonify, request
@@ -46,7 +47,7 @@ def _fallback_category() -> CategorySuggestion:
 
 @bp.post("/summarize")
 @require_auth
-@require_quota("ai_calls")
+@require_quota("ai_calls", reserve_as="summarization")
 def summarize_notes():
     """Generate a smart summary digest from recent notes."""
     user_id = g.user_id
@@ -82,6 +83,7 @@ def summarize_notes():
                 completion_tokens=summarization_result.usage.completion_tokens,
                 total_tokens=summarization_result.usage.total_tokens,
                 endpoint="/api/summarize",
+                count_toward_quota=False,
             )
             _maybe_send_cost_alert(svc)
 
@@ -113,17 +115,27 @@ def transcribe():
     except Exception as e:
         return api_error_from_exception(e)
 
+    note_id: str | None = None
     try:
+        cat_result = None
         if budget.remaining() > 20:
-            folder_tree = svc.storage.get_folder_tree(user_id)
-            existing_folders = extract_folder_paths(folder_tree)
-            cat_result = with_fallback(
-                lambda: svc.categorizer.categorize(
-                    text, existing_folders, return_usage=True
-                ),
-                fallback=None,
-                service="categorizer",
-            )
+            cat_quota = svc.usage_tracking.reserve_ai_call(user_id, "categorization")
+            if not cat_quota.allowed:
+                # Categorization is optional: save the note with the fallback
+                # folder instead of failing the whole capture.
+                logger.info("Categorization skipped: AI-call quota exhausted")
+            else:
+                folder_tree = svc.storage.get_folder_tree(user_id)
+                existing_folders = extract_folder_paths(folder_tree)
+                cat_result = with_fallback(
+                    lambda: svc.categorizer.categorize(
+                        text, existing_folders, return_usage=True
+                    ),
+                    fallback=None,
+                    service="categorizer",
+                )
+                if cat_result is None:
+                    svc.usage_tracking.refund_ai_call(user_id, "categorization")
         else:
             # Out of budget: still save the note with a safe fallback category.
             logger.warning(
@@ -131,7 +143,6 @@ def transcribe():
                 "(%.1fs remaining)",
                 budget.remaining(),
             )
-            cat_result = None
 
         if cat_result is None:
             categorization_result = _fallback_category()
@@ -146,6 +157,7 @@ def transcribe():
                     completion_tokens=cat_result.usage.completion_tokens,
                     total_tokens=cat_result.usage.total_tokens,
                     endpoint="/api/transcribe",
+                    count_toward_quota=False,
                 )
                 _maybe_send_cost_alert(svc)
 
@@ -166,30 +178,19 @@ def transcribe():
             language=meta.get("language"),
         )
 
-        note_id = svc.storage.save_note(user_id=user_id, content=text, metadata=note_metadata)
-
-        svc.storage.mark_audio_clip_ready(
-            user_id,
-            audio_clip_id,
-            note_id=note_id,
-            duration_ms=None,
+        note_id = svc.storage.save_note(
+            user_id=user_id,
+            content=text,
+            metadata=note_metadata,
+            link_audio_clip_id=audio_clip_id,
+            transcript={
+                "text": text,
+                "language": meta.get("language"),
+                "model": meta.get("model"),
+                "duration_seconds": meta.get("duration"),
+                "confidence": categorization_result.confidence,
+            },
         )
-
-        # Raw transcript is stored separately from the note body so a future
-        # contract migration can drop the denormalized note columns safely.
-        try:
-            svc.storage.create_transcript(
-                user_id=user_id,
-                note_id=note_id,
-                audio_clip_id=audio_clip_id,
-                text=text,
-                language=meta.get("language"),
-                model=meta.get("model"),
-                duration_seconds=meta.get("duration"),
-                confidence=categorization_result.confidence,
-            )
-        except Exception:  # noqa: BLE001 - the note is already saved
-            logger.exception("Failed to store transcript for note %s", note_id)
 
         # Embeddings are an enhancement: never fail a saved note over them.
         if budget.remaining() > 15:
@@ -257,6 +258,13 @@ def transcribe():
         )
 
     except Exception as e:
+        # Only clean up when the note never committed. Once it exists the
+        # recording belongs to it and must survive a later enrichment failure.
+        if note_id is None:
+            with suppress(Exception):
+                s3_audio.delete_object(storage_key=audio_storage_key)
+            with suppress(Exception):
+                svc.storage.mark_audio_clip_failed(user_id, audio_clip_id)
         return api_error_from_exception(e)
 
 
@@ -298,6 +306,18 @@ def create_audio_clip_upload():
         except Exception:
             return api_error("Body field 'duration_ms' must be an integer")
 
+    pending_count, pending_bytes = svc.storage.get_pending_audio_usage(user_id)
+    if pending_count >= Config.MAX_PENDING_AUDIO_CLIPS:
+        return api_error(
+            "Too many unfinished audio uploads. Finish or discard one first.", 429
+        )
+    if pending_bytes + bytes_value > Config.MAX_PENDING_AUDIO_BYTES:
+        return api_error(
+            "Unfinished audio uploads exceed the storage limit. Finish uploading "
+            "or discard the pending recordings.",
+            429,
+        )
+
     clip_id = str(uuid4())
     storage_key = s3_audio.object_key_for_clip(
         user_id=user_id, clip_id=clip_id, mime_type=mime_type
@@ -314,7 +334,11 @@ def create_audio_clip_upload():
         bucket=None,
     )
 
-    upload = s3_audio.presign_put_object(storage_key=storage_key, content_type=mime_type)
+    upload = s3_audio.presign_put_object(
+        storage_key=storage_key,
+        content_type=mime_type,
+        expected_bytes=bytes_value,
+    )
     return jsonify(
         {
             "clip": clip.model_dump(),

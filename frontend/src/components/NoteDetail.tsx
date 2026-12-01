@@ -204,6 +204,7 @@ export default function NoteDetail({
           content: trimmedContent,
           folder_path: trimmedFolder,
           tags: inputToTags(tagsText),
+          version: current.version,
         },
       })
       clearNoteEditDraft(current.id)

@@ -71,7 +71,7 @@
 | `OPENAI_REASONING_EFFORT` | `none`                          | "none" override for Luna/Terra/GPT-6 Sol |
 | `TRANSCRIBE_MODEL`     | `gpt-transcribe`                   | Model for speech-to-text                  |
 | `FLASK_ENV`            | `production`                       | Flask environment                         |
-| `APP_ENV`              | `production`                       | Preferred env label; enables prod guards  |
+| `APP_ENV`              | `production`                       | Preferred env label; enables prod guards. The `Procfile` defaults it to `production`, and known PaaS markers (`RAILWAY_*`, `RENDER`, `DYNO`, `FLY_APP_NAME`) are treated as production when it is missing, so prod guards fail closed. |
 | `CLERK_DOMAIN`         | `your-instance.clerk.accounts.dev` | JWT issuer/JWKS host (required)           |
 | `CLERK_SECRET_KEY`     | `sk_live_...`                      | Optional; enables Clerk user deletion after account purge |
 | `MEAL_VISION_MODEL`    | `gpt-4.1-mini`                     | Optional; meal photo extraction model     |

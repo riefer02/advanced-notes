@@ -11,6 +11,7 @@ from uuid import uuid4
 from sqlalchemy import Text, case, cast, desc, func, or_, text
 from sqlalchemy.exc import IntegrityError
 
+from ...database import AudioClip as AudioClipORM
 from ...database import Folder as FolderORM
 from ...database import Note as NoteORM
 from ...database import NoteEmbedding as NoteEmbeddingORM
@@ -30,6 +31,20 @@ NOTE_VIEW_TRASH = "trash"
 NOTE_VIEWS = (NOTE_VIEW_ACTIVE, NOTE_VIEW_ARCHIVED, NOTE_VIEW_TRASH)
 
 _FTS_TOKEN_RE = re.compile(r"[\w'’-]+", re.UNICODE)
+
+
+class NoteVersionConflictError(Exception):
+    """The note changed after the caller read it.
+
+    Raised instead of letting two writers collide on the revisions unique
+    constraint (which surfaced as an opaque 500 and lost one edit).
+    """
+
+    def __init__(self, current_version: int):
+        self.current_version = current_version
+        super().__init__(
+            f"note was modified concurrently (current version {current_version})"
+        )
 
 
 def _normalize_tags(tags: list[str] | None) -> list[str]:
@@ -239,7 +254,21 @@ class NoteStorageMixin:
                 )
             )
 
-    def save_note(self, user_id: str, content: str, metadata: NoteMetadata) -> str:
+    def save_note(
+        self,
+        user_id: str,
+        content: str,
+        metadata: NoteMetadata,
+        *,
+        link_audio_clip_id: str | None = None,
+        transcript: dict[str, Any] | None = None,
+    ) -> str:
+        """Insert a note, its audio clip link, and its transcript atomically.
+
+        Doing all three in one transaction removes the window where a note is
+        committed but its recording or transcript is not (which used to surface
+        as a 500 the client retried, producing a duplicate note).
+        """
         note_id = str(uuid4())
         now = datetime.utcnow()
         db_note = NoteORM(
@@ -268,6 +297,35 @@ class NoteStorageMixin:
             session.add(db_note)
             self._sync_note_tags(session, db_note)
 
+            if link_audio_clip_id:
+                clip = (
+                    session.query(AudioClipORM)
+                    .filter(
+                        AudioClipORM.user_id == user_id,
+                        AudioClipORM.id == link_audio_clip_id,
+                    )
+                    .one_or_none()
+                )
+                if clip is not None:
+                    clip.note_id = note_id
+                    clip.status = "ready"
+                    session.add(clip)
+
+            if transcript is not None:
+                session.add(
+                    TranscriptORM(
+                        id=str(uuid4()),
+                        user_id=user_id,
+                        note_id=note_id,
+                        audio_clip_id=link_audio_clip_id,
+                        text=transcript.get("text") or content,
+                        language=(transcript.get("language") or "")[:20] or None,
+                        model=(transcript.get("model") or "")[:100] or None,
+                        duration_seconds=transcript.get("duration_seconds"),
+                        confidence=transcript.get("confidence"),
+                    )
+                )
+
         return note_id
 
     def get_note(self, user_id: str, note_id: str) -> NoteDTO | None:
@@ -281,14 +339,26 @@ class NoteStorageMixin:
             )
             return _note_to_dto(note) if note else None
 
-    def _snapshot_revision(self, session, note: NoteORM, *, edit_source: str = "user") -> None:
-        """Store the current note state before it is replaced."""
+    def _snapshot_revision(
+        self,
+        session,
+        note: NoteORM,
+        *,
+        edit_source: str = "user",
+        version: int | None = None,
+    ) -> None:
+        """Store the current note state before it is replaced.
+
+        ``version`` is the version being superseded. Callers that have already
+        claimed the version transition pass it explicitly so the snapshot can
+        never race the claim.
+        """
         session.add(
             NoteRevisionORM(
                 id=str(uuid4()),
                 note_id=note.id,
                 user_id=note.user_id,
-                version=max(1, note.version or 1),
+                version=max(1, version if version is not None else note.version or 1),
                 title=note.title,
                 summary=note.summary,
                 content=note.content,
@@ -300,13 +370,50 @@ class NoteStorageMixin:
             )
         )
 
+    @staticmethod
+    def _claim_version(session, user_id: str, note_id: str, current: int) -> bool:
+        """Atomically take the version transition ``current -> current+1``.
+
+        A guarded UPDATE is the portable stand-in for a row lock: SQLite
+        serialises writers and Postgres re-evaluates the predicate after
+        waiting for the other transaction, so exactly one writer gets a row
+        back. Losing writers must not insert a revision snapshot.
+        """
+        claimed = (
+            session.query(NoteORM)
+            .filter(
+                NoteORM.id == note_id,
+                NoteORM.user_id == user_id,
+                NoteORM.version == current,
+            )
+            .update({"version": current + 1}, synchronize_session=False)
+        )
+        return bool(claimed)
+
+    def _current_version(self, session, user_id: str, note_id: str) -> int:
+        version = (
+            session.query(NoteORM.version)
+            .filter(NoteORM.id == note_id, NoteORM.user_id == user_id)
+            .scalar()
+        )
+        return max(1, int(version or 1))
+
     def update_note(
         self,
         user_id: str,
         note_id: str,
         content: str | None = None,
         metadata: NoteMetadata | None = None,
+        *,
+        expected_version: int | None = None,
     ) -> bool:
+        """Replace a note's body/metadata and snapshot the previous state.
+
+        Raises:
+            NoteVersionConflictError: the note changed since the caller last read
+                it. Callers should return 409 and let the client reconcile
+                instead of overwriting another session's edit.
+        """
         with self._session_scope() as session:
             note = (
                 session.query(NoteORM)
@@ -325,8 +432,17 @@ class NoteStorageMixin:
             if not updated:
                 return False
 
+            current = max(1, note.version or 1)
+            if expected_version is not None and int(expected_version) != current:
+                raise NoteVersionConflictError(current)
+
+            if not self._claim_version(session, user_id, note_id, current):
+                raise NoteVersionConflictError(
+                    self._current_version(session, user_id, note_id)
+                )
+
             # A revision is the state being replaced, not the new state.
-            self._snapshot_revision(session, note)
+            self._snapshot_revision(session, note, version=current)
 
             if content is not None:
                 note.content = content
@@ -360,7 +476,7 @@ class NoteStorageMixin:
                     note.language = metadata.language
                 self._sync_note_tags(session, note)
 
-            note.version = max(1, note.version or 1) + 1
+            note.version = current + 1
             note.updated_at = datetime.utcnow()
             session.add(note)
             return True
@@ -526,7 +642,15 @@ class NoteStorageMixin:
             if not revision:
                 return False
 
-            self._snapshot_revision(session, note, edit_source="restore")
+            current = max(1, note.version or 1)
+            if not self._claim_version(session, user_id, note_id, current):
+                raise NoteVersionConflictError(
+                    self._current_version(session, user_id, note_id)
+                )
+
+            self._snapshot_revision(
+                session, note, edit_source="restore", version=current
+            )
 
             note.title = revision.title
             note.summary = revision.summary
@@ -538,7 +662,7 @@ class NoteStorageMixin:
             note.tags = revision.tags
             note.word_count = revision.word_count or len(revision.content.split())
             self._sync_note_tags(session, note)
-            note.version = max(1, note.version or 1) + 1
+            note.version = current + 1
             note.updated_at = datetime.utcnow()
             session.add(note)
             return True
@@ -781,6 +905,18 @@ class NoteStorageMixin:
             )
         return sorted(names)
 
+    def _legacy_tag_clause(self, name_norm: str, cutoff: datetime):
+        """Match the legacy ``notes.tags`` JSON cache for recent rows.
+
+        Kept beside the normalized join so both dialects and both branches of
+        the union share one definition. The LIKE is a coarse prefilter; the
+        exact match happens in ``get_all_tags``/the normalized path.
+        """
+        return (
+            func.lower(cast(NoteORM.tags, Text)).like(f'%"{name_norm}"%'),
+            NoteORM.updated_at >= cutoff,
+        )
+
     def get_notes_by_tag_page(
         self,
         user_id: str,
@@ -788,47 +924,54 @@ class NoteStorageMixin:
         limit: int = 50,
         offset: int = 0,
     ) -> tuple[list[NoteDTO], int]:
-        """Return one tag page plus the true total for pagination."""
+        """Return one tag page plus the true total for pagination.
+
+        Pagination happens in SQL. The previous version materialised every
+        note for the tag and sliced in Python, which grew linearly with the
+        library on a path the UI paginates.
+        """
         name_norm = tag.strip().lower()
+        limit = max(1, limit)
+        offset = max(0, offset)
+        cutoff = datetime.utcnow() - timedelta(days=7)
+
         with self._session_scope() as session:
-            normalized_notes = (
-                session.query(NoteORM)
-                .join(NoteTagORM, NoteTagORM.note_id == NoteORM.id)
+            # A note belongs to the page when it has the normalized tag, or
+            # (during the legacy-cache rollout window) its JSON tags mention it.
+            normalized = (
+                session.query(NoteTagORM.note_id)
                 .join(TagORM, TagORM.id == NoteTagORM.tag_id)
                 .filter(
-                    NoteORM.user_id == user_id,
+                    NoteTagORM.note_id == NoteORM.id,
+                    TagORM.user_id == user_id,
                     TagORM.name_norm == name_norm,
-                    *_visibility_clauses(),
                 )
-                .all()
+                .exists()
             )
+            legacy_like, legacy_recent = self._legacy_tag_clause(name_norm, cutoff)
+            predicate = or_(normalized, legacy_like & legacy_recent)
 
-            # Union the legacy cache so an old app instance mid-rollout cannot
-            # make tags disappear. Remove this after the contract release.
-            legacy_notes = (
-                session.query(NoteORM)
+            base = session.query(NoteORM).filter(
+                NoteORM.user_id == user_id,
+                *_visibility_clauses(),
+                predicate,
+            )
+            total = (
+                session.query(func.count(NoteORM.id))
                 .filter(
                     NoteORM.user_id == user_id,
-                    func.lower(cast(NoteORM.tags, Text)).like(
-                        f'%"{name_norm}"%'
-                    ),
-                    NoteORM.updated_at >= datetime.utcnow() - timedelta(days=7),
                     *_visibility_clauses(),
+                    predicate,
                 )
+                .scalar()
+            )
+            notes = (
+                base.order_by(desc(NoteORM.updated_at), NoteORM.id)
+                .offset(offset)
+                .limit(limit)
                 .all()
             )
-
-        merged = {note.id: note for note in normalized_notes}
-        for note in legacy_notes:
-            merged.setdefault(note.id, note)
-        ordered = sorted(
-            merged.values(),
-            key=lambda note: note.updated_at or datetime.min,
-            reverse=True,
-        )
-        total = len(ordered)
-        page = ordered[max(0, offset) : max(0, offset) + max(1, limit)]
-        return [_note_to_dto(note) for note in page], total
+            return [_note_to_dto(note) for note in notes], int(total or 0)
 
     def get_notes_by_tag(self, user_id: str, tag: str, limit: int = 50) -> list[NoteDTO]:
         notes, _ = self.get_notes_by_tag_page(user_id, tag, limit=limit)

@@ -10,7 +10,7 @@ export async function fetchAccountExport(
 ): Promise<{ blob: Blob; filename: string | null }> {
   return apiDownload('/api/export', {
     params: { format },
-    timeoutMs: 120_000,
+    timeoutMs: 600_000,
   })
 }
 

@@ -9,7 +9,7 @@ from ..services.container import get_services
 from ..services.folder_utils import normalize_folder_path
 from ..services.models import NoteMetadata
 from ..services.resilience import with_fallback
-from ..services.storage.notes import NOTE_VIEWS
+from ..services.storage.notes import NOTE_VIEWS, NoteVersionConflictError
 from ._helpers import api_error, api_error_from_exception, parse_pagination
 
 logger = logging.getLogger(__name__)
@@ -175,6 +175,13 @@ def update_note(note_id: str):
 
         content = data.get("content", note.content)
 
+        expected_version = data.get("version")
+        if expected_version is not None:
+            try:
+                expected_version = int(expected_version)
+            except (TypeError, ValueError):
+                return api_error("'version' must be an integer", 400)
+
         metadata = NoteMetadata(
             title=data.get("title", note.title),
             summary=data.get("summary", note.summary),
@@ -187,7 +194,24 @@ def update_note(note_id: str):
             language=note.language,
         )
 
-        success = svc.storage.update_note(user_id, note_id, content, metadata)
+        try:
+            success = svc.storage.update_note(
+                user_id,
+                note_id,
+                content,
+                metadata,
+                expected_version=expected_version,
+            )
+        except NoteVersionConflictError as conflict:
+            return jsonify(
+                {
+                    "error": (
+                        "This note changed in another session. Reload it and "
+                        "re-apply your edit."
+                    ),
+                    "current_version": conflict.current_version,
+                }
+            ), 409
 
         if not success:
             return api_error("Failed to update note", 500)
@@ -384,7 +408,19 @@ def restore_note_revision(note_id: str, version: int):
     svc = get_services()
 
     try:
-        if not svc.storage.restore_note_revision(user_id, note_id, version):
+        try:
+            restored = svc.storage.restore_note_revision(user_id, note_id, version)
+        except NoteVersionConflictError as conflict:
+            return jsonify(
+                {
+                    "error": (
+                        "This note changed in another session. Reload it and "
+                        "try the restore again."
+                    ),
+                    "current_version": conflict.current_version,
+                }
+            ), 409
+        if not restored:
             return api_error("Note or revision not found", 404)
         note = svc.storage.get_note(user_id, note_id)
         if note is None:

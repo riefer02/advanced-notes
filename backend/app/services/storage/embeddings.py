@@ -9,10 +9,11 @@ from datetime import datetime
 from typing import Any
 from uuid import uuid4
 
-from sqlalchemy import bindparam, cast, or_, text
+from sqlalchemy import bindparam, cast, desc, or_, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.exc import IntegrityError
 
+from ...config import Config
 from ...database import MealEmbedding as MealEmbeddingORM
 from ...database import Note as NoteORM
 from ...database import NoteEmbedding as NoteEmbeddingORM
@@ -134,6 +135,7 @@ class EmbeddingStorageMixin:
         limit: int = 50,
         candidate_note_ids: list[str] | None = None,
         embedding_model: str = "text-embedding-3-small",
+        max_candidates: int | None = None,
     ) -> list[Mapping[str, Any]]:
         limit = max(1, limit)
         if self.dialect == "postgresql":
@@ -180,7 +182,10 @@ class EmbeddingStorageMixin:
                 rows = session.execute(sql, params).mappings().all()
             return [{"note_id": r["note_id"], "score": float(r["score"] or 0.0)} for r in rows]
 
-        # SQLite fallback: load candidate embeddings and score in Python
+        # SQLite fallback: score a bounded set of recent embeddings in Python.
+        # There is no ANN index here, so an unbounded scan is O(notes x dims)
+        # per question and grows without limit; keep the newest rows in scope.
+        scan_limit = max(1, int(max_candidates or Config.SQLITE_SEMANTIC_SCAN_LIMIT))
         with self._session_scope() as session:
             query = session.query(NoteEmbeddingORM).filter(
                 NoteEmbeddingORM.user_id == user_id,
@@ -188,7 +193,11 @@ class EmbeddingStorageMixin:
             )
             if candidate_note_ids:
                 query = query.filter(NoteEmbeddingORM.note_id.in_(candidate_note_ids))
-            rows = query.all()
+            rows = (
+                query.order_by(desc(NoteEmbeddingORM.updated_at))
+                .limit(scan_limit)
+                .all()
+            )
 
         q_vec = self._parse_embedding(query_embedding_literal)
         if not q_vec:

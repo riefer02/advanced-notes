@@ -639,6 +639,27 @@ class TestVinylSharing:
         assert resp.status_code == 200
         assert resp.get_json()["artist"] == "Pink Floyd"
 
+    def test_shared_view_does_not_expose_storage_keys(self, client, app):
+        record_id, _ = self._setup_vinyl_share(client)
+        storage = app.extensions["services"].storage
+        storage.create_vinyl_image_pending(
+            ALICE,
+            image_id="shared-image",
+            vinyl_record_id=record_id,
+            image_type="front_cover",
+            mime_type="image/jpeg",
+            bytes=10,
+            storage_key=f"prod/{ALICE}/shared-image.jpg",
+        )
+        storage.mark_vinyl_image_ready(ALICE, "shared-image")
+
+        resp = client.get(f"/api/vinyl/{record_id}?owner={ALICE}", headers=auth(BOB))
+
+        assert resp.status_code == 200
+        body = resp.get_json()
+        assert body["images"], "expected the image to be present"
+        assert all("storage_key" not in image for image in body["images"])
+
     def test_bob_can_view_alice_stats(self, client):
         self._setup_vinyl_share(client)
 

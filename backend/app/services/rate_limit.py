@@ -12,6 +12,36 @@ import time
 from collections import deque
 
 
+class InFlightLimiter:
+    """Bound concurrent requests per key within one process.
+
+    Monthly quota is a read-then-act check, so parallel requests can all pass
+    before any counter moves. This caps how far a single user can overshoot;
+    with N workers the effective limit is N x ``limit``.
+    """
+
+    def __init__(self, limit: int):
+        self.limit = max(1, int(limit))
+        self._active: dict[str, int] = {}
+        self._lock = threading.Lock()
+
+    def try_acquire(self, key: str) -> bool:
+        with self._lock:
+            active = self._active.get(key, 0)
+            if active >= self.limit:
+                return False
+            self._active[key] = active + 1
+            return True
+
+    def release(self, key: str) -> None:
+        with self._lock:
+            active = self._active.get(key, 0) - 1
+            if active <= 0:
+                self._active.pop(key, None)
+            else:
+                self._active[key] = active
+
+
 class SlidingWindowLimiter:
     def __init__(self, limit: int, window_seconds: int):
         self.limit = max(1, limit)

@@ -77,7 +77,7 @@ When you’ve made changes, confirm the app still builds and behaves as expected
 2. **Backend regression tests (required for backend changes)**:
    - Run: `cd backend && uv run python -m pytest tests/`
    - This runs the full backend test suite, including the API route tests in `backend/tests/test_api_routes.py`.
-   - **Route test seam**: when `app.config["TESTING"] == True`, you can authenticate requests by sending `X-Test-User-Id: <user_id>` instead of a Clerk JWT.
+   - **Route test seam**: when `app.config["TESTING"] == True`, you can authenticate requests by sending `X-Test-User-Id: <user_id>` instead of a Clerk JWT. Optional `X-Test-User-Email` / `X-Test-User-Name` headers mirror the claims `require_auth` attaches from a real token (used by profile-bootstrap tests).
    - **Route dependency injection**: routes fetch dependencies from `app.extensions["services"]` via `get_services()`. Tests can override that container to inject fakes.
 
 ## Documentation

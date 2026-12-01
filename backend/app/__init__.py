@@ -20,7 +20,7 @@ def create_app(*, services: Services | None = None, testing: bool = False):
     # Global request-body cap. Individual endpoints enforce tighter limits.
     app.config["MAX_CONTENT_LENGTH"] = Config.MAX_CONTENT_LENGTH
 
-    is_prod = Config.environment_name() in {"production", "prod", "staging"}
+    is_prod = Config.is_production()
     if not testing and is_prod:
         # Railway terminates TLS and appends the client address. Only the
         # right-most proxy hop is trusted; do not trust client-supplied XFF.

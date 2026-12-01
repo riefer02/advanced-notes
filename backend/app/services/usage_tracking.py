@@ -20,6 +20,7 @@ AI_CALL_SERVICE_TYPES = (
     "categorization",
     "chat",
     "summarization",
+    "meal_extraction",
     "meal_photo_extraction",
     "vinyl_extraction",
 )
@@ -211,6 +212,8 @@ class UsageTrackingService:
         total_tokens: int | None = None,
         audio_seconds: float | None = None,
         endpoint: str | None = None,
+        *,
+        count_toward_quota: bool = True,
     ) -> str:
         """
         Record a usage event.
@@ -221,9 +224,12 @@ class UsageTrackingService:
             model: The model used
             prompt_tokens: Number of prompt tokens (for chat APIs)
             completion_tokens: Number of completion tokens (for chat APIs)
-            total_tokens: Total tokens (if not calculated from prompt + completion)
+            total_tokens: Total tokens (if not calculated from prompt + total)
             audio_seconds: Duration of audio (for transcription)
             endpoint: The API endpoint that was called
+            count_toward_quota: When the caller already reserved this call with
+                ``reserve_ai_call`` (charge-first), pass False so the counter is
+                not incremented a second time. Cost is still accumulated.
 
         Returns:
             The ID of the created usage record
@@ -242,6 +248,10 @@ class UsageTrackingService:
             if service_type == "transcription"
             else 1.0
         )
+        if not count_toward_quota:
+            # The reservation already moved the counter; still add the cost so
+            # the per-user estimate and the monthly alert stay accurate.
+            units = 0.0
 
         with self._get_session() as session:
             record = TokenUsage(
@@ -476,6 +486,166 @@ class UsageTrackingService:
             estimated_cost_usd=round(estimated_cost, 4),
             tier=quota.tier,
         )
+
+    def _sum_units(
+        self, session, user_id: str, period_start, service_types: tuple[str, ...]
+    ) -> float:
+        """Sum counter units for a set of service types inside a session."""
+        from sqlalchemy import func as sqlfunc
+
+        total = (
+            session.query(sqlfunc.coalesce(sqlfunc.sum(UsageCounter.units), 0.0))
+            .filter(
+                UsageCounter.user_id == user_id,
+                UsageCounter.period_start == period_start,
+                UsageCounter.service_type.in_(list(service_types)),
+            )
+            .scalar()
+        )
+        return float(total or 0.0)
+
+    def _sum_ai_call_units(self, session, user_id: str, period_start) -> float:
+        """Sum this month's AI-call counters inside an existing session."""
+        return self._sum_units(session, user_id, period_start, AI_CALL_SERVICE_TYPES)
+
+    def reserve_ai_call(self, user_id: str, service_type: str) -> QuotaCheckResult:
+        """Charge one AI call atomically, then report whether it was allowed.
+
+        Charging before the provider call is what makes the monthly limit hold
+        under concurrency: every request increments first, so parallel requests
+        can no longer all observe the same pre-burst ``used`` value. The caller
+        must record the event with ``count_toward_quota=False``.
+        """
+        period_start, period_end = self._get_period_bounds()
+        period_date = period_start.date()
+        quota = self.get_or_create_quota(user_id)
+        limit = float(quota.ai_calls_limit)
+
+        with self._get_session() as session:
+            self._increment_usage_counter(
+                session,
+                user_id=user_id,
+                period_start=period_date,
+                service_type=service_type,
+                units=1.0,
+                estimated_cost=0.0,
+            )
+            used = self._sum_ai_call_units(session, user_id, period_date)
+            allowed = used <= limit
+            if not allowed:
+                # Give the reservation back so a rejected request never leaves
+                # the counter above the limit.
+                self._increment_usage_counter(
+                    session,
+                    user_id=user_id,
+                    period_start=period_date,
+                    service_type=service_type,
+                    units=-1.0,
+                    estimated_cost=0.0,
+                )
+                used = max(0.0, used - 1.0)
+
+        return QuotaCheckResult(
+            allowed=allowed,
+            service_type="ai_calls",
+            used=used,
+            limit=limit,
+            unit="calls",
+            resets_at=period_end,
+            warning=(used / limit) >= 0.8 if limit > 0 else False,
+        )
+
+    def refund_ai_call(self, user_id: str, service_type: str) -> None:
+        """Undo a reservation after the call failed or returned an error."""
+        period_date = self._get_period_bounds()[0].date()
+        with self._get_session() as session:
+            used = self._sum_ai_call_units(session, user_id, period_date)
+            if used < 1.0:
+                return
+            self._increment_usage_counter(
+                session,
+                user_id=user_id,
+                period_start=period_date,
+                service_type=service_type,
+                units=-1.0,
+                estimated_cost=0.0,
+            )
+
+    def reserve_transcription_minutes(
+        self, user_id: str, minutes: float = 1.0
+    ) -> QuotaCheckResult:
+        """Charge a small transcription deposit atomically, then allow or deny.
+
+        The billed duration is only known after the provider responds, so this
+        is the best available gate: each request charges one minute up front,
+        which means a burst of parallel requests cannot all observe the same
+        pre-burst value. Callers release the deposit after recording the actual
+        duration (or after a failure), so the net charge stays exact.
+        """
+        period_start, period_end = self._get_period_bounds()
+        period_date = period_start.date()
+        quota = self.get_or_create_quota(user_id)
+        limit = float(quota.transcription_minutes_limit)
+        deposit = max(0.0, float(minutes))
+
+        with self._get_session() as session:
+            self._increment_usage_counter(
+                session,
+                user_id=user_id,
+                period_start=period_date,
+                service_type="transcription",
+                units=deposit,
+                estimated_cost=0.0,
+            )
+            used = self._sum_units(
+                session, user_id, period_date, ("transcription",)
+            )
+            allowed = used <= limit + 1e-9
+            if not allowed:
+                self._increment_usage_counter(
+                    session,
+                    user_id=user_id,
+                    period_start=period_date,
+                    service_type="transcription",
+                    units=-deposit,
+                    estimated_cost=0.0,
+                )
+                used = max(0.0, used - deposit)
+
+        return QuotaCheckResult(
+            allowed=allowed,
+            service_type="transcription",
+            used=used,
+            limit=limit,
+            unit="minutes",
+            resets_at=period_end,
+            warning=(used / limit) >= 0.8 if limit > 0 else False,
+        )
+
+    def adjust_transcription_minutes(self, user_id: str, delta: float) -> None:
+        """Apply a signed correction to this month's transcription minutes.
+
+        Used to release the deposit after the actual duration is recorded. A
+        negative correction is clamped so the counter can never go below zero.
+        """
+        if not delta:
+            return
+        period_date = self._get_period_bounds()[0].date()
+        with self._get_session() as session:
+            used = self._sum_units(session, user_id, period_date, ("transcription",))
+            correction = float(delta)
+            if correction < 0:
+                correction = -min(abs(correction), used)
+            if correction == 0:
+                return
+            self._increment_usage_counter(
+                session,
+                user_id=user_id,
+                period_start=period_date,
+                service_type="transcription",
+                units=correction,
+                estimated_cost=0.0,
+            )
 
     def check_quota(self, user_id: str, service_type: str) -> QuotaCheckResult:
         """

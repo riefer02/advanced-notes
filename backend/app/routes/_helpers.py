@@ -19,6 +19,7 @@ from ..asr import transcribe_bytes
 from ..config import Config
 from ..services import s3_audio
 from ..services.container import get_services
+from ..services.rate_limit import InFlightLimiter
 from ..services.resilience import ExternalServiceError
 
 logger = logging.getLogger(__name__)
@@ -229,8 +230,76 @@ def require_audio_clips(f):
     return decorated
 
 
-def require_quota(service_type: str):
-    """Decorator that checks user quota before allowing the request."""
+# One guard per service family; keyed by user at request time. Per process,
+# which is the same granularity as the in-process rate limiter above.
+_ai_inflight = InFlightLimiter(Config.MAX_CONCURRENT_AI_CALLS)
+
+
+def _response_status(result) -> int:  # noqa: ANN001
+    """Best-effort HTTP status for a view return value (int status only)."""
+    if isinstance(result, tuple):
+        for part in result[1:]:
+            if isinstance(part, int):
+                return part
+    return 200
+
+
+def quota_exceeded_response(quota_check) -> tuple:  # noqa: ANN001
+    """Standard 429 body for an exhausted quota (shared with route-level gates)."""
+    return (
+        jsonify(
+            {
+                "error": "Monthly quota exceeded",
+                "quota": {
+                    "service": quota_check.service_type,
+                    "used": quota_check.used,
+                    "limit": quota_check.limit,
+                    "unit": quota_check.unit,
+                    "resets_at": quota_check.resets_at.isoformat(),
+                },
+            }
+        ),
+        429,
+    )
+
+
+# Reservations held for the current request, keyed by service type. Stored on
+# ``g`` so the decorator that charged and the code that recorded the real usage
+# cannot drift (and so a route that returns early still releases the deposit).
+_QUOTA_BOOK_ATTR = "_quota_reserved"
+
+
+def _quota_book() -> dict[str, float]:
+    return getattr(g, _QUOTA_BOOK_ATTR, {})
+
+
+def _set_reserved(service_type: str, units: float) -> None:
+    book = dict(_quota_book())
+    book[service_type] = units
+    setattr(g, _QUOTA_BOOK_ATTR, book)
+
+
+def release_quota_deposit(svc, user_id: str, service_type: str = "transcription") -> None:
+    """Release a held deposit exactly once for this request (idempotent)."""
+    book = dict(_quota_book())
+    units = book.pop(service_type, 0.0)
+    setattr(g, _QUOTA_BOOK_ATTR, book)
+    if units:
+        with suppress(Exception):
+            svc.usage_tracking.adjust_transcription_minutes(user_id, -units)
+
+
+def require_quota(service_type: str, *, reserve_as: str | None = None):
+    """Decorator that enforces quota before allowing the request.
+
+    ``reserve_as`` names the concrete service type to charge *before* the
+    provider call runs (charge-first). Transcription has no ``reserve_as``: its
+    billable duration is only known after the provider responds, so the
+    decorator charges a one-minute deposit that the request releases once the
+    real usage is recorded (see ``_transcribe_audio_clip``).
+
+    Also caps how many paid calls one user can have in flight at once.
+    """
 
     def decorator(f):
         @wraps(f)
@@ -238,26 +307,53 @@ def require_quota(service_type: str):
             user_id = g.user_id
             svc = get_services()
 
-            quota_check = svc.usage_tracking.check_quota(user_id, service_type)
-
-            if not quota_check.allowed:
-                return (
-                    jsonify(
-                        {
-                            "error": "Monthly quota exceeded",
-                            "quota": {
-                                "service": quota_check.service_type,
-                                "used": quota_check.used,
-                                "limit": quota_check.limit,
-                                "unit": quota_check.unit,
-                                "resets_at": quota_check.resets_at.isoformat(),
-                            },
-                        }
-                    ),
+            slot = f"{user_id}:{service_type}"
+            if not _ai_inflight.try_acquire(slot):
+                return api_error(
+                    "Another AI request is already running. Wait for it to finish.",
                     429,
+                    {"Retry-After": "5"},
                 )
 
-            return f(*args, **kwargs)
+            reserved = False
+            try:
+                if reserve_as:
+                    quota_check = svc.usage_tracking.reserve_ai_call(
+                        user_id, reserve_as
+                    )
+                elif service_type == "transcription":
+                    quota_check = svc.usage_tracking.reserve_transcription_minutes(
+                        user_id, 1.0
+                    )
+                    if quota_check.allowed:
+                        _set_reserved("transcription", 1.0)
+                else:
+                    quota_check = svc.usage_tracking.check_quota(
+                        user_id, service_type
+                    )
+
+                if not quota_check.allowed:
+                    return quota_exceeded_response(quota_check)
+
+                reserved = reserve_as is not None
+                try:
+                    result = f(*args, **kwargs)
+                except Exception:
+                    if reserved:
+                        svc.usage_tracking.refund_ai_call(user_id, reserve_as)
+                    raise
+
+                # Routes translate provider failures into 503 tuples instead of
+                # raising; do not charge the user for those.
+                if reserved and _response_status(result) >= 400:
+                    svc.usage_tracking.refund_ai_call(user_id, reserve_as)
+
+                return result
+            finally:
+                # The deposit is released here, not in the route: a route that
+                # returns early (403, 400) must not leave a minute charged.
+                release_quota_deposit(svc, user_id)
+                _ai_inflight.release(slot)
 
         return decorated
 
@@ -404,7 +500,16 @@ def _transcribe_audio_clip(
         raise ExternalServiceError("Transcription service") from e
 
     audio_duration = meta.get("duration")
-    if audio_duration is not None:
+    if audio_duration is None:
+        # Some transcription models return no billed duration. Skipping the
+        # usage record here used to make the transcription quota unreachable
+        # (free, unlimited ASR). Charge the smallest defensible amount instead.
+        logger.warning(
+            "Transcription returned no duration; charging a 1-minute minimum",
+        )
+        audio_duration = 60.0
+
+    try:
         svc.usage_tracking.record_usage(
             user_id=user_id,
             service_type="transcription",
@@ -413,6 +518,8 @@ def _transcribe_audio_clip(
             endpoint=endpoint,
         )
         _maybe_send_cost_alert(svc)
+    except Exception:  # noqa: BLE001 - usage tracking must not fail the note
+        logger.exception("Failed to record transcription usage")
 
     duration_ms = None
     try:

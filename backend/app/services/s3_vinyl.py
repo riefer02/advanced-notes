@@ -35,8 +35,17 @@ def object_key_for_image(*, user_id: str, image_id: str, mime_type: str) -> str:
     return base
 
 
-def presign_put_object(*, storage_key: str, content_type: str) -> s3_audio.PresignedRequest:
-    return s3_audio.presign_put_object(storage_key=storage_key, content_type=content_type)
+def presign_put_object(
+    *,
+    storage_key: str,
+    content_type: str,
+    expected_bytes: int | None = None,
+) -> s3_audio.PresignedRequest:
+    return s3_audio.presign_put_object(
+        storage_key=storage_key,
+        content_type=content_type,
+        expected_bytes=expected_bytes,
+    )
 
 
 def presign_get_object(*, storage_key: str) -> s3_audio.PresignedRequest:

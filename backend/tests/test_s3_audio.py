@@ -402,3 +402,17 @@ def test_require_s3_config_returns_tuple(monkeypatch):
     assert result[2] == "AKIA..."
     assert result[3] == "secret"
     assert result[4] is None
+
+
+def test_presign_put_object_signs_the_expected_content_length(monkeypatch):
+    mock_client = MagicMock()
+    mock_client.generate_presigned_url.return_value = "https://s3.example.com/url"
+
+    monkeypatch.setattr(s3_audio, "_client", lambda: (mock_client, "bucket"))
+
+    presign_put_object(
+        storage_key="u/c.mp4", content_type="audio/mp4", expected_bytes=1234
+    )
+
+    params = mock_client.generate_presigned_url.call_args.kwargs["Params"]
+    assert params["ContentLength"] == 1234

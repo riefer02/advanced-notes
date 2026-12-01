@@ -1018,15 +1018,10 @@ def _normalize_database_url(url: str) -> str:
 def _is_production_env() -> bool:
     """Return True for deployment environments that must not use SQLite.
 
-    Uses APP_ENV/FLASK_ENV (not the generic ENV shell variable, which containers
-    often set to a profile path).
+    Delegates to the single source of truth in ``Config`` so an explicit
+    APP_ENV, a PaaS marker, and ``create_app``'s guards can never disagree.
     """
-    env = (
-        os.getenv("APP_ENV")
-        or os.getenv("FLASK_ENV")
-        or ""
-    ).strip().lower()
-    return env in {"production", "prod", "staging"}
+    return Config.is_production()
 
 
 def get_database_url() -> str:

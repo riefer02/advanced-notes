@@ -1,3 +1,7 @@
 # gthread gives each worker multiple request slots, so long transcription/Ask
 # calls do not starve the liveness probe or the readiness endpoint.
-web: python migrate.py && gunicorn -w ${WEB_CONCURRENCY:-4} --worker-class gthread --threads ${WEB_THREADS:-4} -b 0.0.0.0:$PORT --timeout 420 --graceful-timeout 30 --access-logfile - --max-requests 1000 --max-requests-jitter 100 wsgi:app
+#
+# APP_ENV defaults to production here so a platform deploy can never boot with
+# the development guards (SQLite fallback, no ProxyFix, relaxed config checks)
+# enabled by accident. Override APP_ENV explicitly for other environments.
+web: export APP_ENV="${APP_ENV:-production}"; python migrate.py && gunicorn -w ${WEB_CONCURRENCY:-4} --worker-class gthread --threads ${WEB_THREADS:-4} -b 0.0.0.0:$PORT --timeout 420 --graceful-timeout 30 --access-logfile - --max-requests 1000 --max-requests-jitter 100 wsgi:app

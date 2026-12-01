@@ -132,3 +132,42 @@ def test_transcripts_are_listed_for_a_note(client, app):
 
     other = client.get(f"/api/notes/{note['id']}/transcripts", headers=OTHER)
     assert other.status_code == 404
+
+
+def test_save_note_writes_transcript_and_clip_in_one_call(client, app):
+    """The note, its audio link, and its transcript commit together."""
+    from app.services.models import NoteMetadata
+
+    storage = app.extensions["services"].storage
+    clip = storage.create_audio_clip_pending(
+        "user-a",
+        note_id=None,
+        mime_type="audio/webm",
+        bytes=100,
+        duration_ms=1500,
+        storage_key="user-a/clip.webm",
+    )
+
+    note_id = storage.save_note(
+        "user-a",
+        "raw transcript",
+        NoteMetadata(title="Recorded", folder_path="inbox", tags=[]),
+        link_audio_clip_id=clip.id,
+        transcript={
+            "text": "raw transcript",
+            "language": "en",
+            "model": "gpt-transcribe",
+            "duration_seconds": 1.5,
+            "confidence": 0.9,
+        },
+    )
+
+    stored_clip = storage.get_audio_clip("user-a", clip.id)
+    assert stored_clip.note_id == note_id
+    assert stored_clip.status == "ready"
+
+    transcripts = storage.list_transcripts_for_note("user-a", note_id)
+    assert len(transcripts) == 1
+    assert transcripts[0]["text"] == "raw transcript"
+    assert transcripts[0]["audio_clip_id"] == clip.id
+    assert transcripts[0]["language"] == "en"

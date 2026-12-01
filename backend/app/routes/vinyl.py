@@ -27,6 +27,19 @@ logger = logging.getLogger(__name__)
 bp = Blueprint("vinyl", __name__)
 
 
+def _strip_image_storage_keys(record_dict: dict) -> dict:
+    """Drop internal S3 keys before a record leaves the API.
+
+    The presigned ``cover_image_url`` is what clients should use; the raw key is
+    not needed by any client and used to leak another user's object layout to
+    shared viewers of a vinyl library.
+    """
+    for image in record_dict.get("images") or []:
+        if isinstance(image, dict):
+            image.pop("storage_key", None)
+    return record_dict
+
+
 def _enrich_vinyl_record(record_dict: dict) -> dict:
     """Add cover_image_url to a serialised vinyl record if it has a cover image."""
     cover_id = record_dict.get("cover_image_id")
@@ -41,7 +54,7 @@ def _enrich_vinyl_record(record_dict: dict) -> dict:
                 break
     if "cover_image_url" not in record_dict:
         record_dict["cover_image_url"] = None
-    return record_dict
+    return _strip_image_storage_keys(record_dict)
 
 
 @bp.post("/vinyl")
@@ -185,7 +198,7 @@ def search_vinyl():
 
 @bp.post("/vinyl/extract-photos")
 @require_auth
-@require_quota("ai_calls")
+@require_quota("ai_calls", reserve_as="vinyl_extraction")
 def extract_vinyl_from_photos():
     """Extract vinyl metadata directly from uploaded photos."""
     user_id = g.user_id
@@ -222,6 +235,7 @@ def extract_vinyl_from_photos():
             service_type="vinyl_extraction",
             model=svc.vinyl_extractor.model,
             endpoint="/api/vinyl/extract-photos",
+            count_toward_quota=False,
         )
         _maybe_send_cost_alert(svc)
 
@@ -316,7 +330,9 @@ def update_vinyl_record(record_id: str):
 
             with_fallback(_refresh_vinyl_embedding, fallback=None, service="vinyl embeddings")
 
-        return jsonify(updated.model_dump() if updated else {})
+        return jsonify(
+            _strip_image_storage_keys(updated.model_dump()) if updated else {}
+        )
 
     except Exception as e:
         return api_error_from_exception(e)
@@ -415,7 +431,9 @@ def create_vinyl_image(record_id: str):
             storage_key=storage_key,
         )
         updated = svc.storage.mark_vinyl_image_ready(user_id, image_id)
-        return jsonify({"image": (updated or image).model_dump()})
+        image_payload = (updated or image).model_dump()
+        image_payload.pop("storage_key", None)
+        return jsonify({"image": image_payload})
 
     except Exception as e:
         return api_error_from_exception(e)
@@ -482,7 +500,7 @@ def delete_vinyl_image(record_id: str, image_id: str):
 
 @bp.post("/vinyl/<record_id>/extract")
 @require_auth
-@require_quota("ai_calls")
+@require_quota("ai_calls", reserve_as="vinyl_extraction")
 def extract_vinyl_metadata(record_id: str):
     """Run AI OCR extraction on a record's images."""
     user_id = g.user_id
@@ -514,6 +532,7 @@ def extract_vinyl_metadata(record_id: str):
             service_type="vinyl_extraction",
             model=svc.vinyl_extractor.model,
             endpoint="/api/vinyl/<id>/extract",
+            count_toward_quota=False,
         )
         _maybe_send_cost_alert(svc)
 
