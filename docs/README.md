@@ -18,6 +18,7 @@ Complete documentation for the Chisos advanced notes project.
 - **[Audio Recording System](./audio-recording-system.md)** - Browser recording, offline queue, transcription, and playback
 - **[Unified Library](./library.md)** - The Today/Library IA, timeline filters, and `/api/library`
 - **[Product Analytics](./analytics.md)** - Self-hosted events, privacy rules, and the admin summary
+- **[Agentic Engine Optimization (AEO)](./aeo.md)** - Public `llms.txt`, `skill.md`, agent permissions, token budgets, and AI traffic monitoring
 - **[S3 Storage Patterns](./audio-clips-s3.md)** - Audio clips, avatars, and vinyl images in S3
 - **[Authentication Flow](./authentication-flow-explained.md)** - How Clerk JWTs reach the backend
 - **[Clerk Setup](./clerk-authentication-setup.md)** - Initial Clerk configuration
@@ -138,5 +139,5 @@ Found an error or want to improve documentation?
 
 ---
 
-**Last Updated**: November 14, 2026
+**Last Updated**: December 6, 2026
 **Maintained By**: Development Team

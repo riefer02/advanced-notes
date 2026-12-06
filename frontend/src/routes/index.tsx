@@ -2,6 +2,7 @@ import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { SignInButton, useAuth } from '@clerk/clerk-react'
 import { useEffect } from 'react'
 import { Button } from '@/components/ui/button'
+import { CopyForAiButton } from '@/components/CopyForAiButton'
 
 export const Route = createFileRoute('/')({
   component: LandingPage,
@@ -79,6 +80,13 @@ function LandingPage() {
                   See how it works
                 </Button>
               </a>
+            </div>
+
+            <div className="flex flex-col items-center gap-2 pt-4">
+              <CopyForAiButton size="sm" />
+              <p className="text-ink-subtle text-xs">
+                Clean Markdown for ChatGPT, Claude, Cursor, or any agent.
+              </p>
             </div>
 
             <div className="border-line bg-surface/70 mx-auto mt-10 max-w-2xl rounded-xl border p-4 text-left shadow-sm">

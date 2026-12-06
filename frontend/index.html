@@ -45,6 +45,16 @@
     <link rel="manifest" href="/site.webmanifest" />
     <link rel="canonical" href="%VITE_SITE_URL%/" />
 
+    <!-- Agent-readable surfaces (AEO) -->
+    <link
+      rel="alternate"
+      type="text/markdown"
+      href="/product.md"
+      title="Chisos product overview (Markdown)"
+    />
+    <link rel="alternate" type="text/plain" href="/llms.txt" title="Chisos agent index" />
+    <link rel="agent-permissions" href="/.well-known/agent-permissions.json" />
+
     <!-- Open Graph -->
     <meta property="og:type" content="website" />
     <meta property="og:url" content="%VITE_SITE_URL%/" />
@@ -67,6 +77,45 @@
       content="Voice notes, meal tracking, task management, and a vinyl collection — all powered by AI. Speak it, snap it, or type it. Chisos handles the rest."
     />
     <meta name="twitter:image" content="%VITE_SITE_URL%/og-image.png" />
+
+    <!-- Structured data helps search engines and AI assistants describe the product. -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Chisos",
+        "url": "%VITE_SITE_URL%/",
+        "description": "A private, voice-first memory app. Capture notes, meals, vinyl records, and todos in seconds, then ask questions in plain English and get answers that cite the exact source.",
+        "applicationCategory": "ProductivityApplication",
+        "applicationSubCategory": "Personal memory assistant",
+        "operatingSystem": "Web",
+        "isAccessibleForFree": true,
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD",
+          "description": "Free tier: 100 transcription minutes and 500 AI calls per month, no credit card."
+        },
+        "featureList": [
+          "Voice notes with automatic transcription",
+          "AI-generated titles, summaries, folders, and tags",
+          "Ask questions across notes, meals, vinyl records, and todos with cited sources",
+          "Semantic search over personal records",
+          "Smart todos extracted from notes",
+          "Meal tracking by voice or photo with a calendar",
+          "Vinyl collection cataloging from photos",
+          "Unified personal library timeline",
+          "Sharing with friends for vinyl libraries and meal calendars",
+          "Offline note capture and installable PWA"
+        ],
+        "publisher": {
+          "@type": "Organization",
+          "name": "Chisos",
+          "url": "%VITE_SITE_URL%/"
+        },
+        "sameAs": ["https://github.com/riefer02/advanced-notes"]
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -1,4 +1,4 @@
-.PHONY: help dev backend frontend clean install lint test-backend test-backend-fast test-frontend test-frontend-build typecheck
+.PHONY: help dev backend frontend clean install lint test-backend test-backend-fast test-frontend test-frontend-build typecheck aeo-audit
 
 help:
 	@echo "Available targets:"
@@ -13,6 +13,7 @@ help:
 	@echo "  make test-backend-fast  - Run backend pytest suite (stop on first failure)"
 	@echo "  make test-frontend      - Run frontend vitest suite"
 	@echo "  make test-frontend-build - Run frontend production build"
+	@echo "  make aeo-audit          - Audit llms.txt, skill.md, robots, and token budgets"
 
 dev:
 	@echo "Starting backend and frontend..."
@@ -58,6 +59,9 @@ test-frontend:
 test-frontend-build:
 	@echo "Running frontend build..."
 	@cd frontend && pnpm run build
+
+aeo-audit:
+	@python3 scripts/aeo_audit.py
 
 clean:
 	@echo "Cleaning build artifacts and caches..."

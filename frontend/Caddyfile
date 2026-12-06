@@ -22,6 +22,29 @@
 	root * dist
 	encode gzip
 
+	# AEO: serve agent docs with explicit types and token estimates so agents
+	# can decide whether a file fits their context budget before fetching it.
+	@markdown path /product.md /skill.md /privacy.md /terms.md
+	header @markdown Content-Type "text/markdown; charset=utf-8"
+	@agenttext path /llms.txt /llms-full.txt /robots.txt
+	header @agenttext Content-Type "text/plain; charset=utf-8"
+	header /llms.txt X-Token-Count "~720"
+	header /product.md X-Token-Count "~2000"
+	header /skill.md X-Token-Count "~1050"
+	header /privacy.md X-Token-Count "~450"
+	header /terms.md X-Token-Count "~350"
+	header /llms-full.txt X-Token-Count "~2400"
+
+	# Agent files must 404 instead of falling through to the SPA shell. Serving
+	# index.html as text/markdown would hand agents an HTML page labeled as
+	# Markdown, which is worse than a clean miss.
+	@agentfiles path /llms.txt /llms-full.txt /product.md /skill.md /privacy.md /terms.md /robots.txt /sitemap.xml /.well-known/agent-permissions.json
+	handle @agentfiles {
+		@missing not file {path}
+		respond @missing 404
+		file_server
+	}
+
 	# Hashed build output is immutable: a URL's contents never change.
 	@hashed path /assets/*
 	header @hashed Cache-Control "public, max-age=31536000, immutable"
