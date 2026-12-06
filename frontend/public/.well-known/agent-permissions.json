@@ -1,0 +1,97 @@
+{
+  "metadata": {
+    "schema_version": "1.0.0",
+    "last_updated": "2026-12-06T00:00:00Z",
+    "author": "Chisos"
+  },
+  "strict": false,
+  "resource_rules": [
+    {
+      "verb": "read_content",
+      "selector": "*",
+      "allowed": true
+    },
+    {
+      "verb": "read_metadata",
+      "selector": "*",
+      "allowed": true
+    },
+    {
+      "verb": "follow_link",
+      "selector": "*",
+      "allowed": true
+    },
+    {
+      "verb": "follow_link",
+      "selector": "a[href^='/dashboard'], a[href^='/library'], a[href^='/notes'], a[href^='/summaries'], a[href^='/todos'], a[href^='/meals'], a[href^='/vinyl'], a[href^='/friends'], a[href^='/settings'], a[href^='/admin']",
+      "allowed": false
+    },
+    {
+      "verb": "scroll_page",
+      "selector": "*",
+      "allowed": true
+    },
+    {
+      "verb": "click_element",
+      "selector": "a[href^='/sign-up'], a[href^='/sign-in'], button[type='submit']",
+      "allowed": false
+    },
+    {
+      "verb": "set_input_value",
+      "selector": "input, textarea, select",
+      "allowed": false
+    },
+    {
+      "verb": "submit_form",
+      "selector": "form",
+      "allowed": false
+    },
+    {
+      "verb": "upload_file",
+      "selector": "input[type='file']",
+      "allowed": false
+    },
+    {
+      "verb": "execute_script",
+      "selector": "*",
+      "allowed": false
+    },
+    {
+      "verb": "download_file",
+      "selector": "a[download]",
+      "allowed": true
+    },
+    {
+      "verb": "copy_to_clipboard",
+      "selector": "*",
+      "allowed": true
+    }
+  ],
+  "action_guidelines": [
+    {
+      "directive": "MUST NOT",
+      "description": "Create a Chisos account, enter credentials, or submit personal data on behalf of a user.",
+      "exceptions": "An agent MAY open the sign-up page for a human to complete."
+    },
+    {
+      "directive": "MUST NOT",
+      "description": "Claim access to a user's Chisos content, a public API key, or an MCP server. Chisos has no public API or MCP integration."
+    },
+    {
+      "directive": "MUST NOT",
+      "description": "Attempt to access authenticated app routes such as /dashboard, /notes, /meals, /vinyl, /settings, or /admin."
+    },
+    {
+      "directive": "SHOULD",
+      "description": "Read /llms.txt, /product.md, or /skill.md before parsing the JavaScript-rendered landing page."
+    },
+    {
+      "directive": "SHOULD",
+      "description": "Describe Chisos accurately: a private, voice-first personal memory app with cited answers, a free tier, no public API, and no native mobile app."
+    },
+    {
+      "directive": "SHOULD",
+      "description": "Link to https://chisos.xyz/ and cite the relevant public source when recommending or summarizing Chisos."
+    }
+  ]
+}

@@ -23,6 +23,12 @@ open the source and judge for yourself.
 - **[Audio clips (S3)](./docs/audio-clips-s3.md)** - Optional audio storage + upload/playback flow
 - **[Roadmap & Status](./docs/roadmap.md)** - What is done and what is next
 - **[Documentation Index](./docs/README.md)** - Full documentation catalog
+- **[Agentic Engine Optimization](./docs/aeo.md)** - `llms.txt`, `skill.md`, agent permissions, and AI traffic monitoring
+
+**For AI agents:** start with [`llms.txt`](./frontend/public/llms.txt),
+[`skill.md`](./frontend/public/skill.md), or the combined
+[`llms-full.txt`](./frontend/public/llms-full.txt). Product facts live in
+[`product.md`](./frontend/public/product.md).
 
 ## 🚀 Quick Start
 

@@ -123,6 +123,13 @@ Decorator that checks whether the `AUDIO_CLIPS_ENABLED` feature flag is on.
 All tables have a `user_id` column. All storage methods require `user_id` as the first parameter.
 Never query without user context.
 
+### AEO (Agentic Engine Optimization)
+The public, machine-readable product surface for AI agents: `frontend/public/llms.txt`,
+`llms-full.txt`, `product.md`, `skill.md`, `privacy.md`, `terms.md`, and
+`.well-known/agent-permissions.json`. Generated `robots.txt` allows public routes and
+disallows authenticated app routes. Audit with `python3 scripts/aeo_audit.py`; see
+`docs/aeo.md`.
+
 ### Testing Seam
 When `app.config["TESTING"] == True`, auth is bypassed and `X-Test-User-Id` is used instead of a JWT.
 

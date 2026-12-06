@@ -5,10 +5,12 @@ on:
     branches: [main]
     paths:
       - 'frontend/**'
+      - 'scripts/aeo_audit.py'
       - '.github/workflows/ci-frontend-tests.yml'
   pull_request:
     paths:
       - 'frontend/**'
+      - 'scripts/aeo_audit.py'
       - '.github/workflows/ci-frontend-tests.yml'
 
 jobs:
@@ -54,6 +56,9 @@ jobs:
           VITE_SITE_URL: http://localhost:5173
           VITE_API_URL: http://localhost:5001
           VITE_CLERK_PUBLISHABLE_KEY: pk_test_ci_dummy
+
+      - name: Audit AEO surface
+        run: python3 scripts/aeo_audit.py
 
       - name: Upload coverage report
         uses: actions/upload-artifact@v4
