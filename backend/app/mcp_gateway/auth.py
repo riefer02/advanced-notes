@@ -1,11 +1,15 @@
 """Resolve scoped MCP credentials without accepting browser session tokens."""
 
+from contextvars import ContextVar
+
 from anyio import CapacityLimiter, to_thread
 from mcp.server.auth.provider import AccessToken, TokenVerifier
 from sqlalchemy.exc import SQLAlchemyError
 
 from ..services.mcp import PAT_PREFIX
 from ..services.storage import NoteStorage
+
+mcp_request_id: ContextVar[str | None] = ContextVar("mcp_request_id", default=None)
 
 
 class VerifierUnavailableError(Exception):

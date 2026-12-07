@@ -24,6 +24,7 @@ from sqlalchemy import (
     UniqueConstraint,
     create_engine,
     event,
+    false,
     text,
 )
 from sqlalchemy.engine import Engine
@@ -60,7 +61,39 @@ class MCPPersonalToken(Base):
     created_at = Column(TIMESTAMP, nullable=False)
     expires_at = Column(TIMESTAMP, nullable=False)
     revoked_at = Column(TIMESTAMP, nullable=True)
+    revocation_audit_pending = Column(Boolean, nullable=False, server_default=false())
     last_used_at = Column(TIMESTAMP, nullable=True)
+
+    __table_args__ = (
+        Index(
+            "ix_mcp_token_pending_revocations", "revoked_at", "id",
+            postgresql_where=revocation_audit_pending.is_(True),
+            sqlite_where=revocation_audit_pending.is_(True),
+        ),
+    )
+
+
+class MCPAuditEvent(Base):
+    """Account-scoped history of MCP credential and note changes."""
+
+    __tablename__ = "mcp_audit_events"
+
+    id = Column(String(32), primary_key=True)
+    user_id = Column(String(255), nullable=False)
+    occurred_at = Column(TIMESTAMP, nullable=False)
+    action = Column(String(32), nullable=False)
+    outcome = Column(String(16), nullable=False)
+    credential_type = Column(String(16), nullable=False)
+    # Keep the reference when the token expires or the note is purged.
+    credential_id = Column(String(255), nullable=True)
+    note_id = Column(String(36), nullable=True)
+    request_id = Column(String(32), nullable=True)
+    original_event_id = Column(String(32), nullable=True)
+
+    __table_args__ = (
+        Index("ix_mcp_audit_user_time", "user_id", "occurred_at", "id"),
+        Index("ix_mcp_audit_time", "occurred_at", "id"),
+    )
 
 
 class MCPWriteOperation(Base):

@@ -9,6 +9,7 @@ from .embedding_jobs import NoteEmbeddingJobStorageMixin
 from .embeddings import EmbeddingStorageMixin
 from .engine import StorageEngine
 from .mcp import MCPTokenStorageMixin
+from .mcp_audit import MCPAuditStorageMixin
 from .mcp_writes import MCPWriteStorageMixin
 from .meals import MealStorageMixin
 from .notes import NoteStorageMixin
@@ -23,6 +24,7 @@ from .vinyl import VinylStorageMixin
 class NoteStorage(
     AccountStorageMixin,
     AnalyticsStorageMixin,
+    MCPAuditStorageMixin,
     MCPTokenStorageMixin,
     MCPWriteStorageMixin,
     NoteStorageMixin,
@@ -47,6 +49,7 @@ class NoteStorage(
     Composed from feature-specific mixins for maintainability:
     - AccountStorageMixin: storage-key inventory and full account purge
     - AnalyticsStorageMixin: self-hosted product analytics events
+    - MCPAuditStorageMixin: account-scoped MCP activity history
     - NoteStorageMixin: Note CRUD, folders, tags, search
     - AudioStorageMixin: Audio clip lifecycle
     - EmbeddingStorageMixin: Embeddings, semantic search, hybrid retrieval
