@@ -1,22 +1,23 @@
 """Exercise real MCP writes, personal credentials, and transaction boundaries."""
 
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
-from sqlalchemy import func, select, text
-from sqlalchemy.exc import ProgrammingError
+from sqlalchemy import func, select, text, update
+from sqlalchemy.exc import ProgrammingError, SQLAlchemyError
 from starlette.testclient import TestClient
 
 from app import create_app
-from app.database import MCPWriteCounter, MCPWriteOperation, NoteEmbeddingJob
+from app.database import MCPAuditEvent, MCPWriteCounter, MCPWriteOperation, NoteEmbeddingJob
 from app.mcp_gateway import GatewaySettings, create_gateway
 from app.services.embeddings import vector_to_json, vector_to_pg_literal
 from app.services.mcp import mcp_allowed_subjects
 from app.services.models import NoteMetadata
 from app.services.storage import NoteStorage
 from app.services.storage.mcp import InvalidPersonalTokenError, MCPAccountDeletedError
+from app.services.storage.mcp_audit import InvalidAuditCursorError
 from app.services.storage.mcp_writes import NoteWriteError
 from app.services.storage.notes import NoteVersionConflictError
 from tests.test_mcp_gateway import ISSUER, MODERN, TestVerifier
@@ -28,6 +29,7 @@ RESOURCE = "https://mcp.example.test/mcp"
 DIGEST_KEY = "personal-token-key-for-tests".ljust(32, "-")
 WRITE_KEY = "idempotency-key-for-tests".ljust(32, "-")
 TOKEN_PATH = "/api/integrations/tokens"
+AUDIT_PATH = "/api/integrations/audit"
 
 
 def issue(storage, user_id, scopes):
@@ -214,7 +216,7 @@ def test_personal_token_crud_and_delayed_retries(database, gateway):
                 MCPWriteCounter.user_id == alice, MCPWriteCounter.action.like("%:day")
             )
         ).all()
-    assert dict(accounts) == {"create:day": 1, "update:day": 1, "trash:day": 2}
+    assert dict(accounts) == {"create:day": 1, "update:day": 1, "trash:day": 2, "audit:day": 10}
 
 
 def test_write_grants_prohibit_hard_delete(database):
@@ -227,6 +229,9 @@ def test_write_grants_prohibit_hard_delete(database):
             "DELETE FROM notes WHERE false",
             "UPDATE notes SET user_id = user_id WHERE false",
             "UPDATE mcp_personal_tokens SET revoked_at = now() WHERE false",
+            "SELECT id FROM mcp_audit_events LIMIT 0",
+            "UPDATE mcp_audit_events SET action = 'update' WHERE false",
+            "DELETE FROM mcp_audit_events WHERE false",
             "SELECT user_id FROM user_profiles LIMIT 0",
         ):
             with runtime.engine.connect() as connection, pytest.raises(ProgrammingError) as exc:
@@ -295,6 +300,7 @@ def test_cross_account_scope_revoke_and_purge(database, gateway):
     finally:
         runtime.engine.dispose()
     owner.purge_user_data(bob)
+    assert owner.list_mcp_audit_events(bob, limit=10).events == []
     assert call(gateway, other_token, "list_notes").status_code == 401
     assert call(gateway, "bob", "list_notes").status_code == 401
     with pytest.raises(MCPAccountDeletedError):
@@ -319,6 +325,18 @@ def test_concurrent_create_retries_and_rollback(database, monkeypatch):
             receipts = list(pool.map(lambda _: create(), range(4)))
         assert len({item.id for item in receipts}) == 1
         assert sum(not item.replayed for item in receipts) == 1
+        events = owner.list_mcp_audit_events(alice, limit=10).events
+        assert sorted(event.outcome for event in events) == [
+            "changed",
+            "replayed",
+            "replayed",
+            "replayed",
+        ]
+        assert {event.note_id for event in events} == {receipts[0].id}
+        original = next(event for event in events if event.outcome == "changed")
+        assert {event.original_event_id for event in events if event.outcome == "replayed"} == {
+            original.id
+        }
         assert owner.get_note_count(alice) == 1
         with owner.engine.connect() as connection:
             assert (
@@ -357,6 +375,112 @@ def test_concurrent_create_retries_and_rollback(database, monkeypatch):
         assert retry.id != receipts[0].id and not retry.replayed
     finally:
         runtime.engine.dispose()
+
+
+def test_audit_failure_rolls_back_note_and_retry_receipt(database, monkeypatch):
+    owner, _, alice, _ = database
+    options = {
+        "patch": {"title": "Audit failure", "content": "Body", "folder_path": "inbox"},
+        "idempotency_key": "failed-audit-retry-key",
+        "fingerprint_key": WRITE_KEY,
+    }
+
+    def fail_append(*args, **kwargs):
+        raise SQLAlchemyError("Audit write failed")
+
+    with monkeypatch.context() as patch:
+        patch.setattr("app.services.storage.mcp_writes.append_mcp_audit_event", fail_append)
+        with pytest.raises(SQLAlchemyError, match="Audit write failed"):
+            owner.write_mcp_note(alice, "create", **options)
+
+    assert owner.get_note_count(alice) == 0
+    with owner.engine.connect() as connection:
+        for table in (MCPAuditEvent, MCPWriteCounter, MCPWriteOperation, NoteEmbeddingJob):
+            count = select(func.count()).select_from(table).where(table.user_id == alice)
+            assert connection.scalar(count) == 0
+    assert not owner.write_mcp_note(alice, "create", **options).replayed
+
+
+def test_audit_write_limit_is_shared_by_credentials_and_covers_replay_and_noop(
+    database, gateway, monkeypatch
+):
+    storage, _, alice, bob = database
+    _, first = issue(storage, alice, ["notes:create", "notes:update"])
+    _, second = issue(storage, alice, ["notes:create", "notes:update"])
+    _, other = issue(storage, bob, ["notes:create"])
+    now = datetime.now(UTC).replace(tzinfo=None, second=0, microsecond=0)
+    monkeypatch.setattr("app.services.storage.mcp_writes.utc_now", lambda: now)
+    monkeypatch.setattr("app.services.storage.mcp_writes._AUDIT_WRITE_LIMITS", (3, 10))
+    args = {"content": "Quota test", "idempotency_key": "audit-limit-create-key"}
+    created = result(call(gateway, first, "create_note", **args))
+    assert result(call(gateway, second, "create_note", **args))["replayed"]
+    unchanged = result(
+        call(
+            gateway,
+            second,
+            "update_note",
+            note_id=created["id"],
+            expected_version=1,
+            idempotency_key="audit-limit-update-key",
+            title="Quota test",
+        )
+    )
+    assert unchanged["version"] == 1
+    assert result(call(gateway, first, "create_note", **args))["code"] == "rate_limited"
+    assert result(call(gateway, other, "create_note", **args))["id"] != created["id"]
+    outcomes = [event.outcome for event in storage.list_mcp_audit_events(alice, limit=10).events]
+    assert sorted(outcome for outcome in outcomes if outcome != "succeeded") == [
+        "changed",
+        "replayed",
+        "unchanged",
+    ]
+    now += timedelta(minutes=1)
+    assert result(call(gateway, first, "create_note", **args))["replayed"]
+
+
+def test_pre_audit_receipt_replays_without_an_original_event(database, gateway):
+    storage, _, alice, _ = database
+    _, secret = issue(storage, alice, ["notes:create"])
+    args = {"content": "Earlier receipt", "idempotency_key": "pre-audit-receipt-key"}
+    created = result(call(gateway, secret, "create_note", **args))
+    with storage.engine.begin() as connection:
+        operation = MCPWriteOperation.user_id == alice
+        receipt = connection.scalar(select(MCPWriteOperation.receipt).where(operation))
+        receipt.pop("audit_event_id")
+        connection.execute(update(MCPWriteOperation).where(operation).values(receipt=receipt))
+    assert result(call(gateway, secret, "create_note", **args)) == {**created, "replayed": True}
+    replay = next(
+        event
+        for event in storage.list_mcp_audit_events(alice, limit=10).events
+        if event.outcome == "replayed"
+    )
+    assert replay.original_event_id is None
+
+
+def test_revocation_commits_before_audit_and_reconciles_once(database, monkeypatch):
+    storage, _, alice, _ = database
+    info, secret = issue(storage, alice, ["notes:read"])
+    now = datetime.now(UTC).replace(tzinfo=None)
+    monkeypatch.setattr("app.services.storage.mcp.utc_now", lambda: now)
+
+    def fail_append(*args, **kwargs):
+        raise SQLAlchemyError("Audit unavailable")
+
+    with monkeypatch.context() as patch:
+        patch.setattr("app.services.storage.mcp_audit.append_mcp_audit_event", fail_append)
+        assert storage.revoke_mcp_tokens(alice, info.id)
+        assert storage.resolve_mcp_token(secret, digest_key=DIGEST_KEY, resource=RESOURCE) is None
+        assert [
+            event.action for event in storage.list_mcp_audit_events(alice, limit=10).events
+        ] == ["issue_token"]
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        list(pool.map(lambda _: storage.reconcile_mcp_revocation_audit(), range(3)))
+    assert storage.revoke_mcp_tokens(alice, info.id)
+    events = storage.list_mcp_audit_events(alice, limit=10).events
+    (revoked,) = [event for event in events if event.action == "revoke_token"]
+    assert revoked.credential_id == info.id
+    assert revoked.occurred_at == now.replace(tzinfo=UTC)
 
 
 def test_retry_after_credential_rotation_and_lifecycle_change(database, gateway):
@@ -424,7 +548,7 @@ def test_write_quota_windows_do_not_collide_at_midnight(database, monkeypatch):
             connection.scalars(
                 select(MCPWriteCounter.action).where(MCPWriteCounter.user_id == alice)
             )
-        ) == {"create:minute", "create:day"}
+        ) == {"create:minute", "create:day", "audit:minute", "audit:day"}
 
 
 def test_expired_credentials_and_receipts_are_pruned(database, monkeypatch):
@@ -432,6 +556,7 @@ def test_expired_credentials_and_receipts_are_pruned(database, monkeypatch):
     created_at = datetime(2026, 1, 1)
     now = created_at
     monkeypatch.setattr("app.services.storage.mcp.utc_now", lambda: now)
+    monkeypatch.setattr("app.services.storage.mcp_audit.utc_now", lambda: now)
     monkeypatch.setattr("app.services.storage.mcp_writes.utc_now", lambda: now)
     monkeypatch.setattr("app.services.storage.account.utc_now", lambda: now)
     _, token = issue(storage, alice, ["notes:create"])
@@ -443,13 +568,19 @@ def test_expired_credentials_and_receipts_are_pruned(database, monkeypatch):
         patch={"title": "Retention", "content": "Retention", "folder_path": "inbox"},
     )
     storage.purge_user_data(bob)
+    cursor = storage.list_mcp_audit_events(alice, limit=1).next_cursor
+    assert cursor is not None
 
     now = created_at + timedelta(days=31)
+    assert not storage.list_mcp_audit_events(alice, limit=10).events
+    with pytest.raises(InvalidAuditCursorError):
+        storage.list_mcp_audit_events(alice, limit=1, cursor=cursor)
     storage.prune_mcp_records()
+    storage.prune_mcp_audit_events()
     assert storage.resolve_mcp_token(token, digest_key=DIGEST_KEY, resource=RESOURCE) is None
     assert len(storage.list_mcp_tokens(alice)) == 1
     with storage.engine.connect() as connection:
-        for table in (MCPWriteOperation, MCPWriteCounter):
+        for table in (MCPWriteOperation, MCPWriteCounter, MCPAuditEvent):
             assert (
                 connection.scalar(
                     select(func.count()).select_from(table).where(table.user_id == alice)
@@ -458,7 +589,15 @@ def test_expired_credentials_and_receipts_are_pruned(database, monkeypatch):
             )
 
     now = created_at + timedelta(days=121)
-    storage.prune_mcp_records()
+    with monkeypatch.context() as patch:
+
+        def fail_audit_cleanup(*args, **kwargs):
+            raise SQLAlchemyError("Audit cleanup unavailable")
+
+        patch.setattr("app.services.storage.mcp_audit.delete", fail_audit_cleanup)
+        with pytest.raises(SQLAlchemyError, match="Audit cleanup unavailable"):
+            storage.prune_mcp_audit_events()
+        storage.prune_mcp_records()
     assert storage.list_mcp_tokens(alice) == []
     assert storage.mcp_account_deleted(bob)
     storage.confirm_mcp_account_deletion(bob)
@@ -537,6 +676,50 @@ def test_flask_token_management_requires_recent_clerk_session(database, monkeypa
     monkeypatch.setenv("MCP_TOKEN_ISSUANCE_ENABLED", "0")
     assert client.delete(f"{TOKEN_PATH}/{token['id']}", headers=web).status_code == 204
     assert storage.resolve_mcp_token(secret, digest_key=DIGEST_KEY, resource=RESOURCE) is None
+
+
+def test_audit_history_pages_equal_timestamps_and_protects_account_data(
+    database, gateway, monkeypatch
+):
+    storage, _, alice, bob = database
+    timestamp = datetime.now(UTC).replace(tzinfo=None)
+    monkeypatch.setattr("app.services.storage.mcp.utc_now", lambda: timestamp)
+    monkeypatch.setattr("app.services.storage.mcp_writes.utc_now", lambda: timestamp)
+    info, secret = issue(storage, alice, ["notes:create"])
+    arguments = {"content": "Private audit test content", "idempotency_key": "audit-event-test-key"}
+    create = call(gateway, secret, "create_note", **arguments)
+    note_id = result(create)["id"]
+    replay = call(gateway, secret, "create_note", **arguments)
+    assert result(replay)["replayed"]
+    assert storage.revoke_mcp_tokens(alice, info.id)
+    assert storage.revoke_mcp_tokens(alice, info.id)
+
+    client = create_app(services=SimpleNamespace(storage=storage), testing=True).test_client()
+    web = {"X-Test-User-Id": alice}
+    assert client.get(AUDIT_PATH).status_code == 401
+    assert client.get(AUDIT_PATH, headers={"Authorization": f"Bearer {secret}"}).status_code == 401
+    assert client.get(f"{AUDIT_PATH}?limit=101", headers=web).status_code == 400
+    first = client.get(f"{AUDIT_PATH}?limit=2", headers=web)
+    assert first.status_code == 200 and first.headers["Cache-Control"] == "no-store"
+    cursor = first.json["next_cursor"]
+    other = {"X-Test-User-Id": bob}
+    assert client.get(AUDIT_PATH, headers=other).json["events"] == []
+    assert client.get(f"{AUDIT_PATH}?cursor={cursor}", headers=other).status_code == 400
+    next_page = client.get(f"{AUDIT_PATH}?limit=2&cursor={cursor}", headers=web)
+    assert next_page.status_code == 200 and next_page.json["next_cursor"] is None
+    entries = first.json["events"] + next_page.json["events"]
+    assert len({entry["id"] for entry in entries}) == 4
+    assert len({entry["occurred_at"] for entry in entries}) == 1
+    assert {entry["credential_id"] for entry in entries} == {info.id}
+    assert {(e["action"], e["outcome"], e["note_id"], e["request_id"]) for e in entries} == {
+        ("issue_token", "succeeded", None, None),
+        ("create", "changed", note_id, create.headers["X-Request-ID"]),
+        ("create", "replayed", note_id, replay.headers["X-Request-ID"]),
+        ("revoke_token", "succeeded", None, None),
+    }
+    for response in (first, next_page):
+        assert secret not in response.text
+        assert all(value not in response.text for value in arguments.values())
 
 
 def test_flask_mint_requires_enrollment_but_preserves_revocation(database, monkeypatch):

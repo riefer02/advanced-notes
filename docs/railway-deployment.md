@@ -318,6 +318,40 @@ clients can retry when writes resume. After restoring a database backup,
 keep the gateway disabled until credential revocations and account deletion
 markers have been reconciled.
 
+#### MCP audit history rollout
+
+Apply migration `a8189bdfabd3` before deploying the audit-enabled code. Reapply
+the [write grants](../scripts/provision_mcp_write_role.sql) after the migration
+to give the gateway `INSERT` on `mcp_audit_events`. The gateway checks this grant
+at `/readyz` when writes are enabled. The web API reads the history under the
+account's authenticated session. Gateway access to audit history is append-only.
+
+A private worker using a dedicated runtime role needs `SELECT (id, occurred_at)`,
+`INSERT`, and `DELETE` on `mcp_audit_events` plus `UPDATE (revocation_audit_pending)`
+on `mcp_personal_tokens` in addition to its credential read grants. The worker runs
+revocation reconciliation, audit retention, and credential cleanup in separate
+transactions. Confirm that an audited write and replay have distinct outcomes and
+that the replay points to the original event. Roll back builds while retaining the
+audit table if the audit history must survive.
+
+Audit-producing writes, including replays and unchanged calls, share a per-account
+limit of 120 per UTC minute and 2,500 per UTC day. The counters are shared by all
+gateway replicas and update with the event. Existing mutation quotas apply to
+changed notes.
+
+Use **Settings → MCP activity** for the signed-in account's history. On the
+admin Operations page, use **Pending MCP revocation events** to check whether the
+worker is keeping up. A growing count or age calls for checking reconciliation
+logs and the worker's audit grants. The admin summary contains aggregate counts
+and age. Individual audit entries go through the account-scoped history API.
+
+In staging, use a disposable note and a short-lived token. Confirm token issuance
+in Settings, create and edit the note through MCP, then repeat the edit with the
+same key. Refresh the timeline and verify the replay links to the original edit.
+Revoke the token, check that the next tool call is rejected, and remove the note.
+Keep account identifiers, deployment credentials, and any private smoke output
+in the deployment environment or the local maintainer workspace.
+
 #### One-account production pilot
 
 1. Merge the reviewed revision with MCP traffic controls off. Apply its

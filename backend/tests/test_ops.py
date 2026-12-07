@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
+from sqlalchemy import update
 
 from app.config import Config
+from app.database import MCPPersonalToken
 from app.services.email_service import EmailService
 from app.services.resilience import ExternalServiceError
 from tests.helpers import make_app
@@ -86,6 +88,39 @@ def test_ops_summary_aggregates_events_and_outbox(app):
     assert payload["errors"]["last_24h"] == 1
     assert payload["errors"]["top_24h"][0]["error_type"] == "RuntimeError"
     assert payload["outbox"]["counts"]["pending"] == 1
+
+
+def test_ops_summary_exposes_only_aggregate_mcp_backlog(app):
+    storage = app.extensions["services"].storage
+    info, _ = storage.create_mcp_token(
+        "user-from-another-account",
+        label="private-label",
+        scopes=["notes:read"],
+        expires_in_days=7,
+        resource="https://mcp.example.test/mcp",
+        digest_key="test-key-for-mcp",
+    )
+    revoked = datetime.now(UTC).replace(tzinfo=None) - timedelta(minutes=3)
+    with storage.engine.begin() as connection:
+        connection.execute(
+            update(MCPPersonalToken)
+            .where(MCPPersonalToken.id == info.id)
+            .values(
+                revoked_at=revoked,
+                revocation_audit_pending=True,
+            )
+        )
+
+    response = app.test_client().get("/api/admin/ops/summary", headers=_admin_headers())
+    assert response.status_code == 200 and response.headers["Cache-Control"] == "no-store"
+    backlog = response.json["mcp_audit"]
+    assert set(backlog) == {"pending_revocations", "oldest_pending_age_seconds"}
+    assert backlog["pending_revocations"] == 1
+    assert backlog["oldest_pending_age_seconds"] >= 180
+    assert all(
+        value not in response.text
+        for value in (info.id, "private-label", "user-from-another-account")
+    )
 
 
 def test_readiness_reports_ok_when_database_is_up(app):

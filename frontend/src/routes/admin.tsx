@@ -1,3 +1,4 @@
+import { useAuth, useClerk } from '@clerk/react'
 import { createFileRoute } from '@tanstack/react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -9,6 +10,7 @@ import {
   Mail,
   RefreshCw,
   RotateCw,
+  ShieldCheck,
   Send,
   Server,
   TrendingUp,
@@ -21,6 +23,7 @@ import { Button } from '@/components/ui/button'
 import { DetailCard, DetailCardHeader, Disclosure } from '@/components/ui/detail'
 import { PageHeader } from '@/components/ui/page-header'
 import { StatCard } from '@/components/ui/stat-card'
+import { getAccountSessionToken } from '@/lib/account-session'
 import { formatDateTime } from '../lib/format'
 import {
   fetchAnalyticsSummary,
@@ -38,11 +41,6 @@ import {
 export const Route = createFileRoute('/admin')({
   component: AdminPage,
 })
-
-const SUMMARY_KEY = ['admin', 'ops-summary'] as const
-const REPORTS_KEY = ['admin', 'reports'] as const
-const EVENTS_KEY = ['admin', 'ops-events'] as const
-const ANALYTICS_KEY = ['admin', 'analytics'] as const
 
 function formatDate(value: string | null | undefined): string {
   if (!value) return '—'
@@ -65,47 +63,63 @@ function reportVariant(status: ReportStatus) {
 }
 
 export default function AdminPage() {
+  const { userId } = useAuth()
+  return userId ? <AccountAdminPage key={userId} userId={userId} /> : null
+}
+
+function AccountAdminPage({ userId }: { userId: string }) {
+  const clerk = useClerk()
   const queryClient = useQueryClient()
+  const getSessionToken = () => getAccountSessionToken(clerk, userId)
+  const summaryKey = ['admin', userId, 'ops-summary'] as const
+  const reportsKey = ['admin', userId, 'reports'] as const
+  const eventsKey = ['admin', userId, 'ops-events'] as const
+  const analyticsKey = ['admin', userId, 'analytics'] as const
 
   const summaryQuery = useQuery({
-    queryKey: SUMMARY_KEY,
-    queryFn: fetchOpsSummary,
+    queryKey: summaryKey,
+    queryFn: async () => fetchOpsSummary(await getSessionToken()),
     retry: false,
     refetchInterval: 30_000,
   })
   const reportsQuery = useQuery({
-    queryKey: REPORTS_KEY,
-    queryFn: () => fetchProblemReports(),
+    queryKey: reportsKey,
+    queryFn: async () => fetchProblemReports(await getSessionToken()),
+    enabled: summaryQuery.isSuccess,
     retry: false,
     refetchInterval: 60_000,
   })
   const eventsQuery = useQuery({
-    queryKey: EVENTS_KEY,
-    queryFn: () => fetchOpsEvents(25),
+    queryKey: eventsKey,
+    queryFn: async () => fetchOpsEvents(await getSessionToken(), 25),
+    enabled: summaryQuery.isSuccess,
     retry: false,
     refetchInterval: 60_000,
   })
   const analyticsQuery = useQuery({
-    queryKey: ANALYTICS_KEY,
-    queryFn: () => fetchAnalyticsSummary(30),
+    queryKey: analyticsKey,
+    queryFn: async () => fetchAnalyticsSummary(await getSessionToken(), 30),
+    enabled: summaryQuery.isSuccess,
     retry: false,
     refetchInterval: 120_000,
   })
 
   const statusMutation = useMutation({
-    mutationFn: ({ id, status }: { id: string; status: ReportStatus }) =>
-      updateProblemReportStatus(id, status),
+    mutationFn: async ({ id, status }: { id: string; status: ReportStatus }) =>
+      updateProblemReportStatus(await getSessionToken(), id, status),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: REPORTS_KEY })
-      void queryClient.invalidateQueries({ queryKey: SUMMARY_KEY })
+      void queryClient.invalidateQueries({ queryKey: reportsKey })
+      void queryClient.invalidateQueries({ queryKey: summaryKey })
     },
   })
 
-  const testAlertMutation = useMutation({ mutationFn: sendTestAlert })
+  const testAlertMutation = useMutation({
+    mutationFn: async () => sendTestAlert(await getSessionToken()),
+  })
   const outboxRetryMutation = useMutation({
-    mutationFn: () => retryOutbox(true),
+    mutationFn: async () => retryOutbox(await getSessionToken(), true),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: SUMMARY_KEY })
+      void queryClient.invalidateQueries({ queryKey: summaryKey })
     },
   })
 
@@ -129,6 +143,7 @@ export default function AdminPage() {
 
   const summary = summaryQuery.data
   const outbox = summary?.outbox
+  const mcpAudit = summary?.mcp_audit
   const outboxCounts = outbox?.counts
   const reports = reportsQuery.data?.reports ?? []
   const events = eventsQuery.data?.events ?? []
@@ -146,9 +161,11 @@ export default function AdminPage() {
                 size="sm"
                 onClick={() => {
                   void summaryQuery.refetch()
-                  void reportsQuery.refetch()
-                  void eventsQuery.refetch()
-                  void analyticsQuery.refetch()
+                  if (summaryQuery.isSuccess) {
+                    void reportsQuery.refetch()
+                    void eventsQuery.refetch()
+                    void analyticsQuery.refetch()
+                  }
                 }}
                 loading={summaryQuery.isFetching || analyticsQuery.isFetching}
               >
@@ -160,6 +177,7 @@ export default function AdminPage() {
                 size="sm"
                 onClick={() => testAlertMutation.mutate()}
                 loading={testAlertMutation.isPending}
+                disabled={!summaryQuery.isSuccess}
               >
                 <Send />
                 Test alert
@@ -169,7 +187,7 @@ export default function AdminPage() {
                 size="sm"
                 onClick={() => outboxRetryMutation.mutate()}
                 loading={outboxRetryMutation.isPending}
-                disabled={summary?.database.ok === false}
+                disabled={!summaryQuery.isSuccess || summary?.database.ok === false}
               >
                 <RotateCw />
                 Retry outbox
@@ -296,6 +314,20 @@ export default function AdminPage() {
                 summary.email.recipients === 1 ? '' : 's'
               }`}
             />
+            {mcpAudit && (
+              <StatCard
+                interactive={false}
+                icon={ShieldCheck}
+                accent="neutral"
+                label="Pending MCP revocation events"
+                value={mcpAudit.pending_revocations}
+                meta={
+                  mcpAudit.pending_revocations > 0
+                    ? `Oldest ${formatAge(mcpAudit.oldest_pending_age_seconds)}`
+                    : undefined
+                }
+              />
+            )}
           </div>
         )}
 

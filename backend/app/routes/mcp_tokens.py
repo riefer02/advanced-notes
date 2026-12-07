@@ -1,4 +1,4 @@
-"""Session-only management of personal MCP access tokens."""
+"""Session-only management of personal MCP access tokens and audit history."""
 
 import os
 import re
@@ -11,6 +11,7 @@ from ..auth import require_auth
 from ..services.container import get_services
 from ..services.mcp import NoteScope, mcp_allowed_subjects, mcp_secret, validate_resource
 from ..services.storage.mcp import MCPAccountDeletedError, PersonalTokenLimitError
+from ..services.storage.mcp_audit import MCP_AUDIT_PAGE_MAX, InvalidAuditCursorError
 from ._helpers import api_error, api_error_from_exception
 
 bp = Blueprint("mcp_tokens", __name__)
@@ -31,6 +32,13 @@ class IssueTokenRequest(BaseModel):
         if not value.isprintable():
             raise ValueError("Use a printable label.")
         return value
+
+
+class AuditQuery(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    limit: Annotated[int, Field(ge=1, le=MCP_AUDIT_PAGE_MAX)] = 50
+    cursor: Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")] | None = None
 
 
 def _issuance_settings() -> tuple[str, str] | None:
@@ -78,6 +86,21 @@ def list_tokens():
             200,
             {"Cache-Control": "no-store"},
         )
+    except Exception as exc:
+        return api_error_from_exception(exc)
+
+
+@bp.get("/integrations/audit")
+@require_auth
+def list_audit_events():
+    try:
+        query = AuditQuery.model_validate(request.args.to_dict())
+        page = get_services().storage.list_mcp_audit_events(
+            g.user_id, limit=query.limit, cursor=query.cursor
+        )
+        return jsonify(page.model_dump(mode="json")), 200, {"Cache-Control": "no-store"}
+    except (ValidationError, InvalidAuditCursorError):
+        return api_error("Supply a valid audit cursor and a page size from 1 to 100.", 400)
     except Exception as exc:
         return api_error_from_exception(exc)
 

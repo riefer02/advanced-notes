@@ -18,6 +18,7 @@ from ..services.storage import NoteStorage
 from ..services.storage.mcp import InvalidPersonalTokenError, MCPAccountDeletedError
 from ..services.storage.mcp_writes import WRITE_SCOPES, NotePatch, NoteWriteError, WriteAction
 from ..services.storage.notes import NoteVersionConflictError
+from .auth import mcp_request_id
 from .tools import (
     INVALID_NOTE_TEXT,
     StrictTool,
@@ -99,6 +100,7 @@ def write_tools(
         expected_version: int | None = None,
     ) -> CallToolResult:
         token = get_access_token()
+        token_id = pat_id(token.token)
         try:
             receipt = await to_thread.run_sync(
                 partial(
@@ -107,7 +109,9 @@ def write_tools(
                     action,
                     idempotency_key=idempotency_key,
                     fingerprint_key=fingerprint_key,
-                    token_id=pat_id(token.token),
+                    token_id=token_id,
+                    oauth_client_id=token.client_id if token_id is None else None,
+                    request_id=mcp_request_id.get(),
                     note_id=note_id,
                     expected_version=expected_version,
                     patch=patch,

@@ -590,6 +590,11 @@ Ask a natural-language question about your notes. The backend uses AI to create 
 
 ## Administration
 
+`GET /admin/ops/summary` includes `mcp_audit` with the count of pending revocation
+events and the age in seconds of the oldest pending event. The field is `null`
+when the database is unavailable. This snapshot describes service health. The
+account-scoped activity endpoint supplies personal history.
+
 All `/admin/*` endpoints require a Clerk user id listed in `ADMIN_USER_IDS`.
 Email addresses are not an authorization boundary. Non-admins receive `403`.
 
@@ -643,6 +648,34 @@ Batch product events for the signed-in user. Events are stored without IP, user 
 ```
 
 1–50 events; names are lowercase snake_case or dot-separated (≤64 chars); properties are JSON objects ≤2KB / 20 keys. Returns `202 {"accepted": N}`.
+
+## MCP audit history
+
+### GET `/integrations/audit`
+
+List recent MCP activity for the signed-in account. Authenticate with a Clerk
+session JWT. History includes token issuance and revocation, note changes,
+unchanged writes, and successful retries that returned an existing receipt.
+
+- `limit` defaults to 50 and accepts 1–100.
+- `cursor` accepts `next_cursor` from the previous page. An invalid, expired,
+  or inaccessible cursor returns `400`. Start at the first page to refresh.
+- The response contains `events` and a nullable `next_cursor`. Each event contains
+  `id`, `occurred_at` (UTC), `action`, `outcome`, `credential_type`, `credential_id`,
+  `note_id`, `request_id`, and nullable `original_event_id`. Credential events identify the affected token.
+  Gateway writes identify the acting PAT or OAuth client and include the gateway
+  request ID. Replays link to the original event when the receipt has an audit ID.
+  The `delete` action moves a note to Trash.
+- Results are newest first with a 30-day window and `Cache-Control: no-store`.
+  Account deletion erases the history.
+- Revocation takes effect as soon as it commits. The worker fills in a pending
+  revocation event if the audit insert temporarily fails. The event keeps the
+  original revocation time.
+
+Settings displays pages of 25 events. It refreshes activity after token issuance
+and revocation. Use **Refresh activity** to see writes from a client or **Older
+activity** to page through the retained history. An event can link to its note
+and, when visible on the same page, the original event for a replay.
 
 ## Data export
 

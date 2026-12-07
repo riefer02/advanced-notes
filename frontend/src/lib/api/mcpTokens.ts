@@ -27,6 +27,18 @@ export interface IssueTokenInput {
   expires_in_days: TokenLifetime
 }
 
+export interface McpAuditEvent {
+  id: string
+  occurred_at: string
+  action: 'issue_token' | 'revoke_token' | 'create' | 'update' | 'delete' | 'restore'
+  outcome: 'succeeded' | 'changed' | 'unchanged' | 'replayed'
+  credential_type: 'pat' | 'oauth'
+  credential_id: string | null
+  note_id: string | null
+  request_id: string | null
+  original_event_id: string | null
+}
+
 interface ReverificationHint {
   clerk_error: {
     type: 'forbidden'
@@ -35,6 +47,16 @@ interface ReverificationHint {
 }
 
 const TOKEN_PATH = '/api/integrations/tokens'
+
+export const mcpActivityKey = (userId: string) => ['mcp-activity', userId] as const
+
+export function fetchMcpActivity(authToken: string, cursor?: string) {
+  return apiRequest<{ events: McpAuditEvent[]; next_cursor: string | null }>(
+    'GET',
+    '/api/integrations/audit',
+    { authToken, params: { limit: 25, cursor } }
+  )
+}
 
 export function fetchMcpTokens(authToken: string) {
   return apiRequest<{ resource: string | null; can_create: boolean; tokens: PersonalToken[] }>(

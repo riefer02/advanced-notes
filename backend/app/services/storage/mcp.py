@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hmac
+import logging
 import secrets
 from datetime import UTC, datetime, timedelta
 
@@ -13,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from ...database import (
     MCPAccountState,
+    MCPAuditEvent,
     MCPPersonalToken,
     MCPWriteCounter,
     MCPWriteOperation,
@@ -20,7 +22,9 @@ from ...database import (
 )
 from ..mcp import PAT_PREFIX, NoteScope, pat_digest, pat_id, utc_now
 from .engine import insert_for_session
+from .mcp_audit import append_mcp_audit_event
 
+logger = logging.getLogger(__name__)
 _TOKEN_LIMIT = 10
 _LAST_USED_INTERVAL = timedelta(minutes=15)
 
@@ -102,14 +106,19 @@ class MCPTokenStorageMixin:
                     obsolete_guard, MCPAccountState.user_id.in_(expired_accounts)
                 )
             )
+            token_cutoff = now - timedelta(days=30)
             expired_token = or_(
-                MCPPersonalToken.expires_at < now - timedelta(days=30),
-                MCPPersonalToken.revoked_at < now - timedelta(days=30),
+                MCPPersonalToken.expires_at < token_cutoff,
+                MCPPersonalToken.revoked_at < token_cutoff,
             )
-            expired_tokens = select(MCPPersonalToken.id).where(expired_token).limit(100)
+            may_prune = or_(
+                MCPPersonalToken.revocation_audit_pending.is_(False),
+                MCPPersonalToken.revoked_at <= token_cutoff,
+            )
+            expired_tokens = select(MCPPersonalToken.id).where(expired_token, may_prune).limit(100)
             session.execute(
                 delete(MCPPersonalToken).where(
-                    expired_token, MCPPersonalToken.id.in_(expired_tokens)
+                    expired_token, may_prune, MCPPersonalToken.id.in_(expired_tokens)
                 )
             )
             for table, cutoff in (
@@ -178,6 +187,15 @@ class MCPTokenStorageMixin:
                 expires_at=now + timedelta(days=expires_in_days),
             )
             session.add(row)
+            append_mcp_audit_event(
+                session,
+                user_id,
+                now,
+                "issue_token",
+                "succeeded",
+                credential_type="pat",
+                credential_id=public_id,
+            )
             return _token_info(row), credential
 
     def revoke_mcp_tokens(self, user_id: str, token_id: str | None = None) -> bool:
@@ -186,13 +204,18 @@ class MCPTokenStorageMixin:
             predicate = [MCPPersonalToken.user_id == user_id]
             if token_id is not None:
                 predicate.append(MCPPersonalToken.id == token_id)
-            found = session.scalar(select(MCPPersonalToken.id).where(*predicate).limit(1))
+                if session.scalar(select(MCPPersonalToken.id).where(*predicate)) is None:
+                    return False
             session.execute(
                 update(MCPPersonalToken)
                 .where(*predicate, MCPPersonalToken.revoked_at.is_(None))
-                .values(revoked_at=utc_now())
+                .values(revoked_at=utc_now(), revocation_audit_pending=True)
             )
-            return token_id is None or found is not None
+        try:
+            self.reconcile_mcp_revocation_audit(user_id)
+        except SQLAlchemyError:
+            logger.warning("MCP token revocation audit is pending after an append failure.")
+        return True
 
     def check_mcp_credential_schema(self, *, writes: bool) -> None:
         """Check that an enabled credential or write path can see its tables."""
@@ -202,6 +225,15 @@ class MCPTokenStorageMixin:
             if writes:
                 for table in (MCPWriteCounter, MCPWriteOperation, NoteEmbeddingJob):
                     session.execute(select(table).limit(0))
+                if self.dialect == "postgresql":
+                    if not session.scalar(
+                        select(func.has_table_privilege("public.mcp_audit_events", "INSERT"))
+                    ):
+                        raise SQLAlchemyError(
+                            "The gateway lacks permission to append audit events."
+                        )
+                else:
+                    session.execute(select(MCPAuditEvent.id).limit(0))
 
     def resolve_mcp_token(
         self, token: str, *, digest_key: str, resource: str

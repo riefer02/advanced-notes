@@ -25,7 +25,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from ..services.mcp import validate_resource
 from ..services.storage import NoteStorage
-from .auth import GatewayVerifier, VerifierUnavailableError
+from .auth import GatewayVerifier, VerifierUnavailableError, mcp_request_id
 from .tools import read_tools
 from .write_tools import write_tools
 
@@ -144,7 +144,11 @@ class _RequestGuard:
         if response is not None:
             await response(scope, receive, private_send)
             return
-        await self.cors(scope, receive, private_send)
+        request_context = mcp_request_id.set(request_id)
+        try:
+            await self.cors(scope, receive, private_send)
+        finally:
+            mcp_request_id.reset(request_context)
 
     async def _dispatch(self, scope: Scope, receive: Receive, send: Send) -> None:
         request = Request(scope, receive)

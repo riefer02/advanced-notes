@@ -16,5 +16,6 @@ GRANT SELECT ON public.mcp_personal_tokens TO chisos_mcp;
 GRANT UPDATE (last_used_at) ON public.mcp_personal_tokens TO chisos_mcp;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.mcp_write_operations, public.mcp_write_counters TO chisos_mcp;
 GRANT SELECT, INSERT, UPDATE ON public.note_embedding_jobs TO chisos_mcp;
+GRANT INSERT ON public.mcp_audit_events TO chisos_mcp;
 
 COMMIT;

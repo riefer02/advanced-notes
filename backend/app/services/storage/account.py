@@ -13,7 +13,13 @@ from ...database import EmailOutbox as EmailOutboxORM
 from ...database import Feedback as FeedbackORM
 from ...database import Folder as FolderORM
 from ...database import Friendship as FriendshipORM
-from ...database import MCPPersonalToken, MCPWriteCounter, MCPWriteOperation, NoteEmbeddingJob
+from ...database import (
+    MCPAuditEvent,
+    MCPPersonalToken,
+    MCPWriteCounter,
+    MCPWriteOperation,
+    NoteEmbeddingJob,
+)
 from ...database import MealEmbedding as MealEmbeddingORM
 from ...database import MealEntry as MealEntryORM
 from ...database import MealItem as MealItemORM
@@ -103,7 +109,9 @@ class AccountStorageMixin:
 
             mcp_state = lock_mcp_account(session, user_id)
             mcp_state.deleted_at = mcp_state.deleted_at or utc_now()
+            # Revocation reconciliation locks token rows before appending events.
             delete(MCPPersonalToken, MCPPersonalToken.user_id == user_id)
+            delete(MCPAuditEvent, MCPAuditEvent.user_id == user_id)
             delete(MCPWriteOperation, MCPWriteOperation.user_id == user_id)
             delete(MCPWriteCounter, MCPWriteCounter.user_id == user_id)
             delete(NoteEmbeddingJob, NoteEmbeddingJob.user_id == user_id)

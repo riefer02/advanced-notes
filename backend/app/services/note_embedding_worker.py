@@ -49,6 +49,11 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO)
     storage = NoteStorage(initialize_sqlite=False)
     embeddings = EmbeddingsService()
+    maintenance = (
+        ("record cleanup", storage.prune_mcp_records),
+        ("revocation audit reconciliation", storage.reconcile_mcp_revocation_audit),
+        ("audit history cleanup", storage.prune_mcp_audit_events),
+    )
     next_cleanup = 0.0
     try:
         logger.info("Note embedding worker started.")
@@ -56,10 +61,11 @@ def main() -> None:
             now = time.monotonic()
             if now >= next_cleanup:
                 next_cleanup = now + 60
-                try:
-                    storage.prune_mcp_records()
-                except SQLAlchemyError:
-                    logger.warning("MCP record cleanup is temporarily unavailable.")
+                for task, run in maintenance:
+                    try:
+                        run()
+                    except SQLAlchemyError:
+                        logger.warning("MCP %s is temporarily unavailable.", task)
             try:
                 if not process_note_embedding(storage, embeddings):
                     time.sleep(5)
