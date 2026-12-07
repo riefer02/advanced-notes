@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { CalendarDays, Camera, ChevronRight, Mic, UtensilsCrossed } from 'lucide-react'
-import { useAuth } from '@clerk/clerk-react'
+import { useAuth } from '@clerk/react'
 import { useState, useCallback, useEffect, useMemo } from 'react'
 import MealCalendar from '../components/MealCalendar'
 import MealRecorder from '../components/MealRecorder'

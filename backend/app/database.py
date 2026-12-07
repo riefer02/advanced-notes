@@ -9,6 +9,7 @@ from collections.abc import Generator
 from contextlib import contextmanager
 
 from sqlalchemy import (
+    JSON,
     TIMESTAMP,
     Boolean,
     Column,
@@ -37,6 +38,63 @@ Base = declarative_base()
 
 _engine: Engine | None = None
 _SessionFactory: sessionmaker | None = None
+
+
+class MCPAccountState(Base):
+    __tablename__ = "mcp_account_states"
+
+    user_id = Column(String(255), primary_key=True)
+    deleted_at = Column(TIMESTAMP, nullable=True)
+    clerk_deleted_at = Column(TIMESTAMP, nullable=True)
+
+
+class MCPPersonalToken(Base):
+    __tablename__ = "mcp_personal_tokens"
+
+    id = Column(String(22), primary_key=True)
+    user_id = Column(String(255), nullable=False, index=True)
+    label = Column(String(80), nullable=False)
+    digest = Column(String(64), nullable=False)
+    resource = Column(Text, nullable=False)
+    scopes = Column(JSON, nullable=False)
+    created_at = Column(TIMESTAMP, nullable=False)
+    expires_at = Column(TIMESTAMP, nullable=False)
+    revoked_at = Column(TIMESTAMP, nullable=True)
+    last_used_at = Column(TIMESTAMP, nullable=True)
+
+
+class MCPWriteOperation(Base):
+    __tablename__ = "mcp_write_operations"
+
+    user_id = Column(String(255), primary_key=True)
+    operation = Column(String(20), primary_key=True)
+    key = Column(String(128), primary_key=True)
+    fingerprint = Column(String(64), nullable=False)
+    receipt = Column(JSON, nullable=False)
+    expires_at = Column(TIMESTAMP, nullable=False)
+
+    __table_args__ = (Index("ix_mcp_write_operations_user_expiry", "user_id", "expires_at"),)
+
+
+class MCPWriteCounter(Base):
+    __tablename__ = "mcp_write_counters"
+
+    user_id = Column(String(255), primary_key=True)
+    action = Column(String(20), primary_key=True)
+    window_end = Column(TIMESTAMP, primary_key=True)
+    count = Column(Integer, nullable=False)
+
+
+class NoteEmbeddingJob(Base):
+    __tablename__ = "note_embedding_jobs"
+
+    user_id = Column(String(255), primary_key=True)
+    note_id = Column(String(36), ForeignKey("notes.id", ondelete="CASCADE"), primary_key=True)
+    content_hash = Column(String(64), nullable=False)
+    available_at = Column(TIMESTAMP, nullable=False, index=True)
+    lease_id = Column(String(36), nullable=True)
+    attempts = Column(Integer, nullable=False)
+    failed_at = Column(TIMESTAMP, nullable=True)
 
 
 class Note(Base):

@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 
 // Mock Clerk
-vi.mock('@clerk/clerk-react', () => ({
+vi.mock('@clerk/react', () => ({
   useAuth: () => ({ isLoaded: true, isSignedIn: true }),
   useClerk: () => ({ signOut: vi.fn() }),
 }))

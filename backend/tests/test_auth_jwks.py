@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
+import time
+
+import jwt
 import pytest
+from cryptography.hazmat.primitives.asymmetric import rsa
 from flask import jsonify
+from jwt.algorithms import RSAAlgorithm
 
 import app.auth as auth_module
 from app import create_app
@@ -94,9 +99,17 @@ def test_jwks_raises_when_unavailable_without_cache(monkeypatch):
 
 
 def test_unknown_kid_forces_a_refresh(monkeypatch):
+    private = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    key = {**RSAAlgorithm.to_jwk(private.public_key(), as_dict=True), "kid": "new"}
+    claims = {
+        "sub": "user-1",
+        "sid": "sess_test",
+        "iss": f"https://{auth_module.CLERK_DOMAIN}",
+        "exp": int(time.time()) + 60,
+    }
     responses = [
         _FakeResponse({"keys": [{"kid": "old"}]}),
-        _FakeResponse({"keys": [{"kid": "new"}]}),
+        _FakeResponse({"keys": [key]}),
     ]
     calls = []
 
@@ -104,19 +117,10 @@ def test_unknown_kid_forces_a_refresh(monkeypatch):
         calls.append(url)
         return responses.pop(0)
 
-    class _FakeJwt:
-        @staticmethod
-        def get_unverified_header(token):  # noqa: ANN001, ARG004
-            return {"kid": "new"}
-
-        @staticmethod
-        def decode(token, key, **kwargs):  # noqa: ANN001, ARG004
-            return {"sub": "user-1"}
-
     monkeypatch.setattr(auth_module.requests, "get", fake_get)
-    monkeypatch.setattr(auth_module, "jwt", _FakeJwt)
 
-    assert verify_clerk_token("token") == {"sub": "user-1"}
+    token = jwt.encode(claims, private, algorithm="RS256", headers={"kid": "new"})
+    assert verify_clerk_token(token) == claims
     assert len(calls) == 2
 
 
@@ -128,17 +132,8 @@ def test_unknown_kids_are_negative_cached_and_throttled(monkeypatch):
         calls.append(url)
         return _FakeResponse({"keys": [{"kid": "known"}]})
 
-    class _FakeJwt:
-        @staticmethod
-        def get_unverified_header(token):  # noqa: ANN001
-            return {"kid": token}
-
-        @staticmethod
-        def decode(token, key, **kwargs):  # noqa: ANN001, ARG004
-            return {"sub": "user-1"}
-
     monkeypatch.setattr(auth_module.requests, "get", fake_get)
-    monkeypatch.setattr(auth_module, "jwt", _FakeJwt)
+    monkeypatch.setattr(jwt, "get_unverified_header", lambda token: {"kid": token, "alg": "RS256"})
 
     for index in range(5):
         assert verify_clerk_token(f"bogus-{index}") is None
@@ -176,3 +171,35 @@ def test_require_auth_accepts_valid_token(app, monkeypatch):
     resp = app.test_client().get("/protected", headers={"Authorization": "Bearer token"})
 
     assert resp.status_code == 200
+
+
+def test_clerk_session_token_profile(app, monkeypatch):
+    private = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    key = {**RSAAlgorithm.to_jwk(private.public_key(), as_dict=True), "kid": "test"}
+    monkeypatch.setattr(auth_module, "get_jwks", lambda: {"keys": [key]})
+    claims = {
+        "sub": "user_test",
+        "sid": "sess_test",
+        "iss": f"https://{auth_module.CLERK_DOMAIN}",
+        "exp": int(time.time()) + 60,
+    }
+    client = app.test_client()
+
+    def status(payload, token_type="JWT"):
+        token = jwt.encode(
+            payload, private, algorithm="RS256", headers={"kid": "test", "typ": token_type}
+        )
+        return client.get("/protected", headers={"Authorization": f"Bearer {token}"}).status_code
+
+    assert status(claims) == 200
+    assert status(claims, token_type="at+jwt") == 401
+    assert status({**claims, "aud": "oauth-client-id"}) == 401
+    assert status({key: value for key, value in claims.items() if key != "sid"}) == 401
+    assert status({key: value for key, value in claims.items() if key != "exp"}) == 401
+    assert status({**claims, "exp": int(time.time()) - 10}) == 401
+    assert status({**claims, "iss": "https://other.example.test"}) == 401
+    monkeypatch.setenv("CLERK_ALLOWED_SUBJECTS", "user_test user_second")
+    assert status(claims) == 200
+    assert status({**claims, "sub": "user_other"}) == 401
+    monkeypatch.setenv("CLERK_ALLOWED_SUBJECTS", "")
+    assert status(claims) == 401

@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { SignedIn, UserButton } from '@clerk/clerk-react'
+import { Show, UserButton } from '@clerk/react'
 import { Menu, Plus, Search } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
@@ -103,9 +103,9 @@ export function AppHeader({
           </DropdownMenuContent>
         </DropdownMenu>
 
-        <SignedIn>
-          <UserButton afterSignOutUrl="/" />
-        </SignedIn>
+        <Show when="signed-in">
+          <UserButton />
+        </Show>
       </div>
     </header>
   )

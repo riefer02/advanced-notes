@@ -8,8 +8,9 @@ from datetime import datetime, timedelta
 from typing import Any
 from uuid import uuid4
 
-from sqlalchemy import Text, case, cast, desc, func, or_, text
+from sqlalchemy import Text, and_, case, cast, desc, func, or_, select, text
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
 
 from ...database import AudioClip as AudioClipORM
 from ...database import Folder as FolderORM
@@ -29,6 +30,20 @@ NOTE_VIEW_ACTIVE = "active"
 NOTE_VIEW_ARCHIVED = "archived"
 NOTE_VIEW_TRASH = "trash"
 NOTE_VIEWS = (NOTE_VIEW_ACTIVE, NOTE_VIEW_ARCHIVED, NOTE_VIEW_TRASH)
+
+_NOTE_METADATA_COLUMNS = (
+    NoteORM.id,
+    NoteORM.title,
+    NoteORM.folder_path,
+    NoteORM.created_at,
+    NoteORM.updated_at,
+    NoteORM.archived_at,
+    NoteORM.deleted_at,
+    NoteORM.version,
+)
+_NOTE_WITH_CONTENT = select(
+    *_NOTE_METADATA_COLUMNS, NoteORM.summary, NoteORM.tags, NoteORM.content
+)
 
 _FTS_TOKEN_RE = re.compile(r"[\w'’-]+", re.UNICODE)
 
@@ -206,7 +221,7 @@ class NoteStorageMixin:
     def _sync_note_tags(self, session, note: NoteORM) -> None:
         """Keep normalized tags in sync with the legacy notes.tags JSON cache."""
         session.query(NoteTagORM).filter(
-            NoteTagORM.note_id == note.id
+            NoteTagORM.note_id == note.id, NoteTagORM.user_id == note.user_id
         ).delete(synchronize_session=False)
 
         seen: set[str] = set()
@@ -269,33 +284,9 @@ class NoteStorageMixin:
         committed but its recording or transcript is not (which used to surface
         as a 500 the client retried, producing a duplicate note).
         """
-        note_id = str(uuid4())
-        now = datetime.utcnow()
-        db_note = NoteORM(
-            id=note_id,
-            user_id=user_id,
-            title=metadata.title,
-            summary=metadata.summary,
-            content=content,
-            folder_path=normalize_folder_path(metadata.folder_path),
-            tags=_serialize_tags(_normalize_tags(metadata.tags)),
-            created_at=now,
-            updated_at=now,
-            word_count=len(content.split()),
-            confidence=metadata.confidence,
-            transcription_duration=metadata.transcription_duration,
-            model_version=metadata.model_version,
-            source=metadata.source or "audio",
-            language=metadata.language,
-            version=1,
-        )
-
         with self._session_scope() as session:
-            db_note.folder_id = self._ensure_folder(
-                session, user_id, db_note.folder_path
-            )
-            session.add(db_note)
-            self._sync_note_tags(session, db_note)
+            db_note = self._insert_note_in_session(session, user_id, content, metadata)
+            note_id = db_note.id
 
             if link_audio_clip_id:
                 clip = (
@@ -327,6 +318,34 @@ class NoteStorageMixin:
                 )
 
         return note_id
+
+    def _insert_note_in_session(
+        self, session: Session, user_id: str, content: str, metadata: NoteMetadata
+    ) -> NoteORM:
+        note_id = str(uuid4())
+        now = datetime.utcnow()
+        db_note = NoteORM(
+            id=note_id,
+            user_id=user_id,
+            title=metadata.title,
+            summary=metadata.summary,
+            content=content,
+            folder_path=normalize_folder_path(metadata.folder_path),
+            tags=_serialize_tags(_normalize_tags(metadata.tags)),
+            created_at=now,
+            updated_at=now,
+            word_count=len(content.split()),
+            confidence=metadata.confidence,
+            transcription_duration=metadata.transcription_duration,
+            model_version=metadata.model_version,
+            source=metadata.source or "audio",
+            language=metadata.language,
+            version=1,
+        )
+        db_note.folder_id = self._ensure_folder(session, user_id, db_note.folder_path)
+        session.add(db_note)
+        self._sync_note_tags(session, db_note)
+        return db_note
 
     def get_note(self, user_id: str, note_id: str) -> NoteDTO | None:
         # Direct access returns archived and trashed notes so the owner can
@@ -385,6 +404,7 @@ class NoteStorageMixin:
                 NoteORM.id == note_id,
                 NoteORM.user_id == user_id,
                 NoteORM.version == current,
+                NoteORM.deleted_at.is_(None),
             )
             .update({"version": current + 1}, synchronize_session=False)
         )
@@ -425,101 +445,87 @@ class NoteStorageMixin:
                 .one_or_none()
             )
 
-            if not note:
+            if note is None:
                 return False
+            return self._update_note_in_session(
+                session, note, content, metadata, expected_version=expected_version
+            )
 
-            updated = content is not None or metadata is not None
-            if not updated:
-                return False
+    def _update_note_in_session(
+        self, session: Session, note: NoteORM, content: str | None,
+        metadata: NoteMetadata | None, *, expected_version: int | None = None,
+        clear_summary: bool = False, edit_source: str = "user",
+        metadata_fields: frozenset[str] | None = None,
+    ) -> bool:
+        updated = content is not None or metadata is not None
+        if not updated:
+            return False
 
-            current = max(1, note.version or 1)
-            if expected_version is not None and int(expected_version) != current:
-                raise NoteVersionConflictError(current)
+        current = max(1, note.version or 1)
+        if expected_version is not None and int(expected_version) != current:
+            raise NoteVersionConflictError(current)
 
-            if not self._claim_version(session, user_id, note_id, current):
-                raise NoteVersionConflictError(
-                    self._current_version(session, user_id, note_id)
-                )
+        if not self._claim_version(session, note.user_id, note.id, current):
+            raise NoteVersionConflictError(
+                self._current_version(session, note.user_id, note.id)
+            )
 
-            # A revision is the state being replaced, not the new state.
-            self._snapshot_revision(session, note, version=current)
+        # A revision is the state being replaced, not the new state.
+        self._snapshot_revision(session, note, edit_source=edit_source, version=current)
 
-            if content is not None:
-                note.content = content
-                note.word_count = len(content.split())
+        if content is not None:
+            note.content = content
+            note.word_count = len(content.split())
 
-            if metadata:
-                note.title = metadata.title or note.title
-                if metadata.summary is not None:
-                    note.summary = metadata.summary
-                note.folder_path = normalize_folder_path(
-                    metadata.folder_path or note.folder_path
-                )
-                note.folder_id = self._ensure_folder(
-                    session, user_id, note.folder_path
-                )
+        if metadata:
+            fields = metadata_fields if metadata_fields is not None else frozenset(type(metadata).model_fields)
+            for name in fields.intersection({"confidence", "transcription_duration", "language"}):
+                value = getattr(metadata, name)
+                if value is not None:
+                    setattr(note, name, value)
+            for name in fields.intersection({"title", "model_version", "source"}):
+                value = getattr(metadata, name)
+                if value:
+                    setattr(note, name, value)
+            if "summary" in fields and (clear_summary or metadata.summary is not None):
+                note.summary = metadata.summary
+            if "folder_path" in fields:
+                note.folder_path = normalize_folder_path(metadata.folder_path or note.folder_path)
+                note.folder_id = self._ensure_folder(session, note.user_id, note.folder_path)
+            if "tags" in fields:
                 note.tags = _serialize_tags(_normalize_tags(metadata.tags))
-                note.confidence = (
-                    metadata.confidence
-                    if metadata.confidence is not None
-                    else note.confidence
-                )
-                note.transcription_duration = (
-                    metadata.transcription_duration
-                    if metadata.transcription_duration is not None
-                    else note.transcription_duration
-                )
-                note.model_version = metadata.model_version or note.model_version
-                if metadata.source:
-                    note.source = metadata.source
-                if metadata.language is not None:
-                    note.language = metadata.language
                 self._sync_note_tags(session, note)
 
-            note.version = current + 1
-            note.updated_at = datetime.utcnow()
-            session.add(note)
-            return True
+        note.version = current + 1
+        note.updated_at = datetime.utcnow()
+        session.add(note)
+        return True
+
+    @staticmethod
+    def _set_note_trashed(session: Session, user_id: str, note_id: str, *, trashed: bool) -> bool:
+        now = datetime.utcnow()
+        query = session.query(NoteORM).filter(NoteORM.user_id == user_id, NoteORM.id == note_id)
+        if trashed:
+            query = query.filter(NoteORM.deleted_at.is_(None))
+            changes = {"deleted_at": now, "updated_at": now}
+        else:
+            query = query.filter(NoteORM.deleted_at.isnot(None))
+            changes = {"deleted_at": None, "archived_at": None, "updated_at": now}
+        return bool(query.update(changes, synchronize_session=False))
 
     def delete_note(self, user_id: str, note_id: str) -> bool:
         """Move a note to Trash. Idempotent for already-trashed notes."""
         with self._session_scope() as session:
-            note = (
-                session.query(NoteORM)
-                .filter(
-                    NoteORM.id == note_id,
-                    NoteORM.user_id == user_id,
-                )
-                .one_or_none()
-            )
-            if not note:
-                return False
-            if note.deleted_at is not None:
+            if self._set_note_trashed(session, user_id, note_id, trashed=True):
                 return True
-            note.deleted_at = datetime.utcnow()
-            note.updated_at = datetime.utcnow()
-            session.add(note)
-            return True
+            return session.scalar(select(NoteORM.id).where(
+                NoteORM.user_id == user_id, NoteORM.id == note_id, NoteORM.deleted_at.isnot(None)
+            )) is not None
 
     def restore_deleted_note(self, user_id: str, note_id: str) -> bool:
         """Restore a trashed note to the active list."""
         with self._session_scope() as session:
-            note = (
-                session.query(NoteORM)
-                .filter(
-                    NoteORM.id == note_id,
-                    NoteORM.user_id == user_id,
-                    NoteORM.deleted_at.isnot(None),
-                )
-                .one_or_none()
-            )
-            if not note:
-                return False
-            note.deleted_at = None
-            note.archived_at = None
-            note.updated_at = datetime.utcnow()
-            session.add(note)
-            return True
+            return self._set_note_trashed(session, user_id, note_id, trashed=False)
 
     def purge_note(self, user_id: str, note_id: str) -> bool:
         """Permanently delete a note, its vectors, and its revisions."""
@@ -527,6 +533,7 @@ class NoteStorageMixin:
             note = (
                 session.query(NoteORM)
                 .filter(NoteORM.id == note_id, NoteORM.user_id == user_id)
+                .with_for_update()
                 .one_or_none()
             )
             if not note:
@@ -718,6 +725,46 @@ class NoteStorageMixin:
             notes = query.offset(max(offset, 0)).limit(max(limit, 1)).all()
 
             return [_note_to_dto(note) for note in notes]
+
+    def list_note_metadata(
+        self, user_id: str, view: str, limit: int, *, before: tuple[datetime, str] | None
+    ) -> list[Mapping[str, Any]]:
+        """Read an owner's page of metadata in stable creation order."""
+        query = select(*_NOTE_METADATA_COLUMNS).where(
+            NoteORM.user_id == user_id, *_visibility_clauses(view)
+        )
+        if before is not None:
+            created_at, note_id = before
+            query = query.where(
+                or_(
+                    NoteORM.created_at < created_at,
+                    and_(NoteORM.created_at == created_at, NoteORM.id < note_id),
+                )
+            )
+        with self._session_scope() as session:
+            rows = session.execute(
+                query.order_by(NoteORM.created_at.desc(), NoteORM.id.desc()).limit(limit)
+            )
+            return list(rows.mappings())
+
+    def get_note_with_metadata(self, user_id: str, note_id: str) -> Mapping[str, Any] | None:
+        """Read the body and metadata together, including owned notes in Trash."""
+        with self._session_scope() as session:
+            row = session.execute(
+                _NOTE_WITH_CONTENT.where(NoteORM.user_id == user_id, NoteORM.id == note_id)
+            ).mappings().one_or_none()
+            if row is None:
+                return None
+            try:
+                tags = _deserialize_tags(row["tags"])
+            except UnicodeError:
+                tags = []
+            return {**row, "tags": tags if isinstance(tags, list) else []}
+
+    def check_note_read_schema(self) -> None:
+        """Check connectivity, read grants, and the columns used by the gateway."""
+        with self._session_scope() as session:
+            session.execute(_NOTE_WITH_CONTENT.add_columns(NoteORM.user_id).limit(0))
 
     def search_notes(self, user_id: str, query: str, limit: int = 50) -> list[SearchResult]:
         if not query or not query.strip():

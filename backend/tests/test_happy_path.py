@@ -1690,9 +1690,9 @@ def test_dashboard_stats_with_data(client, storage):
     storage.create_todo(user_id=user, title="Done", status="completed")
 
     # Create a meal for today
-    from datetime import date
+    from datetime import UTC, datetime
 
-    today = date.today()
+    today = datetime.now(UTC).date()
     storage.save_meal_entry(
         user_id=user,
         transcription="Had eggs for breakfast",

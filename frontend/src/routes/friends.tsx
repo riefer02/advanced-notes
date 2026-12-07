@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { useUser } from '@clerk/clerk-react'
+import { useUser } from '@clerk/react'
 import { useEffect, useState } from 'react'
 import FriendsList from '../components/FriendsList'
 import FriendSearch from '../components/FriendSearch'

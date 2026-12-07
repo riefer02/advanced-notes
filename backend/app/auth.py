@@ -11,10 +11,10 @@ import time
 from functools import wraps
 from typing import Any
 
+import jwt
 import requests
 from flask import current_app, jsonify, request
-from jose import jwt
-from jose.exceptions import JWTError
+from jwt import PyJWK, PyJWTError
 
 from .config import Config
 from .services.resilience import retry_with_backoff
@@ -146,7 +146,12 @@ def verify_clerk_token(token: str) -> dict[str, Any] | None:
         unverified_header = jwt.get_unverified_header(token)
         kid = unverified_header.get("kid")
 
-        if not kid:
+        if (
+            not isinstance(kid, str)
+            or not kid
+            or unverified_header.get("alg") != "RS256"
+            or unverified_header.get("typ", "JWT") != "JWT"
+        ):
             return None
         if _kid_is_known_bad(kid):
             return None
@@ -170,18 +175,26 @@ def verify_clerk_token(token: str) -> dict[str, Any] | None:
         # Verify and decode the token
         payload = jwt.decode(
             token,
-            key,
+            PyJWK.from_dict(key, algorithm="RS256"),
             algorithms=["RS256"],
             options={
                 "verify_aud": False,  # Clerk doesn't use aud claim by default
-                "verify_iss": True,
+                "require": ["exp", "iss"],
             },
             issuer=f"https://{CLERK_DOMAIN}",
         )
 
+        session_id = payload.get("sid")
+        # Chisos requests Clerk's default browser session token. OAuth ID
+        # tokens and tokens for other resources carry an audience.
+        if not isinstance(session_id, str) or not session_id.startswith("sess_") or "aud" in payload:
+            return None
+        allowed_subjects = os.getenv("CLERK_ALLOWED_SUBJECTS")
+        if allowed_subjects is not None and payload.get("sub") not in allowed_subjects.split():
+            return None
         return payload
 
-    except JWTError as e:
+    except PyJWTError as e:
         logger.info("JWT verification failed: %s", e)
         return None
     except JWKSUnavailableError:

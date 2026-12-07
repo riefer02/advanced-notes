@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react'
-import { useAuth, useClerk } from '@clerk/clerk-react'
+import { useAuth, useClerk } from '@clerk/react'
 
 import { setAuthTokenGetter, setUnauthorizedHandler } from '../lib/api/core'
 

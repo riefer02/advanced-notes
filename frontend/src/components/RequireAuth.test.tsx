@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react'
 
 const authState = { isLoaded: true, isSignedIn: true }
 
-vi.mock('@clerk/clerk-react', () => ({
+vi.mock('@clerk/react', () => ({
   useAuth: () => authState,
   RedirectToSignIn: () => <div>redirect-to-sign-in</div>,
 }))

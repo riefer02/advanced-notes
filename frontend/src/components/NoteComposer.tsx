@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { useAuth } from '@clerk/clerk-react'
+import { useAuth } from '@clerk/react'
 import type { FolderNode, Note } from '../lib/api'
 import { isNetworkUnreachableError } from '../lib/offline-queue'
 import { useCreateNote, useFolderTree } from '../hooks/useNotes'

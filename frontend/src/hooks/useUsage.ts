@@ -45,6 +45,9 @@ export function useUsage() {
 
   useEffect(() => {
     void refresh()
+    return () => {
+      requestRef.current += 1
+    }
   }, [refresh])
 
   return { ...state, refresh }

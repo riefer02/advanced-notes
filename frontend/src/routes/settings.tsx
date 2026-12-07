@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
-import { useClerk } from '@clerk/clerk-react'
+import { useClerk } from '@clerk/react'
 import {
   Download,
   FileArchive,
@@ -22,6 +22,7 @@ import { useUsage } from '../hooks/useUsage'
 import { useTheme, type Theme } from '../components/theme/ThemeProvider'
 import AvatarUploader from '../components/AvatarUploader'
 import { DeleteAccountDialog } from '../components/DeleteAccountDialog'
+import { McpTokensCard } from '../components/McpTokensCard'
 import UsernameInput from '../components/UsernameInput'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -333,6 +334,7 @@ function SettingsPage() {
         </DetailCard>
 
         <UsageCard />
+        <McpTokensCard />
 
         <DetailCard>
           <DetailCardHeader

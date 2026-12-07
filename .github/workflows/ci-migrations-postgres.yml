@@ -3,13 +3,60 @@ name: CI - Postgres migrations
 on:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
+  mcp-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg18@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782
+        env:
+          POSTGRES_DB: chisos_mcp_ci
+          POSTGRES_USER: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d chisos_mcp_ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres@localhost:5432/chisos_mcp_ci
+      MCP_TEST_DB_OWNER_URL: postgresql://postgres@localhost:5432/chisos_mcp_ci
+      MCP_TEST_DB_RUNTIME_URL: postgresql://chisos_mcp@localhost:5432/chisos_mcp_ci
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.13.13'
+      - name: Migrate and provision the MCP read role
+        working-directory: backend
+        run: |
+          uv run --locked alembic upgrade head
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f ../scripts/provision_mcp_read_role.sql
+      - name: Run MCP protocol and isolation tests as the read role
+        working-directory: backend
+        run: uv run --locked python -m pytest -o addopts= tests/test_mcp_gateway.py
+      - name: Verify writes and retries with the restricted write grants
+        working-directory: backend
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f ../scripts/provision_mcp_write_role.sql
+          uv run --locked python -m pytest -o addopts= tests/test_mcp_writes.py
+
   alembic-postgres:
     runs-on: ubuntu-latest
 
     services:
       postgres:
-        image: pgvector/pgvector:pg18
+        image: pgvector/pgvector:pg18@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782
         env:
           POSTGRES_DB: chisos_ci
           POSTGRES_USER: postgres
@@ -28,15 +75,19 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.11"
 
       - name: Set up uv
-        uses: astral-sh/setup-uv@v3
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.13.13'
 
       - name: Verify lockfile is in sync
         working-directory: backend
