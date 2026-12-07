@@ -67,6 +67,7 @@ export default defineConfig(({ command, mode }) => {
       tanstackRouter({
         target: 'react',
         autoCodeSplitting: true,
+        routeFileIgnorePattern: '\\.test\\.[jt]sx?$',
       }),
       tailwindcss(),
       react(),

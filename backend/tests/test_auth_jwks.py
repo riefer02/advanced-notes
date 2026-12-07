@@ -124,7 +124,7 @@ def test_unknown_kid_forces_a_refresh(monkeypatch):
     assert len(calls) == 2
 
 
-def test_unknown_kids_are_negative_cached_and_throttled(monkeypatch):
+def test_unknown_kids_are_negative_cached_and_throttled(monkeypatch, caplog):
     """A forged kid must not trigger one Clerk fetch per request."""
     calls = []
 
@@ -138,6 +138,7 @@ def test_unknown_kids_are_negative_cached_and_throttled(monkeypatch):
     for index in range(5):
         assert verify_clerk_token(f"bogus-{index}") is None
 
+    assert "bogus-" not in caplog.text
     # One initial cache load plus one forced refresh; the rest are throttled.
     assert len(calls) <= 2
 

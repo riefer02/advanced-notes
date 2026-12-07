@@ -1202,6 +1202,7 @@ def create_engine_for_url(database_url: str | None = None) -> Engine:
     options: dict = {
         "future": True,
         "echo": False,
+        "hide_parameters": True,
         "pool_pre_ping": True,
     }
 

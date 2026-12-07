@@ -165,11 +165,11 @@ def verify_clerk_token(token: str) -> dict[str, Any] | None:
         # An unknown kid usually means Clerk rotated its signing keys. Refresh
         # once before rejecting the token.
         if not key:
-            logger.info("Key %s not in cached JWKS; refreshing", kid)
+            logger.info("Signing key not in cached JWKS; refreshing")
             key = _find_key(get_jwks(force_refresh=True), kid)
             if not key:
                 _remember_unknown_kid(kid)
-                logger.warning("Key %s not found in refreshed JWKS", kid)
+                logger.warning("Signing key not found in refreshed JWKS")
                 return None
 
         # Verify and decode the token

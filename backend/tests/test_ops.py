@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from unittest.mock import Mock
 
 import pytest
 from sqlalchemy import update
+from sqlalchemy.exc import IntegrityError
 
 from app.config import Config
 from app.database import MCPPersonalToken
@@ -263,6 +265,40 @@ def test_server_error_is_recorded_as_ops_event(app, monkeypatch):
     assert events[0]["error_type"] == "RuntimeError"
     assert events[0]["route"] == "/api/notes"
     assert events[0]["status"] == 500
+
+
+@pytest.mark.parametrize("wrap_error", [False, True])
+def test_database_errors_keep_private_values_out_of_diagnostics(app, monkeypatch, caplog, wrap_error):
+    services = app.extensions["services"]
+    email = Mock(spec=EmailService)
+    app.extensions["services"] = replace(services, email=email)
+    private_value = "synthetic-private-value"
+    driver_detail = "synthetic-private-driver-detail"
+
+    def fail(**kwargs):  # noqa: ANN003
+        error = IntegrityError(
+            "INSERT INTO notes VALUES (%s)", [private_value], ValueError(driver_detail)
+        )
+        if wrap_error:
+            raise RuntimeError(str(error)) from error
+        raise error
+
+    monkeypatch.setattr(services.storage, "list_notes", fail)
+    response = app.test_client().get("/api/notes", headers={"X-Test-User-Id": "user-a"})
+
+    assert response.status_code == 500
+    assert response.get_json() == {"error": "Internal server error"}
+    event_id = services.storage.list_ops_events()[0]["id"]
+    event = services.storage.get_ops_event(event_id)
+    email.send_error_notification.assert_called_once()
+    notification = email.send_error_notification.call_args.kwargs
+    assert event["error_type"] == ("RuntimeError" if wrap_error else "IntegrityError")
+    for diagnostic in (caplog.text, event["traceback"], notification["traceback_text"]):
+        assert "Database operation failed (IntegrityError)." in diagnostic
+        assert private_value not in diagnostic
+        assert driver_detail not in diagnostic
+        assert "INSERT INTO notes" not in diagnostic
+    assert event["message"] == notification["error_message"] == "Database operation failed (IntegrityError)."
 
 
 def test_external_service_failure_is_recorded_without_email_flood(app, monkeypatch):

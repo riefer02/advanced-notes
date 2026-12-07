@@ -14,6 +14,7 @@ from functools import wraps
 from uuid import uuid4
 
 from flask import g, jsonify, request
+from sqlalchemy.exc import SQLAlchemyError
 
 from ..asr import transcribe_bytes
 from ..config import Config
@@ -143,14 +144,27 @@ def report_server_error(exc: Exception, *, status: int = 500) -> None:
     """
     route = _route_template()
     request_id = _safe_request_id()
-    traceback_text = "".join(traceback.format_exception(type(exc), exc, exc.__traceback__))
+    diagnostic = exc
+    cause: BaseException | None = exc
+    seen: set[int] = set()
+    while cause is not None and id(cause) not in seen:
+        if isinstance(cause, SQLAlchemyError):
+            # Drivers can include row values even when SQLAlchemy hides bind parameters.
+            diagnostic = RuntimeError(f"Database operation failed ({type(cause).__name__}).")
+            break
+        seen.add(id(cause))
+        cause = cause.__cause__ or cause.__context__
+
+    error_message = str(diagnostic)
+    exc_info = (type(diagnostic), diagnostic, exc.__traceback__)
+    traceback_text = "".join(traceback.format_exception(*exc_info))
 
     logger.error(
         "Server error on %s %s [request_id=%s]",
         request.method,
         request.path,
         request_id,
-        exc_info=(type(exc), exc, exc.__traceback__),
+        exc_info=exc_info,
     )
 
     # The database is the durable, queryable record. If it is down this fails
@@ -160,7 +174,7 @@ def report_server_error(exc: Exception, *, status: int = 500) -> None:
             fingerprint=f"{request.method}:{route}:{type(exc).__name__}:{_error_bucket()}",
             status=status,
             error_type=type(exc).__name__,
-            message=str(exc),
+            message=error_message,
             traceback_text=traceback_text,
             method=request.method,
             route=route,
@@ -174,7 +188,7 @@ def report_server_error(exc: Exception, *, status: int = 500) -> None:
     try:
         get_services().email.send_error_notification(
             error_type=type(exc).__name__,
-            error_message=str(exc),
+            error_message=error_message,
             traceback_text=traceback_text,
             method=request.method,
             path=request.path,
@@ -183,8 +197,8 @@ def report_server_error(exc: Exception, *, status: int = 500) -> None:
             user_id=getattr(g, "user_id", None),
             request_id=request_id,
         )
-    except Exception:  # noqa: BLE001 - reporting must never mask the original error
-        logger.exception("Failed to queue server error notification")
+    except Exception as alert_error:  # noqa: BLE001 - reporting must never mask the original error
+        logger.error("Failed to queue server error notification (%s)", type(alert_error).__name__)
 
 
 def require_admin(f):
