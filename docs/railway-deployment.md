@@ -191,6 +191,9 @@ private pgvector database in `mcp-staging`. Review the plan before applying
 it. The staging gateway and Flask API accept only the development Clerk
 subject configured in `MCP_PILOT_SUBJECT` on the verifier.
 
+Reuse this staging environment for release checks. Review its service usage
+with `railway usage projects --project advanced-notes`.
+
 ```bash
 cd .railway
 pnpm install --frozen-lockfile
@@ -341,10 +344,9 @@ markers have been reconciled.
 
 ### Automatic (Recommended)
 
-1. Commit changes to `main` branch
-2. Push to GitHub: `git push origin main`
-3. Railway auto-deploys both services
-4. Monitor in Railway dashboard
+1. Open a pull request and wait for the required checks to pass.
+2. Merge into `main` to trigger the configured Railway deployments.
+3. Verify the deployed revision and service health in Railway.
 
 ### Manual (if needed)
 
