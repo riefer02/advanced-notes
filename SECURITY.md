@@ -38,3 +38,21 @@ Out of scope:
 - Never commit `.env`, database dumps, or credentials.
 - Production secrets live only in the deployment platform.
 - If a secret is exposed, rotate it first; deleting the file is not enough.
+
+## Dependency changes
+
+GitHub Actions runs Dependency Review on pull requests and blocks newly
+introduced high and critical advisories reported in the dependency graph.
+Workflow actions use full commit SHAs from their upstream repositories.
+Dependabot proposes security updates and groups routine updates for review.
+
+Check the locked production dependencies before deploying.
+
+```bash
+(cd backend && uv audit --locked --no-dev)
+(cd frontend && pnpm audit --prod)
+```
+
+Review alerts for build and test dependencies as well. When a backend
+dependency changes, commit the updated `uv.lock` and `requirements.txt`
+together so Railway and local development use the same versions.

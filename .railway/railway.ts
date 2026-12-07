@@ -9,7 +9,7 @@ export default defineRailway((ctx) => {
 
   const data = volume("mcp-db-data", { region: "us-east4-eqdc4a", sizeMB: 1024 });
   const db = service("mcp-db", {
-    source: image("pgvector/pgvector:pg18"),
+    source: image("pgvector/pgvector:pg18@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782"),
     volumeMounts: { "/var/lib/postgresql": data },
     env: {
       POSTGRES_DB: "chisos_mcp_pilot",
