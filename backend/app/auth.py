@@ -11,10 +11,10 @@ import time
 from functools import wraps
 from typing import Any
 
+import jwt
 import requests
 from flask import current_app, jsonify, request
-from jose import jwt
-from jose.exceptions import JWTError
+from jwt import PyJWK, PyJWTError
 
 from .config import Config
 from .services.resilience import retry_with_backoff
@@ -146,7 +146,12 @@ def verify_clerk_token(token: str) -> dict[str, Any] | None:
         unverified_header = jwt.get_unverified_header(token)
         kid = unverified_header.get("kid")
 
-        if not kid or unverified_header.get("typ", "JWT") != "JWT":
+        if (
+            not isinstance(kid, str)
+            or not kid
+            or unverified_header.get("alg") != "RS256"
+            or unverified_header.get("typ", "JWT") != "JWT"
+        ):
             return None
         if _kid_is_known_bad(kid):
             return None
@@ -170,13 +175,11 @@ def verify_clerk_token(token: str) -> dict[str, Any] | None:
         # Verify and decode the token
         payload = jwt.decode(
             token,
-            key,
+            PyJWK.from_dict(key, algorithm="RS256"),
             algorithms=["RS256"],
             options={
                 "verify_aud": False,  # Clerk doesn't use aud claim by default
-                "verify_iss": True,
-                "require_exp": True,
-                "require_iss": True,
+                "require": ["exp", "iss"],
             },
             issuer=f"https://{CLERK_DOMAIN}",
         )
@@ -191,7 +194,7 @@ def verify_clerk_token(token: str) -> dict[str, Any] | None:
             return None
         return payload
 
-    except JWTError as e:
+    except PyJWTError as e:
         logger.info("JWT verification failed: %s", e)
         return None
     except JWKSUnavailableError:
