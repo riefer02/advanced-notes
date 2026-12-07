@@ -34,7 +34,7 @@ open the source and judge for yourself.
 
 ### Prerequisites
 
-- **Node.js 20.19+ or 22.12+** ([Vite requirements](https://vite.dev/guide/))
+- **Node.js 22.13+** on a supported LTS release ([Node.js releases](https://nodejs.org/en/about/previous-releases))
 - **Python 3.11+**
 - **uv** (install with: `curl -LsSf https://astral.sh/uv/install.sh | sh`)
 - **OpenAI API key** (for transcription + AI categorization) - See [environment setup](./docs/environment-setup.md)
@@ -305,7 +305,7 @@ See [Railway Deployment](./docs/railway-deployment.md) for the full setup.
 
 **Build errors**
 - Delete `node_modules/` and run `pnpm install` again
-- Verify Node version: `node -v` (should be 20.19+ or 22.12+)
+- Verify your Node.js version with `node -v`. Use a supported LTS release at 22.13 or newer.
 
 **Audio recording/upload fails**
 - Check browser console for errors
@@ -407,7 +407,9 @@ Tracked with exit criteria in the [roadmap](./docs/roadmap.md):
 
 ## 📝 License
 
-Chisos is developed in public. License selection is pending.
+The Chisos source code is available under the [MIT License](LICENSE).
+When redistributing the code or a substantial portion of it, keep the
+copyright and license notices. Pull requests are welcome.
 
 ---
 
