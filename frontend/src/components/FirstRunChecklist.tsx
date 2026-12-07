@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import { useAuth } from '@clerk/clerk-react'
+import { useAuth } from '@clerk/react'
 import { ArrowRight, ListChecks, Sparkles, X } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'

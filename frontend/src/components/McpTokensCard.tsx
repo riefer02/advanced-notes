@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { useAuth, useClerk, useReverification } from '@clerk/clerk-react'
-import { isReverificationCancelledError } from '@clerk/clerk-react/errors'
+import { useAuth, useClerk, useReverification } from '@clerk/react'
+import { isReverificationCancelledError } from '@clerk/react/errors'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { KeyRound } from 'lucide-react'
 import { Button } from '@/components/ui/button'

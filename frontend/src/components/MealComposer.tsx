@@ -157,7 +157,7 @@ export default function MealComposer({
 
     // Shrink phone photos before upload; HEIC that cannot be decoded is sent
     // as-is and the server decides whether it can read it.
-    let upload = file
+    let upload: File
     try {
       const compressed = await compressImage(file, { maxDimension: 1600, quality: 0.82 })
       upload = compressed.file

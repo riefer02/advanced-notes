@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import DOMPurify from 'dompurify'
+import { SearchSnippet } from './SearchSnippet'
 import {
   Archive,
   ArchiveRestore,
@@ -419,12 +419,9 @@ export default function NoteDetail({
 
           {hasSnippet && (
             <Callout tone="warning" label={`Search match · ${Math.round((note.rank || 0) * 100)}%`}>
-              <div
-                className="text-ink text-[13px] leading-5.5"
-                dangerouslySetInnerHTML={{
-                  __html: DOMPurify.sanitize(note.snippet || '', { ALLOWED_TAGS: ['mark'] }),
-                }}
-              />
+              <div className="text-ink text-[13px] leading-5.5">
+                <SearchSnippet text={note.snippet || ''} />
+              </div>
             </Callout>
           )}
 

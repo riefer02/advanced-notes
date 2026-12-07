@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { useAuth } from '@clerk/clerk-react'
+import { useAuth } from '@clerk/react'
 import { CheckCircle2, CloudOff, Lightbulb, Loader2, Mic, Upload } from 'lucide-react'
 import { useTranscribeAudio } from '../hooks/useNotes'
 import { useAudioRecorder } from '../hooks/useAudioRecorder'

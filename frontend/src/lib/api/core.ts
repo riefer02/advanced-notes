@@ -91,7 +91,9 @@ async function fetchWithTimeout(
       throw new RequestTimeoutError()
     }
     if (error instanceof TypeError) {
-      throw new Error('Cannot reach the server. Check your connection and try again.')
+      throw new Error('Cannot reach the server. Check your connection and try again.', {
+        cause: error,
+      })
     }
     throw error
   }

@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
-import { SignInButton, useAuth } from '@clerk/clerk-react'
+import { SignInButton, useAuth } from '@clerk/react'
 import { useEffect } from 'react'
 import { Button } from '@/components/ui/button'
 import { CopyForAiButton } from '@/components/CopyForAiButton'

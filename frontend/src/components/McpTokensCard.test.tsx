@@ -9,7 +9,7 @@ const mock = vi.hoisted(() => ({
   issue: vi.fn(async () => ({ secret: 'test-one-time-credential' })),
 }))
 
-vi.mock('@clerk/clerk-react', () => ({
+vi.mock('@clerk/react', () => ({
   useAuth: () => ({ userId: mock.userId }),
   useClerk: () => ({
     get session() {

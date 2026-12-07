@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { RedirectToSignIn, useAuth } from '@clerk/clerk-react'
+import { RedirectToSignIn, useAuth } from '@clerk/react'
 
 /**
  * Gate for protected routes.

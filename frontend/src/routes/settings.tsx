@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
-import { useClerk } from '@clerk/clerk-react'
+import { useClerk } from '@clerk/react'
 import {
   Download,
   FileArchive,
