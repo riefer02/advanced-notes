@@ -183,6 +183,119 @@ uv run alembic history
 
 **Production:** Migrations run automatically on Railway deployment via the chained startup command in `Procfile`. We moved away from the `release` command to ensure reliability.
 
+### MCP gateway staging
+
+The [staging configuration](../.railway/railway.ts) provisions the gateway,
+a Flask web API, a private verifier, a private embedding worker, and a
+private pgvector database in `mcp-staging`. Review the plan before applying
+it. The staging gateway and Flask API accept only the development Clerk
+subject configured in `MCP_PILOT_SUBJECT` on the verifier.
+
+```bash
+cd .railway
+pnpm install --frozen-lockfile
+railway config plan --environment mcp-staging
+railway config apply --environment mcp-staging
+```
+
+Upload a clean backend artifact containing the app, dependency files,
+Alembic, and the staging bootstrap and grant scripts. The gateway module
+starts with `python -m app.mcp_gateway`. The staged configuration uses
+`/healthz` as the Railway probe. With the gateway disabled, `/healthz` returns
+200, `/readyz` returns 503, and note access is unavailable.
+
+To deploy the private verifier, include `alembic/`, `alembic.ini`, and
+`migrate.py` at the backend upload root alongside `bootstrap_mcp_staging.py`,
+`provision_mcp_read_role.sql`, and `provision_mcp_write_role.sql`.
+The [bootstrap script](../scripts/bootstrap_mcp_staging.py) runs migrations
+and provisions [the read role](../scripts/provision_mcp_read_role.sql) from
+the verifier's staging `DATABASE_URL`. Set the database owner's password
+and the separate `MCP_PILOT_READ_ROLE_PASSWORD` through Railway. The gateway
+uses the read role's private connection URL for `MCP_DATABASE_URL`.
+It also needs a random `MCP_CURSOR_SIGNING_KEY` and the staging
+`MCP_RESOURCE_URL`, `MCP_CLERK_ISSUER`, and `MCP_WEB_ORIGIN` values.
+
+On the private verifier, enable `MCP_PRIVATE_VERIFIER_ENABLED=1` and
+configure the development Clerk secret, the same resource URL, and the
+space-separated `MCP_OAUTH_CLIENT_IDS` allowlist. Set a random
+`MCP_INTERNAL_VERIFY_SECRET` on both services and point
+`MCP_INTERNAL_VERIFY_URL` on the gateway to the Flask service's private
+`/internal/mcp/verify` endpoint. Keep the Clerk secret on the verifier. For a
+synthetic test note, set `MCP_PILOT_SUBJECT` to the development test user's Clerk
+ID before deploying the verifier.
+
+Configure Clerk to issue opaque access tokens for the exact staging MCP
+audience. Once the staging endpoints and secrets are configured, set
+`MCP_GATEWAY_ENABLED=1` for the restricted pilot. Verify consent for
+`notes:read`, tenant isolation with two accounts, and immediate revocation.
+When staging the browser API, also confirm that it rejects the OAuth token.
+The pilot configuration exposes read tools until writes are enabled.
+
+#### Enable personal access tokens and writes
+
+1. Set `MCP_STAGING_PROVISION_WRITES=1` on the verifier and deploy it first.
+   The pre-deploy bootstrap migrates the database and applies [the write grant
+   script](../scripts/provision_mcp_write_role.sql) after the read grants.
+   Confirm the bootstrap succeeded before enabling writes. Keep
+   `MCP_DATABASE_URL` on the restricted role.
+2. Set an independent random `MCP_TOKEN_DIGEST_KEY` of at least 32 bytes on
+   the gateway and the authenticated Flask web API. Set `MCP_RESOURCE_URL`
+   to the same canonical MCP endpoint on both services. The staging web API
+   needs the staging database, development `CLERK_DOMAIN`, and
+   `FRONTEND_URL` set to its browser app's exact origin. IaC references the
+   verifier's database URL and the gateway's digest key. The private OAuth
+   verifier serves its existing internal endpoint separately.
+3. Deploy `mcp-embedding-worker` from the same artifact. It runs
+   `python -m app.services.note_embedding_worker` with the staging database
+   credentials and `OPENAI_API_KEY`. Keep it on the private network. It
+   processes the embedding queue and expires old MCP bookkeeping. Watch its
+   logs for exhausted embedding retries. Keyword search works as soon as
+   the write commits.
+4. On the gateway, set a separate random `MCP_IDEMPOTENCY_KEY` of at least
+   32 bytes and enable `MCP_WRITES_ENABLED=1`. Keep that key stable across
+   replicas and deployments for the full seven-day replay window. Verify
+   `/readyz` and smoke-test the tools with the restricted role. OAuth
+   clients need each applicable scope explicitly granted in Clerk.
+5. Deploy `mcp-web-api` from the same artifact and generate a Railway HTTP
+   domain on port 8080. Check `/api/health/ready`, then enable
+   `MCP_TOKEN_ISSUANCE_ENABLED=1`. Run the frontend locally on
+   `http://localhost:5173` with the development Clerk publishable key and
+   `VITE_API_URL` set to the staging web API. Sign in as the allowed test
+   account and use **Settings → Personal access tokens**. Tokens default
+   to read access and 30 days, with 7- and 90-day options. Copy the secret
+   when it is issued and use it in the `Authorization: Bearer` header on
+   `/mcp`. Rotate it by creating a replacement and revoking the old token.
+
+Use one UUID as the `idempotency_key` for each intended write. Retry
+with the same key and input within seven days. Create and update require
+a key, while Trash and restore also accept one to protect delayed retries
+after the note changes state again. Update requires the current note
+version. `delete_note` moves a note to Trash and `restore_note` returns it
+to the active list. They share the `notes:delete` scope. A write quota
+failure returns a tool error with `retry_after` in seconds.
+
+For a staging smoke test, create a token using a synthetic account and
+create a note with a unique search term. Replay the request, edit the note,
+then move it to Trash and restore it. Replay the original Trash request
+and confirm the note is still active. Check the term through `/api/search`
+and look for `Note embedding stored.` in the worker log. Revoke the token
+in Settings and check that the next bearer request returns `401`.
+
+Run a separate OAuth smoke test with the development pilot client. Assign
+`notes:read`, `notes:create`, `notes:update`, and `notes:delete` to that
+client in Clerk and consent with the synthetic account. Verify the write
+tools, revoke the grant, and confirm the web API rejects the OAuth
+access token. To exercise Clerk re-verification for personal tokens, try
+creating a new token with a browser session whose first factor was
+verified at least ten minutes ago.
+
+Disable writes with `MCP_WRITES_ENABLED=0` and disable new tokens with
+`MCP_TOKEN_ISSUANCE_ENABLED=0`. Existing token revocation remains available
+through the web API. Keep the migration and receipts during a rollback so
+clients can retry when writes resume. After restoring a database backup,
+keep the gateway disabled until credential revocations and account deletion
+markers have been reconciled.
+
 ---
 
 ## Deployment Process

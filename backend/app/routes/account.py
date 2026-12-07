@@ -110,6 +110,12 @@ def delete_account():
     clerk_deleted = False
     if not testing:
         clerk_deleted = _delete_clerk_user(user_id)
+        if clerk_deleted:
+            try:
+                svc.storage.confirm_mcp_account_deletion(user_id)
+            except Exception:
+                # Retain the guard when confirmation cannot be persisted.
+                log.warning("Could not record Clerk deletion in the MCP account guard.")
 
     return jsonify(
         {

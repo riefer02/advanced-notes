@@ -5,8 +5,11 @@ from __future__ import annotations
 from .account import AccountStorageMixin
 from .analytics import AnalyticsStorageMixin
 from .audio import AudioStorageMixin
+from .embedding_jobs import NoteEmbeddingJobStorageMixin
 from .embeddings import EmbeddingStorageMixin
 from .engine import StorageEngine
+from .mcp import MCPTokenStorageMixin
+from .mcp_writes import MCPWriteStorageMixin
 from .meals import MealStorageMixin
 from .notes import NoteStorageMixin
 from .notifications import NotificationStorageMixin
@@ -20,9 +23,12 @@ from .vinyl import VinylStorageMixin
 class NoteStorage(
     AccountStorageMixin,
     AnalyticsStorageMixin,
+    MCPTokenStorageMixin,
+    MCPWriteStorageMixin,
     NoteStorageMixin,
     AudioStorageMixin,
     EmbeddingStorageMixin,
+    NoteEmbeddingJobStorageMixin,
     TodoStorageMixin,
     MealStorageMixin,
     VinylStorageMixin,

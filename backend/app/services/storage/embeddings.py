@@ -19,6 +19,7 @@ from ...database import Note as NoteORM
 from ...database import NoteEmbedding as NoteEmbeddingORM
 from ...database import VinylEmbedding as VinylEmbeddingORM
 from ..embeddings import vector_from_json
+from .engine import insert_for_session
 
 
 class EmbeddingStorageMixin:
@@ -32,56 +33,27 @@ class EmbeddingStorageMixin:
         content_hash: str,
         embedding_value: str,
     ) -> None:
+        with self._session_scope() as session:
+            self._upsert_note_embedding_in_session(
+                session, user_id, note_id, embedding_model, content_hash, embedding_value
+            )
+
+    @staticmethod
+    def _upsert_note_embedding_in_session(
+        session, user_id: str, note_id: str, embedding_model: str, content_hash: str, embedding_value: str
+    ) -> None:
         now = datetime.utcnow()
-
-        def _update_existing() -> None:
-            with self._session_scope() as session:
-                session.query(NoteEmbeddingORM).filter(
-                    NoteEmbeddingORM.user_id == user_id,
-                    NoteEmbeddingORM.note_id == note_id,
-                    NoteEmbeddingORM.embedding_model == embedding_model,
-                ).update(
-                    {
-                        "content_hash": content_hash,
-                        "embedding": embedding_value,
-                        "updated_at": now,
-                    },
-                    synchronize_session=False,
-                )
-
-        try:
-            with self._session_scope() as session:
-                existing = (
-                    session.query(NoteEmbeddingORM)
-                    .filter(
-                        NoteEmbeddingORM.user_id == user_id,
-                        NoteEmbeddingORM.note_id == note_id,
-                        NoteEmbeddingORM.embedding_model == embedding_model,
-                    )
-                    .one_or_none()
-                )
-                if existing:
-                    existing.content_hash = content_hash
-                    existing.embedding = embedding_value
-                    existing.updated_at = now
-                    session.add(existing)
-                    return
-
-                session.add(
-                    NoteEmbeddingORM(
-                        id=str(uuid4()),
-                        user_id=user_id,
-                        note_id=note_id,
-                        embedding_model=embedding_model,
-                        content_hash=content_hash,
-                        embedding=embedding_value,
-                        created_at=now,
-                        updated_at=now,
-                    )
-                )
-        except IntegrityError:
-            # Another worker won the insert race; update its row instead.
-            _update_existing()
+        values = {"content_hash": content_hash, "embedding": embedding_value, "updated_at": now}
+        statement = insert_for_session(session, NoteEmbeddingORM).values(
+            id=str(uuid4()), user_id=user_id, note_id=note_id,
+            embedding_model=embedding_model, created_at=now, **values,
+        )
+        session.execute(statement.on_conflict_do_update(
+            index_elements=[
+                NoteEmbeddingORM.user_id, NoteEmbeddingORM.note_id, NoteEmbeddingORM.embedding_model
+            ],
+            set_=values,
+        ))
 
     def get_note_embedding(
         self, user_id: str, note_id: str, embedding_model: str

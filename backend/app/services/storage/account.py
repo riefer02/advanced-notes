@@ -13,6 +13,7 @@ from ...database import EmailOutbox as EmailOutboxORM
 from ...database import Feedback as FeedbackORM
 from ...database import Folder as FolderORM
 from ...database import Friendship as FriendshipORM
+from ...database import MCPPersonalToken, MCPWriteCounter, MCPWriteOperation, NoteEmbeddingJob
 from ...database import MealEmbedding as MealEmbeddingORM
 from ...database import MealEntry as MealEntryORM
 from ...database import MealItem as MealItemORM
@@ -35,10 +36,19 @@ from ...database import VinylEmbedding as VinylEmbeddingORM
 from ...database import VinylImage as VinylImageORM
 from ...database import VinylRecord as VinylRecordORM
 from ...database import VinylTrack as VinylTrackORM
+from ..mcp import utc_now
+from .mcp import lock_mcp_account
 
 
 class AccountStorageMixin:
     """Everything needed to export or permanently erase one account."""
+
+    def confirm_mcp_account_deletion(self, user_id: str) -> None:
+        """Mark a deletion guard eligible for retention cleanup after Clerk confirms."""
+        with self._session_scope() as session:
+            state = lock_mcp_account(session, user_id)
+            if state.deleted_at is not None and state.clerk_deleted_at is None:
+                state.clerk_deleted_at = utc_now()
 
     def collect_user_storage_keys(self, user_id: str) -> dict[str, list[str]]:
         """Collect S3 keys before the rows that reference them are deleted."""
@@ -90,6 +100,13 @@ class AccountStorageMixin:
                 .one_or_none()
             )
             email = profile.email if profile else None
+
+            mcp_state = lock_mcp_account(session, user_id)
+            mcp_state.deleted_at = mcp_state.deleted_at or utc_now()
+            delete(MCPPersonalToken, MCPPersonalToken.user_id == user_id)
+            delete(MCPWriteOperation, MCPWriteOperation.user_id == user_id)
+            delete(MCPWriteCounter, MCPWriteCounter.user_id == user_id)
+            delete(NoteEmbeddingJob, NoteEmbeddingJob.user_id == user_id)
 
             # Note graph (children first).
             delete(NoteTagORM, NoteTagORM.user_id == user_id)

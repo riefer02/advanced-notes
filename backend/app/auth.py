@@ -146,7 +146,7 @@ def verify_clerk_token(token: str) -> dict[str, Any] | None:
         unverified_header = jwt.get_unverified_header(token)
         kid = unverified_header.get("kid")
 
-        if not kid:
+        if not kid or unverified_header.get("typ", "JWT") != "JWT":
             return None
         if _kid_is_known_bad(kid):
             return None
@@ -175,10 +175,20 @@ def verify_clerk_token(token: str) -> dict[str, Any] | None:
             options={
                 "verify_aud": False,  # Clerk doesn't use aud claim by default
                 "verify_iss": True,
+                "require_exp": True,
+                "require_iss": True,
             },
             issuer=f"https://{CLERK_DOMAIN}",
         )
 
+        session_id = payload.get("sid")
+        # Chisos requests Clerk's default browser session token. OAuth ID
+        # tokens and tokens for other resources carry an audience.
+        if not isinstance(session_id, str) or not session_id.startswith("sess_") or "aud" in payload:
+            return None
+        allowed_subjects = os.getenv("CLERK_ALLOWED_SUBJECTS")
+        if allowed_subjects is not None and payload.get("sub") not in allowed_subjects.split():
+            return None
         return payload
 
     except JWTError as e:

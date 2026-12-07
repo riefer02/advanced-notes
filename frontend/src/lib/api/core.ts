@@ -172,6 +172,8 @@ interface ApiRequestOptions {
   timeoutMs?: number
   /** Skip the Clerk token header (public endpoints such as health). */
   skipAuth?: boolean
+  authToken?: string
+  allowReverification?: boolean
 }
 
 export async function apiRequest<T>(
@@ -179,7 +181,13 @@ export async function apiRequest<T>(
   endpoint: string,
   options?: ApiRequestOptions
 ): Promise<T> {
-  const headers = new Headers(options?.skipAuth ? undefined : await getAuthHeaders())
+  const headers = new Headers(
+    options?.authToken
+      ? { Authorization: 'Bearer ' + options.authToken }
+      : options?.skipAuth
+        ? undefined
+        : await getAuthHeaders()
+  )
 
   let url = `${API_BASE_URL}${endpoint}`
 
@@ -213,6 +221,18 @@ export async function apiRequest<T>(
   )
 
   if (!response.ok) {
+    if (options?.allowReverification && response.status === 403) {
+      const hint = await response
+        .clone()
+        .json()
+        .catch(() => null)
+      if (
+        hint?.clerk_error?.type === 'forbidden' &&
+        hint.clerk_error.reason === 'reverification-error'
+      ) {
+        return hint as T
+      }
+    }
     await throwResponseError(response, 'Request failed')
   }
 

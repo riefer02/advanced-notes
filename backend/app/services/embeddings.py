@@ -11,7 +11,7 @@ import hashlib
 import json
 import math
 
-from openai import OpenAI, OpenAIError
+from openai import OpenAI
 
 from .openai_provider import build_openai_client, embedding_model
 
@@ -105,12 +105,8 @@ class EmbeddingsService:
         """
         if not text or not text.strip():
             return []
-        try:
-            resp = self.client.embeddings.create(model=self.model, input=text)
-            return list(resp.data[0].embedding)
-        except OpenAIError as e:
-            print(f"OpenAI API error during embeddings: {e}")
-            raise
+        resp = self.client.embeddings.create(model=self.model, input=text)
+        return list(resp.data[0].embedding)
 
     def embed_query(self, question: str) -> list[float]:
         """

@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
+import time
+
 import pytest
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
 from flask import jsonify
+from jose import jwt
 
 import app.auth as auth_module
 from app import create_app
@@ -111,12 +116,12 @@ def test_unknown_kid_forces_a_refresh(monkeypatch):
 
         @staticmethod
         def decode(token, key, **kwargs):  # noqa: ANN001, ARG004
-            return {"sub": "user-1"}
+            return {"sub": "user-1", "sid": "sess_test"}
 
     monkeypatch.setattr(auth_module.requests, "get", fake_get)
     monkeypatch.setattr(auth_module, "jwt", _FakeJwt)
 
-    assert verify_clerk_token("token") == {"sub": "user-1"}
+    assert verify_clerk_token("token") == {"sub": "user-1", "sid": "sess_test"}
     assert len(calls) == 2
 
 
@@ -176,3 +181,39 @@ def test_require_auth_accepts_valid_token(app, monkeypatch):
     resp = app.test_client().get("/protected", headers={"Authorization": "Bearer token"})
 
     assert resp.status_code == 200
+
+
+def test_clerk_session_token_profile(app, monkeypatch):
+    private = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    public_pem = private.public_key().public_bytes(
+        serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
+    )
+    private_pem = private.private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+    )
+    monkeypatch.setattr(auth_module, "get_jwks", lambda: {"keys": [{"kid": "test"}]})
+    monkeypatch.setattr(auth_module, "_find_key", lambda *_: public_pem)
+    claims = {
+        "sub": "user_test",
+        "sid": "sess_test",
+        "iss": f"https://{auth_module.CLERK_DOMAIN}",
+        "exp": int(time.time()) + 60,
+    }
+    client = app.test_client()
+
+    def status(payload, token_type="JWT"):
+        token = jwt.encode(
+            payload, private_pem, algorithm="RS256", headers={"kid": "test", "typ": token_type}
+        )
+        return client.get("/protected", headers={"Authorization": f"Bearer {token}"}).status_code
+
+    assert status(claims) == 200
+    assert status(claims, token_type="at+jwt") == 401
+    assert status({**claims, "aud": "oauth-client-id"}) == 401
+    assert status({key: value for key, value in claims.items() if key != "sid"}) == 401
+    assert status({key: value for key, value in claims.items() if key != "exp"}) == 401
+    monkeypatch.setenv("CLERK_ALLOWED_SUBJECTS", "user_test user_second")
+    assert status(claims) == 200
+    assert status({**claims, "sub": "user_other"}) == 401
+    monkeypatch.setenv("CLERK_ALLOWED_SUBJECTS", "")
+    assert status(claims) == 401

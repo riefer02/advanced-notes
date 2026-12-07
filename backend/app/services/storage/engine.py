@@ -9,6 +9,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
@@ -20,6 +22,11 @@ from ...database import Base, create_engine_for_url, get_engine, get_session_fac
 # ---------------------------------------------------------------------------
 
 _SQLITE_SCHEMA_CACHE: dict[str, str] = {}
+
+
+def insert_for_session(session: Session, model):
+    """Return a dialect insert for tables that use conflict handling."""
+    return (pg_insert if session.get_bind().dialect.name == "postgresql" else sqlite_insert)(model)
 
 
 def _sqlite_fts_statements(table_name: str) -> list[str]:
@@ -178,12 +185,18 @@ def _coerce_datetime(value: Any) -> datetime | None:
 class StorageEngine:
     """Base class providing database connection and session management."""
 
-    def __init__(self, db_path: Path | None = None, database_url: str | None = None):
+    def __init__(
+        self,
+        db_path: Path | None = None,
+        database_url: str | None = None,
+        *,
+        initialize_sqlite: bool = True,
+    ):
         self.engine, self.session_factory = self._configure_engine(db_path, database_url)
         self.dialect = self.engine.dialect.name
         self.sqlite_fts_table = "notes_fts"
 
-        if self.dialect == "sqlite":
+        if self.dialect == "sqlite" and initialize_sqlite:
             self.sqlite_fts_table = _ensure_sqlite_schema(self.engine)
 
     def _configure_engine(

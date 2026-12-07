@@ -90,6 +90,11 @@ def create_app(*, services: Services | None = None, testing: bool = False):
 
     app.register_blueprint(api_bp, url_prefix="/api")
 
+    if os.getenv("MCP_PRIVATE_VERIFIER_ENABLED") == "1":
+        from .mcp_oauth import configure_private_verifier
+
+        configure_private_verifier(app)
+
     @app.before_request
     def attach_request_id():
         candidate = (request.headers.get("X-Request-ID") or "").strip()
