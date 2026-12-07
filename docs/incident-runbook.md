@@ -121,30 +121,47 @@ Do not start changing code until you can name which component is down.
 
 ---
 
-## 4. Backups (stub only — not scheduled)
+## 4. PostgreSQL backup and recovery
 
-Until a restore drill passes, **assume there is no backup**.
+The hosted deployment runs encrypted daily database backups and has verified
+restores. For your deployment, schedule a job with a matching `pg_dump` version,
+a dedicated read-only database identity, and a private off-volume destination.
+Keep the recovery key outside the backup job and set a retention policy for your
+recovery window. Database archives cover PostgreSQL data. Plan recovery for roles,
+audio, and other object-store assets separately.
 
-`scripts/backup_postgres.sh` is a manual escape hatch, not a backup system. It
-prints a `pg_dump --format=custom` plan by default and only executes with
-`--run`:
+### Take a manual backup
+
+The [manual helper](../scripts/backup_postgres.sh) previews the output path by
+default. Configure a [PostgreSQL service profile](https://www.postgresql.org/docs/18/libpq-pgservice.html)
+and a protected password file for the source connection. Alternatively, supply
+`PGHOST`, `PGDATABASE`, and the standard libpq connection variables. With `--run`,
+the script encrypts a custom-format dump with the recipient's public key.
+Set `BACKUP_S3_URI` to upload the encrypted archive to your private bucket.
 
 ```bash
-DATABASE_URL=postgres://... BACKUP_S3_URI=s3://bucket/chisos \
+PGSERVICE=chisos-backup BACKUP_RECIPIENT_FILE=/secure/backup-public.asc \
   ./scripts/backup_postgres.sh --run
 ```
 
-It is **not** scheduled and has **not** been restore-tested. The pro move is a
-dedicated Railway cron service (postgres:18 image) writing to a versioned S3
-bucket with 30–90 day lifecycle. Until then:
+### Verify a restore
 
-- Take a manual dump before every migration deploy.
-- Restore into a scratch database monthly:
-  `pg_restore --clean --if-exists --no-owner --no-acl -d "$SCRATCH_DATABASE_URL" <file>.dump`
-- Record the restore time and row counts for `notes`, `meals`, `vinyl_records`,
-  and `analytics_events` in `docs/roadmap.md`.
+Create a disposable database with pgvector on an isolated instance and configure
+`chisos-restore` to point to it. Check the target in the profile before running
+the restore. Import the recovery key through your secure operator workflow first.
 
-Never run a destructive migration before a restore drill passes.
+```bash
+set -o pipefail
+gpg --decrypt "$ARCHIVE" | pg_restore --exit-on-error --single-transaction \
+  --no-owner --no-acl --dbname='service=chisos-restore'
+```
+
+Verify both commands succeeded, then check the Alembic revision, extension,
+and representative record counts. Record the result and time in your private
+operations log. Verify a recent restore before destructive schema changes.
+Keep MCP access suspended during production recovery until you reconcile
+credential revocations and account deletions made after the backup. Reapply the
+runtime database grants before reopening traffic.
 
 ---
 

@@ -260,10 +260,21 @@ make dev
 
 - **Backend**: Railway via `backend/Procfile` — runs `migrate.py` then Gunicorn
 - **Frontend**: static `dist/` build served with the included `frontend/Caddyfile`
-- **Database**: PostgreSQL in production, SQLite for local development
+- **Database**: PostgreSQL with pgvector over private networking in production, SQLite for local development
 - **No GPU required**: pure API-based transcription, no model downloads
 
-See [Railway Deployment](./docs/railway-deployment.md) for the full setup.
+The MIT-licensed repository includes the opt-in MCP gateway, scoped personal
+tokens, audit history, database grants, tests, and a Railway staging template.
+The hosted MCP pilot is limited to explicitly enrolled accounts. Use your own
+Clerk instance and resource URL when running the gateway on your deployment.
+[Railway deployment and MCP setup](./docs/railway-deployment.md)
+
+The hosted app runs encrypted daily PostgreSQL backups and has passed isolated
+restore drills. Operators configure backup scheduling, storage, and key custody
+for their own deployments. The repo includes an encrypted manual backup helper
+and a restore procedure. Keep credentials in secret storage and production resource
+identifiers and verification records in an ignored maintainer workspace.
+[Backup and recovery](./docs/incident-runbook.md#4-postgresql-backup-and-recovery) · [Security policy](./SECURITY.md)
 
 ---
 
@@ -391,7 +402,6 @@ See [Railway Deployment](./docs/railway-deployment.md) for the full setup.
 
 Tracked with exit criteria in the [roadmap](./docs/roadmap.md):
 
-- [ ] Backups and a tested restore drill
 - [ ] External uptime monitoring and error reporting (Sentry)
 - [ ] Realtime transcription with WebSocket (`gpt-live-transcribe`)
 - [ ] Speaker diarization (deferred: no non-deprecated OpenAI model as of Oct 2026)

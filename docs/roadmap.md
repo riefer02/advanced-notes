@@ -38,7 +38,7 @@ Three rules for every feature:
 | Product analytics | 🟡 Built (2026-11-30) | Events + activation, north star, breadth, cohorts, citation trust, and 365d retention; pending deploy |
 | Account export / deletion | 🟡 Partial (2026-11-30) | JSON + Markdown ZIP, audio when enabled, and full purge; PDF pending |
 | Mobile / quick capture | 🟡 Partial (2026-11-25) | Installable PWA + offline notes; offline meals/vinyl, share target pending |
-| Backups + restore drill | 🟡 Stub only (2026-11-30) | `scripts/backup_postgres.sh` exists but is unscheduled and undrilled; treat as no backup |
+| Backups + restore drill | ✅ Hosted database verified (2026-12-07) | Encrypted daily archives and isolated restores. [Operator procedure](./incident-runbook.md#4-postgresql-backup-and-recovery) |
 | External uptime + Sentry | 🟢 Uptime live; Sentry built (pending deploy) | Checkly monitors API readiness + frontend; Sentry activates with `SENTRY_DSN` |
 
 ---
@@ -154,7 +154,8 @@ Three rules for every feature:
 **Exit criteria:** an answer can be verified in one click, and "what did I cook with chicken last month?" works across domains.
 
 ### Ongoing — Scale and operations
-- [ ] Nightly `pg_dump` to S3 + documented restore drill (before any destructive migration) — stub script only (2026-11-30)
+- [x] Daily encrypted PostgreSQL backups and a verified restore drill for the hosted instance (2026-12-07)
+- [ ] Alert on stale backups and repeat recovery drills as the schema changes
 - [ ] PgBouncer or smaller pools before a second replica; `statement_timeout`
 - [ ] Generic `jobs` table; move embeddings/re-categorization off the request path
 - [ ] Outbox crash safety: `claimed_at`, reclaim `sending` after 5 minutes, dead-letter UI
@@ -213,7 +214,7 @@ Three rules for every feature:
 | Embedding uniqueness + ANN + hash reuse | ✅ Done (2026-11-10) |
 | Quota counters | ✅ Done (2026-11-10) |
 | Outbox reclaim / dead letter | ✅ Reclaim + admin retry (2026-11-10); dead-letter alert pending |
-| Backups + restore drill | 🟡 Stub script only; no cron or restore drill |
+| Backups + restore drill | ✅ Hosted database verified (2026-12-07); keep rehearsing recovery |
 | Migrations single-runner | ✅ Done (advisory lock) |
 | Quota enforcement under bursts | ✅ Charge-first AI calls with refunds, one-minute transcription deposit, per-user in-flight cap (2026-12-01). Categorization degrades to the fallback folder when AI quota is spent; meal extraction is charged before ASR |
 | Capture pipeline atomicity | ✅ Note + clip link + transcript in one transaction (2026-12-01) |
@@ -284,7 +285,7 @@ cd frontend && pnpm run lint && pnpm run format:check && pnpm run test:run && pn
 
 ## Honest risks
 
-1. **Backups are unverified.** Until a restore drill passes, assume there is no backup. This blocks Phase 4's destructive migrations.
+1. **Recovery evidence ages.** Verify a recent archive and isolated restore before destructive migrations. Review the backup schedule and recovery key custody after changing the deployment.
 2. **Railway single replica.** Deploys are brief outages. Two replicas require moving the worker to a single service or leader lock.
 3. **Migration drift is tolerated but not fixed.** `alembic check` remains report-only until the duplicate indexes and vector types are reconciled in Phase 4.
 4. **AI cost and model access can change.** Keep fallbacks and per-user caps; never let a retry loop bill silently.
