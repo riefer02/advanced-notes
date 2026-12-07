@@ -1,50 +1,50 @@
 #!/usr/bin/env bash
-# PostgreSQL backup stub.
-#
-# NOT SCHEDULED. This is a manual escape hatch until backups move to a
-# dedicated Railway cron service (postgres:18 image) with S3 lifecycle rules.
-# It is intentionally opt-in: without --run it only prints the plan.
-#
-# Usage:
-#   DATABASE_URL=postgres://... ./scripts/backup_postgres.sh
-#   DATABASE_URL=postgres://... BACKUP_S3_URI=s3://bucket/chisos ./scripts/backup_postgres.sh --run
-#
-# Restore drill (run monthly, into a scratch database):
-#   aws s3 cp "$BACKUP_S3_URI/<file>.dump" .
-#   pg_restore --clean --if-exists --no-owner --no-acl -d "$SCRATCH_DATABASE_URL" <file>.dump
-#   then verify counts for notes, meals, vinyl_records, and analytics_events.
+# One-off encrypted PostgreSQL backup. See docs/incident-runbook.md.
 set -euo pipefail
 
 mode="${1:---plan}"
-if [[ -z "${DATABASE_URL:-}" ]]; then
-  echo "DATABASE_URL is required" >&2
+if [[ $# -gt 1 || ( "$mode" != --plan && "$mode" != --run ) ]]; then
+  echo "Usage: $0 [--plan|--run]" >&2
   exit 2
 fi
-if [[ "${DATABASE_URL}" == sqlite* ]]; then
-  echo "Refusing: DATABASE_URL points at SQLite; this script is for PostgreSQL." >&2
+
+if [[ -n "${BACKUP_S3_URI:-}" && "$BACKUP_S3_URI" != s3://* ]]; then
+  echo "BACKUP_S3_URI must be an s3:// destination." >&2
   exit 2
 fi
 
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
-out="${BACKUP_DIR:-.}/chisos-${stamp}.dump"
-cmd=(pg_dump --format=custom --no-owner --no-acl --file="$out" "$DATABASE_URL")
+out="${BACKUP_DIR:-.local/backups}/chisos-${stamp}.pgdump.gpg"
 
-echo "Plan:"
-echo "  ${cmd[*]}"
+printf 'Encrypted archive: %s\n' "$out"
 if [[ -n "${BACKUP_S3_URI:-}" ]]; then
-  echo "  aws s3 cp \"$out\" \"${BACKUP_S3_URI%/}/$(basename "$out")\""
+  printf 'Encrypted upload: %s/%s\n' "${BACKUP_S3_URI%/}" "$(basename "$out")"
 fi
 
-if [[ "$mode" != "--run" ]]; then
+if [[ "$mode" == --plan ]]; then
   echo "Dry run. Re-run with --run to execute."
   exit 0
 fi
 
+if [[ -z "${PGSERVICE:-}" && ( -z "${PGHOST:-}" || -z "${PGDATABASE:-}" ) ]]; then
+  echo "Configure PGSERVICE or set both PGHOST and PGDATABASE." >&2
+  exit 2
+fi
+if [[ -z "${BACKUP_RECIPIENT_FILE:-}" || ! -r "$BACKUP_RECIPIENT_FILE" ]]; then
+  echo "BACKUP_RECIPIENT_FILE must point to a readable GPG public key." >&2
+  exit 2
+fi
+
+umask 077
 mkdir -p "$(dirname "$out")"
-"${cmd[@]}"
-echo "Wrote $out"
+partial="$(mktemp "${out}.tmp.XXXXXX")"
+trap 'rm -f -- "$partial"' EXIT
+pg_dump --format=custom --no-password --lock-wait-timeout=10s |
+  gpg --batch --no-tty --yes --encrypt --recipient-file "$BACKUP_RECIPIENT_FILE" --output "$partial"
+ln -- "$partial" "$out"
+printf 'Wrote %s\n' "$out"
 
 if [[ -n "${BACKUP_S3_URI:-}" ]]; then
-  aws s3 cp "$out" "${BACKUP_S3_URI%/}/$(basename "$out")"
-  echo "Uploaded to ${BACKUP_S3_URI%/}/$(basename "$out")"
+  aws s3 cp --only-show-errors "$out" "${BACKUP_S3_URI%/}/$(basename "$out")"
+  printf 'Uploaded to %s/%s\n' "${BACKUP_S3_URI%/}" "$(basename "$out")"
 fi

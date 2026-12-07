@@ -19,7 +19,7 @@
 - SQLAlchemy models in `backend/app/database.py` define schema
 - Create migration: `cd backend && uv run alembic revision --autogenerate -m "description"`
 - Apply locally: `uv run alembic upgrade head`
-- Production: Automatic via `Procfile` release command on Railway deploy
+- Production: The `Procfile` runs `python migrate.py` before Gunicorn on Railway
 
 ### Storage Layer Pattern
 All methods in `backend/app/services/storage/` (per-feature mixins under a `NoteStorage` facade) require `user_id` as first parameter:
@@ -105,9 +105,12 @@ When product facts, quotas, pricing, privacy behavior, or supported platforms ch
 python3 scripts/aeo_audit.py
 ```
 
-Keep `product.md` under ~25K tokens and `llms.txt` under ~5K tokens. Do not claim a public API,
-API key, MCP server, native mobile app, realtime transcription, or end-to-end encryption: none of
-those exist.
+Keep `product.md` under ~25K tokens and `llms.txt` under ~5K tokens. Describe the
+hosted app's generally available features in these files. Hosted MCP and its
+personal tokens are an enrolled pilot. Document its source and deployment in
+`docs/railway-deployment.md`. Keep claims about native mobile apps, realtime
+transcription, end-to-end encryption, and public API access out of the public
+product copy until those features ship.
 
 ## Key Files
 - `backend/app/database.py` - SQLAlchemy models (source of truth)

@@ -649,7 +649,38 @@ Batch product events for the signed-in user. Events are stored without IP, user 
 
 1–50 events; names are lowercase snake_case or dot-separated (≤64 chars); properties are JSON objects ≤2KB / 20 keys. Returns `202 {"accepted": N}`.
 
-## MCP audit history
+## MCP pilot credentials and audit history
+
+These `/api` routes support the MCP gateway on deployments with the pilot
+enabled. Use a Clerk session JWT for token management and account history.
+Present the personal token as a bearer credential to the gateway's `/mcp` URL.
+[Gateway setup](./railway-deployment.md#mcp-gateway-staging)
+
+### GET `/integrations/tokens`
+
+Returns `resource`, `can_create`, and the signed-in account's `tokens`. Token
+metadata includes the label, hint, scopes, expiration, revocation, and last-use
+timestamps. The response uses `Cache-Control: no-store`.
+
+### POST `/integrations/tokens`
+
+Create a token for an enrolled account with a recently verified Clerk session.
+Send a printable `label` of 1–80 characters, `scopes`, and `expires_in_days`.
+The expiry defaults to 30 days and accepts 7, 30, or 90. An account may have up
+to 10 active tokens. This endpoint returns `201` with `token` metadata and the
+`secret` once. Store the secret in your client's credential store.
+
+| Scope | Note actions |
+| --- | --- |
+| `notes:read` | List and read |
+| `notes:create` | Create |
+| `notes:update` | Edit |
+| `notes:delete` | Move to Trash and restore |
+
+### DELETE `/integrations/tokens/{token_id}`
+
+Revoke one owned token. `DELETE /integrations/tokens` revokes all tokens for the
+signed-in account. Successful revocation returns `204`.
 
 ### GET `/integrations/audit`
 

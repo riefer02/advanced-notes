@@ -15,7 +15,7 @@ or email **me@andrewriefenstahl.com**. Include the following.
 - Steps to reproduce, or a proof of concept
 - The affected endpoint, page, or commit if known
 
-Do not include real user data, API keys, Clerk tokens, or database dumps in the report. I will acknowledge the report and coordinate a fix and disclosure timeline.
+Use synthetic examples and redact user data, credentials, and database contents. I will acknowledge the report and coordinate a fix and disclosure timeline.
 
 ## Scope
 
@@ -36,7 +36,9 @@ Out of scope:
 ## Handling secrets
 
 - Never commit `.env`, database dumps, or credentials.
-- Production secrets live only in the deployment platform.
+- Store deployed service secrets in the deployment platform. Keep operator
+  credentials and backup recovery keys in approved secret storage. Keep
+  instance-specific runbooks and evidence in an ignored maintainer workspace.
 - If a secret is exposed, rotate it first; deleting the file is not enough.
 
 ## Dependency changes

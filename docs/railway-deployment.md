@@ -42,7 +42,7 @@
 
 - **Root Directory:** `/backend`
 - **Start Command:** `python migrate.py && gunicorn -w 4 -b 0.0.0.0:$PORT wsgi:app` (via `Procfile`)
-- **Build:** Nixpacks auto-detects Python + `requirements.txt` (generated from `uv.lock`)
+- **Build:** Installs Python dependencies from `requirements.txt`. Keep it in sync with `uv.lock`.
 - **Language:** Python 3.11+ (CI targets 3.11)
 
 ### 2. Frontend Service
@@ -54,9 +54,9 @@
 
 ### 3. PostgreSQL Database
 
-- **Type:** Railway Plugin (managed)
-- **Version:** Latest PostgreSQL
-- **Connection:** Auto-injected via `DATABASE_URL` reference
+- **Type:** PostgreSQL with pgvector
+- **Version:** Use PostgreSQL 18 for parity with the repository's deployment tests
+- **Connection:** Set `DATABASE_URL` to the database service's private URL, such as `${{Postgres.DATABASE_URL_PRIVATE}}` when that is the service name and variable
 
 ---
 
@@ -76,7 +76,7 @@
 | `CLERK_SECRET_KEY`     | `sk_live_...`                      | Optional; enables Clerk user deletion after account purge |
 | `MEAL_VISION_MODEL`    | `gpt-4.1-mini`                     | Optional; meal photo extraction model     |
 | `FRONTEND_URL`         | `https://your-frontend-domain.com` | For CORS (your custom domain)             |
-| `DATABASE_URL`         | (auto-set)                         | PostgreSQL connection (reference from DB) |
+| `DATABASE_URL`         | Private service reference          | PostgreSQL connection for migration and runtime |
 | `ADMIN_EMAILS`         | `you@example.com`                  | Admin alert recipients (comma-separated)  |
 | `ADMIN_USER_IDS`       | Clerk `sub` values                 | Allows `/api/admin/*` and `/admin` page   |
 | `OPS_DIGEST_HOUR_UTC`  | `9`                                | Daily ops digest hour (UTC)               |
@@ -118,7 +118,7 @@ shipping `localhost` or a blank page. Redeploy the frontend after changing them.
 - **`backend/Procfile`** - Runs migrations then starts Gunicorn
 - **`backend/migrate.py`** - Migration runner script for deployments
 - **`backend/requirements.txt`** - Python dependencies (generated from `pyproject.toml`)
-- **`backend/app/services/storage.py`** - SQLAlchemy ORM repository (SQLite + PostgreSQL with FTS)
+- **`backend/app/services/storage/`** - SQLAlchemy storage layer (SQLite + PostgreSQL with FTS)
 - **`backend/alembic/`** - Database migration files
 
 ### Frontend Production Files
@@ -154,8 +154,8 @@ shipping `localhost` or a blank page. Redeploy the frontend after changing them.
   timeout so a hung migration fails the deploy instead of hanging forever.
 - **Healthcheck:** `backend/railway.toml` uses `/api/health` (liveness). Point
   the external uptime monitor at `/api/health/ready`.
-- **Before deploying:** take and verify a `pg_dump -Fc`. Phase 4 adds a stored
-  generated column (rewrites `notes`) and HNSW indexes.
+- **Before a destructive migration:** take an encrypted backup and verify a
+  restore in an isolated database. [Backup and recovery](./incident-runbook.md#4-postgresql-backup-and-recovery)
 - **Rollback after a successful migration:** do **not** use one-click rollback
   with the old start command; the old release’s Alembic cannot resolve the new
   head. Either override its start command to skip `python migrate.py`, or deploy
@@ -164,6 +164,19 @@ shipping `localhost` or a blank page. Redeploy the frontend after changing them.
 The storage layer (`backend/app/services/storage/`) configures the SQLAlchemy
 engine, enabling SQLite+FTS5 locally and PostgreSQL `tsvector` search in
 production based on `DATABASE_URL`.
+
+### Private database cutover
+
+1. Inventory the API, workers, gateway, backup job, and operator connections.
+   Confirm each Railway service can reach the database's private endpoint in
+   its environment. Keep the gateway and worker on their restricted roles.
+2. Verify an isolated backup restore. Point the app's `DATABASE_URL` at the
+   private endpoint and redeploy. Confirm the migration log, `/api/health/ready`,
+   and a disposable authenticated application check. Confirm the gateway's
+   `/readyz` when MCP is enabled.
+3. After the older deployment has drained and remaining clients have moved,
+   remove the database TCP proxy and repeat the readiness checks. Keep any
+   temporary rollback DSN in secret storage during the change. [Railway private networking](https://docs.railway.com/networking/private-networking)
 
 ### Database Migrations
 
@@ -184,6 +197,10 @@ uv run alembic history
 **Production:** Migrations run automatically on Railway deployment via the chained startup command in `Procfile`. We moved away from the `release` command to ensure reliability.
 
 ### MCP gateway staging
+
+The repository includes an opt-in gateway, credential routes, audit history,
+and a staging template. Operators supply their own domains, credentials, and
+allowlisted accounts. The hosted Chisos endpoint is an enrolled pilot.
 
 The [staging configuration](../.railway/railway.ts) provisions the gateway,
 a Flask web API, a private verifier, a private embedding worker, and a
@@ -320,7 +337,9 @@ markers have been reconciled.
 
 #### MCP audit history rollout
 
-Apply migration `a8189bdfabd3` before deploying the audit-enabled code. Reapply
+The production API's `Procfile` applies migration `a8189bdfabd3` before starting
+Gunicorn. In staging, the verifier bootstrap applies it. Verify the migration
+before rolling the standalone gateway and worker. Reapply
 the [write grants](../scripts/provision_mcp_write_role.sql) after the migration
 to give the gateway `INSERT` on `mcp_audit_events`. The gateway checks this grant
 at `/readyz` when writes are enabled. The web API reads the history under the
