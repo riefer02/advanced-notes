@@ -14,9 +14,11 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { getAccountSessionToken } from '@/lib/account-session'
 import {
   fetchMcpTokens,
   issueMcpToken,
+  mcpActivityKey,
   NOTE_PERMISSIONS,
   revokeMcpToken,
   type IssueTokenInput,
@@ -24,13 +26,14 @@ import {
   type TokenLifetime,
 } from '@/lib/api/mcpTokens'
 import { formatUtcDate } from '@/lib/format'
+import { McpActivityCard } from './McpActivityCard'
 
 export function McpTokensCard() {
   const { userId } = useAuth()
-  return userId ? <AccountTokens key={userId} userId={userId} /> : null
+  return userId ? <AccountMcpSettings key={userId} userId={userId} /> : null
 }
 
-function AccountTokens({ userId }: { userId: string }) {
+function AccountMcpSettings({ userId }: { userId: string }) {
   const clerk = useClerk()
   const client = useQueryClient()
   const queryKey = ['mcp-personal-tokens', userId]
@@ -38,6 +41,48 @@ function AccountTokens({ userId }: { userId: string }) {
     queryKey,
     queryFn: async () => fetchMcpTokens(await getSessionToken()),
   })
+  const showTokens = Boolean(data?.can_create || data?.tokens.length)
+
+  function getSessionToken(skipCache = false) {
+    return getAccountSessionToken(clerk, userId, skipCache)
+  }
+
+  function refresh() {
+    return Promise.all([
+      client.invalidateQueries({ queryKey }),
+      client.invalidateQueries({ queryKey: mcpActivityKey(userId) }),
+    ])
+  }
+
+  return (
+    <>
+      {data && showTokens && (
+        <AccountTokens
+          userId={userId}
+          data={data}
+          getSessionToken={getSessionToken}
+          refresh={refresh}
+        />
+      )}
+      <McpActivityCard
+        userId={userId}
+        getSessionToken={getSessionToken}
+        tokens={data?.tokens}
+        showWhenEmpty={showTokens}
+      />
+    </>
+  )
+}
+
+interface AccountTokensProps {
+  userId: string
+  data: Awaited<ReturnType<typeof fetchMcpTokens>>
+  getSessionToken: (skipCache?: boolean) => Promise<string>
+  refresh: () => Promise<unknown>
+}
+
+function AccountTokens({ userId, data, getSessionToken, refresh }: AccountTokensProps) {
+  const clerk = useClerk()
   const [formOpen, setFormOpen] = useState(false)
   const [label, setLabel] = useState('')
   const [scopes, setScopes] = useState<NoteScope[]>(['notes:read'])
@@ -46,14 +91,6 @@ function AccountTokens({ userId }: { userId: string }) {
   const [copied, setCopied] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-
-  async function getSessionToken(skipCache = false) {
-    const session = clerk.session
-    if (session?.user.id !== userId) throw new Error('Your signed-in account changed.')
-    const token = await session.getToken({ skipCache })
-    if (!token || clerk.session?.id !== session.id) throw new Error('Your session changed.')
-    return token
-  }
 
   const issue = useReverification(async (input: IssueTokenInput) =>
     issueMcpToken(input, await getSessionToken(true))
@@ -74,7 +111,7 @@ function AccountTokens({ userId }: { userId: string }) {
         setLifetime(30)
         setFormOpen(false)
       }
-      await client.invalidateQueries({ queryKey })
+      await refresh()
     } catch (failure) {
       if (!isReverificationCancelledError(failure)) {
         setError(failure instanceof Error ? failure.message : 'Could not create the token.')
@@ -89,15 +126,13 @@ function AccountTokens({ userId }: { userId: string }) {
     setBusy(true)
     try {
       await revokeMcpToken(id, await getSessionToken())
-      await client.invalidateQueries({ queryKey })
+      await refresh()
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Could not revoke the token.')
     } finally {
       setBusy(false)
     }
   }
-
-  if (!data || (!data.can_create && !data.tokens.length)) return null
 
   return (
     <DetailCard>

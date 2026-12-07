@@ -39,12 +39,23 @@ def ops_summary():
     heartbeat = svc.storage.get_heartbeat("email-outbox") if db_ok else None
     reports_24h = svc.storage.count_problem_reports_since(since_24h) if db_ok else 0
     open_reports = svc.storage.count_problem_reports(status="new") if db_ok else 0
+    mcp_audit = None
+    if db_ok:
+        pending, oldest = svc.storage.get_mcp_revocation_backlog()
+        mcp_audit = {
+            "pending_revocations": pending,
+            "oldest_pending_age_seconds": (
+                max(0, int((now - oldest.replace(tzinfo=UTC)).total_seconds()))
+                if oldest is not None
+                else None
+            ),
+        }
 
     heartbeat_age = None
     if heartbeat is not None:
         heartbeat_age = max(0, int((datetime.utcnow() - heartbeat).total_seconds()))
 
-    return jsonify(
+    response = jsonify(
         {
             "generated_at": now.isoformat(),
             "environment": Config.environment_name(),
@@ -56,6 +67,7 @@ def ops_summary():
                 "top_24h": top_errors,
             },
             "outbox": outbox,
+            "mcp_audit": mcp_audit,
             "worker": {
                 "last_seen_at": heartbeat.isoformat() if heartbeat else None,
                 "age_seconds": heartbeat_age,
@@ -68,6 +80,8 @@ def ops_summary():
             },
         }
     )
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @bp.get("/admin/reports")

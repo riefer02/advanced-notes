@@ -5,7 +5,7 @@ from typing import Literal
 from uuid import uuid4
 
 from pydantic import BaseModel
-from sqlalchemy import delete, select, tuple_, update
+from sqlalchemy import delete, func, select, tuple_, update
 from sqlalchemy.orm import Session
 
 from ...database import MCPAuditEvent, MCPPersonalToken
@@ -73,6 +73,16 @@ def append_mcp_audit_event(
 
 
 class MCPAuditStorageMixin:
+    def get_mcp_revocation_backlog(self) -> tuple[int, datetime | None]:
+        """Return the count and oldest timestamp for pending audit reconciliation."""
+        with self._session_scope() as session:
+            count, oldest = session.execute(
+                select(func.count(), func.min(MCPPersonalToken.revoked_at)).where(
+                    MCPPersonalToken.revocation_audit_pending.is_(True)
+                )
+            ).one()
+        return count, oldest
+
     def reconcile_mcp_revocation_audit(self, user_id: str | None = None) -> None:
         """Record a bounded batch of committed revocations and clear their pending flags."""
         pending = (

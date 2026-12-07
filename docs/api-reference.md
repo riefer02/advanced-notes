@@ -590,6 +590,11 @@ Ask a natural-language question about your notes. The backend uses AI to create 
 
 ## Administration
 
+`GET /admin/ops/summary` includes `mcp_audit` with the count of pending revocation
+events and the age in seconds of the oldest pending event. The field is `null`
+when the database is unavailable. This snapshot describes service health. The
+account-scoped activity endpoint supplies personal history.
+
 All `/admin/*` endpoints require a Clerk user id listed in `ADMIN_USER_IDS`.
 Email addresses are not an authorization boundary. Non-admins receive `403`.
 
@@ -666,6 +671,11 @@ unchanged writes, and successful retries that returned an existing receipt.
 - Revocation takes effect as soon as it commits. The worker fills in a pending
   revocation event if the audit insert temporarily fails. The event keeps the
   original revocation time.
+
+Settings displays pages of 25 events. It refreshes activity after token issuance
+and revocation. Use **Refresh activity** to see writes from a client or **Older
+activity** to page through the retained history. An event can link to its note
+and, when visible on the same page, the original event for a replay.
 
 ## Data export
 

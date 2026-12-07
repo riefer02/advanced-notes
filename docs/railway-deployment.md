@@ -339,6 +339,19 @@ limit of 120 per UTC minute and 2,500 per UTC day. The counters are shared by al
 gateway replicas and update with the event. Existing mutation quotas apply to
 changed notes.
 
+Use **Settings → MCP activity** for the signed-in account's history. On the
+admin Operations page, use **Pending MCP revocation events** to check whether the
+worker is keeping up. A growing count or age calls for checking reconciliation
+logs and the worker's audit grants. The admin summary contains aggregate counts
+and age. Individual audit entries go through the account-scoped history API.
+
+In staging, use a disposable note and a short-lived token. Confirm token issuance
+in Settings, create and edit the note through MCP, then repeat the edit with the
+same key. Refresh the timeline and verify the replay links to the original edit.
+Revoke the token, check that the next tool call is rejected, and remove the note.
+Keep account identifiers, deployment credentials, and any private smoke output
+in the deployment environment or the local maintainer workspace.
+
 #### One-account production pilot
 
 1. Merge the reviewed revision with MCP traffic controls off. Apply its

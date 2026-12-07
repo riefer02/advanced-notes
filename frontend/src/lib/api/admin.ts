@@ -29,6 +29,7 @@ export interface OpsSummary {
     oldest_pending_at?: string | null
     oldest_pending_age_seconds?: number | null
   }
+  mcp_audit?: { pending_revocations: number; oldest_pending_age_seconds: number | null } | null
   worker: {
     last_seen_at: string | null
     age_seconds: number | null
@@ -83,33 +84,44 @@ export interface TestAlertResponse {
   recipients: number
 }
 
-export function fetchOpsSummary(): Promise<OpsSummary> {
-  return apiRequest<OpsSummary>('GET', '/api/admin/ops/summary')
+export function fetchOpsSummary(authToken: string): Promise<OpsSummary> {
+  return apiRequest<OpsSummary>('GET', '/api/admin/ops/summary', { authToken })
 }
 
-export function fetchProblemReports(status?: ReportStatus): Promise<ProblemReportsResponse> {
+export function fetchProblemReports(
+  authToken: string,
+  status?: ReportStatus
+): Promise<ProblemReportsResponse> {
   return apiRequest<ProblemReportsResponse>('GET', '/api/admin/reports', {
+    authToken,
     params: { status },
   })
 }
 
 export function updateProblemReportStatus(
+  authToken: string,
   reportId: string,
   status: ReportStatus
 ): Promise<{ success: boolean }> {
   return apiRequest<{ success: boolean }>('POST', `/api/admin/reports/${reportId}/status`, {
+    authToken,
     body: { status },
   })
 }
 
-export function fetchOpsEvents(limit = 50, offset = 0): Promise<{ events: OpsEvent[] }> {
+export function fetchOpsEvents(
+  authToken: string,
+  limit = 50,
+  offset = 0
+): Promise<{ events: OpsEvent[] }> {
   return apiRequest<{ events: OpsEvent[] }>('GET', '/api/admin/ops/events', {
+    authToken,
     params: { limit, offset },
   })
 }
 
-export function sendTestAlert(): Promise<TestAlertResponse> {
-  return apiRequest<TestAlertResponse>('POST', '/api/admin/test-alert')
+export function sendTestAlert(authToken: string): Promise<TestAlertResponse> {
+  return apiRequest<TestAlertResponse>('POST', '/api/admin/test-alert', { authToken })
 }
 
 export interface RetryOutboxResponse {
@@ -117,8 +129,9 @@ export interface RetryOutboxResponse {
   reclaimed: number
 }
 
-export function retryOutbox(includeStuck = true): Promise<RetryOutboxResponse> {
+export function retryOutbox(authToken: string, includeStuck = true): Promise<RetryOutboxResponse> {
   return apiRequest<RetryOutboxResponse>('POST', '/api/admin/outbox/retry', {
+    authToken,
     body: { include_stuck: includeStuck },
   })
 }
@@ -178,8 +191,9 @@ export interface AnalyticsSummary {
   cohorts: AnalyticsCohort[]
 }
 
-export function fetchAnalyticsSummary(days = 30): Promise<AnalyticsSummary> {
+export function fetchAnalyticsSummary(authToken: string, days = 30): Promise<AnalyticsSummary> {
   return apiRequest<AnalyticsSummary>('GET', '/api/admin/analytics/summary', {
+    authToken,
     params: { days },
   })
 }
