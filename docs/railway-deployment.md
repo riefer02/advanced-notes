@@ -215,6 +215,25 @@ uses the read role's private connection URL for `MCP_DATABASE_URL`.
 It also needs a random `MCP_CURSOR_SIGNING_KEY` and the staging
 `MCP_RESOURCE_URL`, `MCP_CLERK_ISSUER`, and `MCP_WEB_ORIGIN` values.
 
+Package a committed revision from the repository root. Use the same
+backend artifact for the gateway, verifier, web API, and embedding worker
+and include the full revision in each deployment message.
+
+```bash
+revision=$(git rev-parse HEAD)
+upload=$(mktemp -d)
+git archive "$revision" \
+  backend/app backend/alembic backend/alembic.ini backend/migrate.py \
+  backend/pyproject.toml backend/requirements.txt backend/uv.lock \
+  backend/README.md backend/wsgi.py scripts/bootstrap_mcp_staging.py \
+  scripts/provision_mcp_read_role.sql scripts/provision_mcp_write_role.sql \
+  | tar -x -C "$upload"
+cp "$upload"/scripts/* "$upload/backend/"
+
+railway up "$upload/backend" --path-as-root --service mcp-verifier \
+  --environment mcp-staging --message "MCP ${revision}"
+```
+
 On the private verifier, enable `MCP_PRIVATE_VERIFIER_ENABLED=1` and
 configure the development Clerk secret, the same resource URL, and the
 space-separated `MCP_OAUTH_CLIENT_IDS` allowlist. Set a random
@@ -295,6 +314,26 @@ through the web API. Keep the migration and receipts during a rollback so
 clients can retry when writes resume. After restoring a database backup,
 keep the gateway disabled until credential revocations and account deletion
 markers have been reconciled.
+
+#### One-account production pilot
+
+1. Merge the reviewed revision with MCP traffic controls off. Apply its
+   migration through the production migration runner. Enable the dedicated
+   database role using the read grant script and add the write grants before
+   turning on writes. Deploy the gateway and private worker from the same
+   reviewed revision with production-specific secrets, credentials, and the
+   exact production resource URL.
+2. Set `MCP_ALLOWED_SUBJECTS` to the designated production Clerk user ID on
+   both the gateway and the web API. An empty or omitted list denies MCP
+   access and issuance. Browser sign-in follows the usual Clerk session
+   policy. Keep the worker and database on private networking and apply
+   request limits at the public gateway before enabling traffic.
+3. Verify the read path with a seven-day `notes:read` token. Then enable
+   writes and use a disposable note to test the full staging smoke sequence
+   against production. Confirm the worker processes the note and another
+   account cannot mint or access MCP. Rehearse the write kill switch and
+   verify revocation. Watch gateway errors and the age of queued embedding
+   jobs during the pilot.
 
 ---
 

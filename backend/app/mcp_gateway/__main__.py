@@ -9,7 +9,7 @@ from starlette.responses import JSONResponse
 from starlette.routing import Route
 from starlette.types import ASGIApp
 
-from ..services.mcp import mcp_secret
+from ..services.mcp import mcp_allowed_subjects, mcp_secret
 from .server import GatewaySettings, create_gateway
 from .verifier import PrivateClerkVerifier
 
@@ -26,13 +26,12 @@ def create_from_environment() -> ASGIApp:
     if os.getenv("MCP_GATEWAY_ENABLED") != "1":
         return Starlette(routes=[Route("/healthz", health), Route("/readyz", disabled)])
 
-    allowed_subjects = os.getenv("MCP_ALLOWED_SUBJECTS")
     settings = GatewaySettings(
         resource_url=os.environ["MCP_RESOURCE_URL"],
         clerk_issuer=os.environ["MCP_CLERK_ISSUER"],
         web_origin=os.environ["MCP_WEB_ORIGIN"],
         allowed_origins=tuple(os.getenv("MCP_ALLOWED_ORIGINS", "").split()),
-        allowed_subjects=frozenset(allowed_subjects.split()) if allowed_subjects is not None else None,
+        allowed_subjects=mcp_allowed_subjects(),
     )
     write_key = None
     if os.getenv("MCP_WRITES_ENABLED") == "1":

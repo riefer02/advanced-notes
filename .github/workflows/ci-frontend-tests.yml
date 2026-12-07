@@ -8,10 +8,9 @@ on:
       - 'scripts/aeo_audit.py'
       - '.github/workflows/ci-frontend-tests.yml'
   pull_request:
-    paths:
-      - 'frontend/**'
-      - 'scripts/aeo_audit.py'
-      - '.github/workflows/ci-frontend-tests.yml'
+
+permissions:
+  contents: read
 
 jobs:
   frontend-tests:
@@ -20,6 +19,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v4

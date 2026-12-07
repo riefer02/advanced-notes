@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 
 from ..auth import require_auth
 from ..services.container import get_services
-from ..services.mcp import NoteScope, mcp_secret, validate_resource
+from ..services.mcp import NoteScope, mcp_allowed_subjects, mcp_secret, validate_resource
 from ..services.storage.mcp import MCPAccountDeletedError, PersonalTokenLimitError
 from ._helpers import api_error, api_error_from_exception
 
@@ -34,9 +34,11 @@ class IssueTokenRequest(BaseModel):
 
 
 def _issuance_settings() -> tuple[str, str] | None:
+    if os.getenv("MCP_TOKEN_ISSUANCE_ENABLED") != "1":
+        return None
     resource = os.getenv("MCP_RESOURCE_URL")
     key = mcp_secret("MCP_TOKEN_DIGEST_KEY")
-    if not resource or not key or os.getenv("MCP_TOKEN_ISSUANCE_ENABLED") != "1":
+    if not resource or not key:
         return None
     validate_resource(resource)
     return resource, key
@@ -63,7 +65,7 @@ def _has_recent_session() -> bool:
 def list_tokens():
     user_id = g.user_id
     try:
-        settings = _issuance_settings()
+        settings = _issuance_settings() if user_id in mcp_allowed_subjects() else None
         tokens = get_services().storage.list_mcp_tokens(user_id)
         return (
             jsonify(
@@ -88,6 +90,8 @@ def issue_token():
         settings = _issuance_settings()
         if settings is None:
             return api_error("Personal token issuance is disabled.", 503)
+        if user_id not in mcp_allowed_subjects():
+            return api_error("Personal token issuance is unavailable for this account.", 403)
         if not _has_recent_session():
             return (
                 jsonify(

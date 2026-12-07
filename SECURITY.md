@@ -8,7 +8,8 @@ The `main` branch is the supported release. Security fixes land there first.
 
 Please **do not open a public issue** for a security problem.
 
-Email **me@andrewriefenstahl.com** with:
+Use [GitHub private vulnerability reporting](https://github.com/riefer02/advanced-notes/security/advisories/new)
+or email **me@andrewriefenstahl.com**. Include the following.
 
 - A description of the issue and its impact
 - Steps to reproduce, or a proof of concept
@@ -29,7 +30,7 @@ In scope:
 Out of scope:
 
 - Findings that require a compromised device or browser extension
-- Missing security headers without an demonstrated impact
+- Missing security headers without a demonstrated impact
 - Automated scanner output without a reproducible issue
 
 ## Handling secrets

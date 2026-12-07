@@ -13,6 +13,7 @@ from app import create_app
 from app.database import MCPWriteCounter, MCPWriteOperation, NoteEmbeddingJob
 from app.mcp_gateway import GatewaySettings, create_gateway
 from app.services.embeddings import vector_to_json, vector_to_pg_literal
+from app.services.mcp import mcp_allowed_subjects
 from app.services.models import NoteMetadata
 from app.services.storage import NoteStorage
 from app.services.storage.mcp import InvalidPersonalTokenError, MCPAccountDeletedError
@@ -235,13 +236,18 @@ def test_write_grants_prohibit_hard_delete(database):
         runtime.engine.dispose()
 
 
-def test_pilot_rejects_valid_credentials_from_other_subjects(database):
+@pytest.mark.parametrize("allow_pilot", [True, False], ids=["enrolled", "missing-allowlist"])
+def test_pilot_restricts_valid_gateway_credentials(database, monkeypatch, allow_pilot):
     storage, url, alice, bob = database
+    if allow_pilot:
+        monkeypatch.setenv("MCP_ALLOWED_SUBJECTS", alice)
+    else:
+        monkeypatch.delenv("MCP_ALLOWED_SUBJECTS", raising=False)
     _, alice_pat = issue(storage, alice, ["notes:read"])
     _, bob_pat = issue(storage, bob, ["notes:read"])
     app = create_gateway(
         GatewaySettings(
-            RESOURCE, ISSUER, "https://chisos.example.test", allowed_subjects=frozenset({alice})
+            RESOURCE, ISSUER, "https://chisos.example.test", allowed_subjects=mcp_allowed_subjects()
         ),
         database_url=url,
         cursor_signing_key="c" * 32,
@@ -249,8 +255,9 @@ def test_pilot_rejects_valid_credentials_from_other_subjects(database):
         pat_digest_key=DIGEST_KEY,
     )
     with TestClient(app, base_url=RESOURCE.removesuffix("/mcp")) as client:
-        assert call(client, "alice", "list_notes").status_code == 200
-        assert call(client, alice_pat, "list_notes").status_code == 200
+        expected = 200 if allow_pilot else 401
+        assert call(client, "alice", "list_notes").status_code == expected
+        assert call(client, alice_pat, "list_notes").status_code == expected
         assert call(client, "bob", "list_notes").status_code == 401
         assert call(client, bob_pat, "list_notes").status_code == 401
 
@@ -496,6 +503,7 @@ def test_flask_token_management_requires_recent_clerk_session(database, monkeypa
     monkeypatch.setenv("MCP_RESOURCE_URL", RESOURCE)
     monkeypatch.setenv("MCP_TOKEN_DIGEST_KEY", DIGEST_KEY)
     monkeypatch.setenv("MCP_TOKEN_ISSUANCE_ENABLED", "1")
+    monkeypatch.setenv("MCP_ALLOWED_SUBJECTS", alice)
     flask_app = create_app(services=SimpleNamespace(storage=storage), testing=True)
     claims = {"sub": alice, "v": 2, "sid": "sess_test", "fva": [11, -1]}
     monkeypatch.setattr(
@@ -528,4 +536,28 @@ def test_flask_token_management_requires_recent_clerk_session(database, monkeypa
     )
     monkeypatch.setenv("MCP_TOKEN_ISSUANCE_ENABLED", "0")
     assert client.delete(f"{TOKEN_PATH}/{token['id']}", headers=web).status_code == 204
+    assert storage.resolve_mcp_token(secret, digest_key=DIGEST_KEY, resource=RESOURCE) is None
+
+
+def test_flask_mint_requires_enrollment_but_preserves_revocation(database, monkeypatch):
+    storage, _, alice, bob = database
+    monkeypatch.setenv("MCP_RESOURCE_URL", RESOURCE)
+    monkeypatch.setenv("MCP_TOKEN_DIGEST_KEY", DIGEST_KEY)
+    monkeypatch.setenv("MCP_TOKEN_ISSUANCE_ENABLED", "1")
+    monkeypatch.delenv("MCP_ALLOWED_SUBJECTS", raising=False)
+    monkeypatch.setattr(
+        "app.auth.verify_clerk_token",
+        lambda _: {"sub": bob, "v": 2, "sid": "sess_test", "fva": [0, -1]},
+    )
+    prior, secret = issue(storage, bob, ["notes:read"])
+    client = create_app(services=SimpleNamespace(storage=storage), testing=True).test_client()
+    web = {"Authorization": "Bearer web-session"}
+
+    assert client.post(TOKEN_PATH, json={"label": "No enrollment"}, headers=web).status_code == 403
+    monkeypatch.setenv("MCP_ALLOWED_SUBJECTS", alice)
+    assert client.post(TOKEN_PATH, json={"label": "Outside pilot"}, headers=web).status_code == 403
+    listed = client.get(TOKEN_PATH, headers=web).json
+    assert listed["can_create"] is False
+    assert [token["id"] for token in listed["tokens"]] == [prior.id]
+    assert client.delete(f"{TOKEN_PATH}/{prior.id}", headers=web).status_code == 204
     assert storage.resolve_mcp_token(secret, digest_key=DIGEST_KEY, resource=RESOURCE) is None

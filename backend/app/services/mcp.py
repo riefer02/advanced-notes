@@ -46,6 +46,11 @@ def validate_resource(url: str) -> None:
         raise ValueError("MCP_RESOURCE_URL must be an HTTPS /mcp URL, or HTTP on loopback.")
 
 
+def mcp_allowed_subjects() -> frozenset[str]:
+    """Require an explicit account list for the hosted MCP pilot."""
+    return frozenset(os.getenv("MCP_ALLOWED_SUBJECTS", "").split())
+
+
 def mcp_secret(name: str) -> str | None:
     value = os.getenv(name)
     if value is not None and len(value.encode()) < 32:

@@ -88,6 +88,7 @@ export default defineRailway((ctx) => {
       OPENAI_API_KEY: worker.env.OPENAI_API_KEY,
       MCP_RESOURCE_URL: gateway.env.MCP_RESOURCE_URL,
       MCP_TOKEN_DIGEST_KEY: gateway.env.MCP_TOKEN_DIGEST_KEY,
+      MCP_ALLOWED_SUBJECTS: verifier.env.MCP_PILOT_SUBJECT,
       MCP_TOKEN_ISSUANCE_ENABLED: preserve(),
       AUDIO_CLIPS_ENABLED: "0",
       DB_POOL_SIZE: "4",

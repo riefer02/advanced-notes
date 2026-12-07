@@ -407,7 +407,7 @@ Tracked with exit criteria in the [roadmap](./docs/roadmap.md):
 
 ## 📝 License
 
-This is a proof-of-concept template.
+Chisos is developed in public. License selection is pending.
 
 ---
 
