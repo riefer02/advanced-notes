@@ -533,20 +533,9 @@ git push
 
 ## Cost Estimate
 
-### Railway
-
-- Backend: ~$5-10/month
-- Frontend: ~$3-5/month
-- PostgreSQL: ~$5/month
-- **Total:** ~$13-20/month
-
-### OpenAI API
-
-- Transcription: ~$0.27 per hour of audio (`gpt-transcribe`, $0.0045/min)
-- Categorization: $0.10 per 1M input tokens / $0.50 per 1M output tokens
-- **Estimated:** $5-10/month moderate use
-
-**Total monthly:** ~$20-30
+Estimate infrastructure from your plan, service usage, database volume, and
+backup retention. If operators enable MCP, include the gateway and worker.
+Estimate model spend from the configured models and measured usage. [Railway pricing](https://docs.railway.com/pricing/plans) · [OpenAI API pricing](https://developers.openai.com/api/docs/pricing)
 
 ---
 
@@ -557,16 +546,16 @@ git push
 railway logs
 
 # Get service URL
-railway domain
+railway domain list
 
-# Check current environment variables
-railway variables
+# Check which environment variables are configured
+railway variables --json | jq -r 'keys[]'
 
-# Set new variable
-railway variables --set "KEY=value"
+# Set a non-secret variable
+railway variables set APP_ENV=production
 
-# Open Railway dashboard
-open https://railway.app/project/ef02499f-01ab-4da9-91b8-2d0bd26c399a
+# Open your linked project's Railway dashboard
+railway open
 ```
 
 ---
