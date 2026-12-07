@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import time
+from types import SimpleNamespace
 
 import pytest
 import requests
 from flask import Flask
 from starlette.testclient import TestClient
 
+from app import mcp_oauth
 from app.mcp_gateway.__main__ import create_from_environment
 from app.mcp_gateway.server import VerifierUnavailableError
 from app.mcp_gateway.verifier import PrivateClerkVerifier
@@ -16,6 +18,7 @@ RESOURCE = "https://mcp.example.test/mcp"
 INTERNAL = f"http://backend.railway.internal:8000{VERIFY_PATH}"
 SECRET = "synthetic-shared-verifier-secret".ljust(32, "-")
 OPAQUE = "oat_" + "0" * 48
+VERIFICATION_TIME = 1_800_000_000
 
 
 @pytest.fixture
@@ -54,7 +57,7 @@ def clerk_grant(**overrides):
         "revoked": False,
         "expired": False,
         "aud": [RESOURCE],
-        "expiration": int(time.time()) + 60,
+        "expiration": VERIFICATION_TIME + 60,
         **overrides,
     }
 
@@ -87,6 +90,7 @@ def test_private_route_requires_current_signature(monkeypatch, verifier_app):
         (200, clerk_grant(aud=None), 401),
         (200, clerk_grant(revoked=True), 401),
         (200, clerk_grant(expired=True), 401),
+        (200, clerk_grant(expiration=VERIFICATION_TIME), 401),
         (200, clerk_grant(client_id="other"), 401),
         (404, {"errors": [{"code": "oauth_access_token_not_found"}]}, 401),
         (429, {"errors": []}, 503),
@@ -101,8 +105,9 @@ def test_clerk_verification_response(monkeypatch, verifier_app, status, data, ex
         return ProviderResponse(status, data)
 
     monkeypatch.setattr(requests, "post", clerk_post)
+    monkeypatch.setattr(mcp_oauth, "time", SimpleNamespace(time=lambda: VERIFICATION_TIME))
     response = verifier_app.test_client().post(
-        VERIFY_PATH, json={"access_token": OPAQUE}, headers=signed_headers()
+        VERIFY_PATH, json={"access_token": OPAQUE}, headers=signed_headers(VERIFICATION_TIME)
     )
     assert response.status_code == expected
     assert len(calls) == 1
