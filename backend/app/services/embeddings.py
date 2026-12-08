@@ -7,6 +7,7 @@ Embeddings utilities for semantic search over notes.
 
 from __future__ import annotations
 
+import logging
 import time
 from contextlib import suppress
 from dataclasses import dataclass
@@ -22,6 +23,8 @@ from ..lib.vectors import (
     vector_to_pg_literal,
 )
 from .openai_provider import TokenUsage, build_openai_client, embedding_model
+
+logger = logging.getLogger(__name__)
 
 # Re-exported for existing callers (routes, storage, tests): these moved to
 # app.lib so storage can hash and compare vectors without importing services.
@@ -201,6 +204,6 @@ class EmbeddingsService:
                 embedding_value=emb_value,
             )
             return True
-        except Exception as e:
-            print(f"Embedding upsert failed for note {note_id}: {e}")
+        except Exception:
+            logger.exception("Embedding upsert failed for note %s", note_id)
             return False

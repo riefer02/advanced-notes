@@ -6,6 +6,7 @@ The answer is a markdown response with citations referencing note IDs.
 
 from __future__ import annotations
 
+import logging
 import re
 
 from openai import OpenAI, OpenAIError
@@ -14,6 +15,8 @@ from pydantic import BaseModel, Field
 from . import prompts
 from .openai_provider import TokenUsage, build_openai_client, chat_json, chat_model
 from .query_planner import QueryPlan
+
+logger = logging.getLogger(__name__)
 
 #: Inline citation spellings models produce: 【note:<id>】, [[note:<id>]], [note:<id>].
 INLINE_CITATION_PATTERN = re.compile(
@@ -122,7 +125,7 @@ class AskService:
 
             return completion.parsed
         except OpenAIError as e:
-            print(f"OpenAI API error during ask answer: {e}")
+            logger.warning("OpenAI API error during ask answer: %s", e)
             raise
 
     def _build_prompt(self, question: str, plan: QueryPlan, sources: list[RetrievedSource]) -> str:

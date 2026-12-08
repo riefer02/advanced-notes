@@ -12,6 +12,7 @@ Uses OpenAI structured outputs (Pydantic) for reliable JSON.
 
 from __future__ import annotations
 
+import logging
 from datetime import date
 from enum import StrEnum
 
@@ -21,6 +22,8 @@ from pydantic import BaseModel, Field
 from ..lib.clock import utc_today
 from . import prompts
 from .openai_provider import build_openai_client, chat_json, chat_model
+
+logger = logging.getLogger(__name__)
 
 
 class AskIntent(StrEnum):
@@ -123,7 +126,7 @@ class QueryPlanner:
             plan.result_limit = max(1, min(int(result_limit), 50))
             return plan
         except OpenAIError as e:
-            print(f"OpenAI API error during query planning: {e}")
+            logger.warning("OpenAI API error during query planning: %s", e)
             raise
 
     def _build_prompt(

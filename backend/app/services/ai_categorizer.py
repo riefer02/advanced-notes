@@ -5,6 +5,7 @@ This module provides an abstraction layer for AI-powered note categorization.
 Uses structured outputs with Pydantic models for reliable JSON responses.
 """
 
+import logging
 from enum import StrEnum
 
 from openai import OpenAI, OpenAIError
@@ -12,6 +13,8 @@ from pydantic import BaseModel, Field
 
 from . import prompts
 from .openai_provider import TokenUsage, build_openai_client, chat_json, chat_model
+
+logger = logging.getLogger(__name__)
 
 
 class CategoryAction(StrEnum):
@@ -162,12 +165,10 @@ class AICategorizationService:
             return completion.parsed
 
         except OpenAIError as e:
-            # Log the error and potentially use fallback strategy
-            print(f"OpenAI API error: {e}")
-            # For now, re-raise; could implement rule-based fallback here
+            logger.warning("OpenAI API error during categorization: %s", e)
             raise
-        except Exception as e:
-            print(f"Unexpected error during categorization: {e}")
+        except Exception:
+            logger.exception("Unexpected error during categorization")
             raise
     
     def _build_prompt(self, transcription: str, existing_folders: list[str]) -> str:
