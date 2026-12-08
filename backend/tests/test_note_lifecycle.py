@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from app.services.models import NoteMetadata
+from app.models import NoteMetadata
 
 USER = {"X-Test-User-Id": "user-a"}
 

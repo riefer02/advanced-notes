@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from ...database import Note, NoteEmbeddingJob
 from ...lib.clock import utc_now
-from ..embeddings import build_note_embedding_text, content_hash
+from ...lib.note_text import build_note_embedding_text, content_hash
 from .engine import _deserialize_tags, insert_for_session
 from .mcp import lock_mcp_account
 

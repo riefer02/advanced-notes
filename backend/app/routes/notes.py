@@ -4,12 +4,13 @@ from flask import Blueprint, g, jsonify, request
 
 from ..auth import require_auth
 from ..config import Config
+from ..errors import NoteVersionConflictError
+from ..lib.folders import normalize_folder_path
+from ..lib.notes import NOTE_VIEWS
+from ..models import NoteMetadata
 from ..services import s3_audio
 from ..services.container import get_services
-from ..services.folder_utils import normalize_folder_path
-from ..services.models import NoteMetadata
 from ..services.resilience import with_fallback
-from ..services.storage.notes import NOTE_VIEWS, NoteVersionConflictError
 from ._helpers import api_error, api_error_from_exception, json_object, parse_pagination
 
 logger = logging.getLogger(__name__)

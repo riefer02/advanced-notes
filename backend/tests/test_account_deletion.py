@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from app.services.models import MealEntryMetadata, NoteMetadata
+from app.models import MealEntryMetadata, NoteMetadata
 
 
 def _seed_account(storage, user_id: str) -> dict:

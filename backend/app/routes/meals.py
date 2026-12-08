@@ -133,7 +133,7 @@ def create_meal():  # noqa: C901 - move validation into a schema next
     if not transcription:
         transcription = ", ".join(item["name"] for item in items)
 
-    from ..services.models import MealEntryMetadata
+    from ..models import MealEntryMetadata
 
     metadata = MealEntryMetadata(
         meal_type=meal_type,
@@ -239,7 +239,7 @@ def transcribe_meal():
 
         meal_date = requested_date or extraction_result.meal_date or current_date
 
-        from ..services.models import MealEntryMetadata
+        from ..models import MealEntryMetadata
 
         meal_metadata = MealEntryMetadata(
             meal_type=extraction_result.meal_type.value,

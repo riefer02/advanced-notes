@@ -136,7 +136,7 @@ def test_transcripts_are_listed_for_a_note(client, app):
 
 def test_save_note_writes_transcript_and_clip_in_one_call(client, app):
     """The note, its audio link, and its transcript commit together."""
-    from app.services.models import NoteMetadata
+    from app.models import NoteMetadata
 
     storage = app.extensions["services"].storage
     clip = storage.create_audio_clip_pending(

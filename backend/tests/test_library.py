@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from app.services.models import MealEntryMetadata, NoteMetadata
+from app.models import MealEntryMetadata, NoteMetadata
 
 
 def _seed(storage, user_id: str = "u1") -> None:

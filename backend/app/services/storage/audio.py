@@ -9,7 +9,7 @@ from sqlalchemy import desc, func
 
 from ...database import AudioClip as AudioClipORM
 from ...lib.clock import utc_now
-from ..models import AudioClip as AudioClipDTO
+from ...models import AudioClip as AudioClipDTO
 
 
 def _audio_clip_to_dto(clip: AudioClipORM) -> AudioClipDTO:

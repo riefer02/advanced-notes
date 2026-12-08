@@ -21,3 +21,31 @@ class RequestValidationError(Exception):
         super().__init__(message)
         self.message = message
         self.details = details or []
+
+
+class NoteVersionConflictError(Exception):
+    """The note changed after the caller read it.
+
+    Raised instead of letting two writers collide on the revisions unique
+    constraint (which surfaced as an opaque 500 and lost one edit).
+    """
+
+    def __init__(self, current_version: int):
+        self.current_version = current_version
+        super().__init__(f"Note was modified (current version {current_version})")
+
+
+class MCPAccountDeletedError(Exception):
+    """The account has been deleted and cannot perform MCP operations."""
+
+
+class InvalidPersonalTokenError(Exception):
+    """The credential expired or was revoked before a write could start."""
+
+
+class PersonalTokenLimitError(Exception):
+    """The account has reached its active personal token limit."""
+
+
+class InvalidAuditCursorError(ValueError):
+    """The cursor is missing, expired, or belongs to another account."""

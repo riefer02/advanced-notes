@@ -12,7 +12,7 @@ import pytest
 
 from app import create_app
 from app.services.container import Services
-from app.services.models import NoteMetadata
+from app.models import NoteMetadata
 from app.services.storage import NoteStorage
 from tests.fake_embeddings import EmbeddingUsageFake
 from tests.helpers import UsageReportingFake
@@ -1675,7 +1675,7 @@ def test_dashboard_stats_empty(client):
 
 def test_dashboard_stats_with_data(client, storage):
     """GET /api/dashboard/stats - returns correct counts after creating data."""
-    from app.services.models import MealEntryMetadata
+    from app.models import MealEntryMetadata
 
     user = "user-dash"
 
@@ -1725,7 +1725,7 @@ def test_dashboard_stats_with_data(client, storage):
 
 def test_ask_retrieves_notes_meals_and_vinyl(client, storage):
     """Cross-domain Ask: a keyword should surface typed sources from all domains."""
-    from app.services.models import MealEntryMetadata
+    from app.models import MealEntryMetadata
 
     storage.save_note(
         user_id="user-a",

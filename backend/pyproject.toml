@@ -39,6 +39,7 @@ dev = [
     "pytest-cov>=4.0.0",
     "ruff>=0.4.0",
     "mypy>=1.10.0",
+    "import-linter>=2.17",
 ]
 
 # ============================================================================
@@ -100,3 +101,39 @@ python_files = ["test_*.py", "*_test.py"]
 python_functions = ["test_*"]
 addopts = "--cov=app --cov-report=term-missing --cov-report=html --cov-fail-under=50"
 
+
+# ============================================================================
+# import-linter - enforce architectural boundaries (rules 3 and 5)
+# ============================================================================
+# DTOs (pydantic models) and pure helpers live outside `services`, so the
+# contracts need no exceptions. `app.lib` is importable by every layer.
+
+[tool.importlinter]
+root_package = "app"
+
+[[tool.importlinter.contracts]]
+name = "Routes and the MCP gateway sit above services"
+type = "layers"
+layers = [
+    "app.routes",
+    "app.mcp_gateway",
+    "app.services",
+]
+
+[[tool.importlinter.contracts]]
+name = "Routes do not import storage modules directly"
+type = "forbidden"
+source_modules = ["app.routes"]
+forbidden_modules = ["app.services.storage"]
+# Reaching storage through the service container is fine; a direct module
+# import is what skips the layer.
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Storage does not import the service layer"
+type = "forbidden"
+source_modules = ["app.services.storage"]
+forbidden_modules = ["app.services"]
+ignore_imports = [
+    "app.services.storage.* -> app.services.storage.**",
+]

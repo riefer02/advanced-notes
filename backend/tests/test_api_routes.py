@@ -8,7 +8,7 @@ import pytest
 from app import create_app
 from app.services import s3_audio as _s3_audio
 from app.services.container import Services
-from app.services.models import NoteMetadata
+from app.models import NoteMetadata
 from app.services.storage import NoteStorage
 from tests.fake_embeddings import EmbeddingUsageFake
 from tests.helpers import UsageReportingFake
