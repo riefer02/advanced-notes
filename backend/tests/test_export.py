@@ -81,7 +81,7 @@ def test_export_rejects_unknown_format(client):
 
 
 def test_zip_includes_audio_bytes_when_provided():
-    from app.routes.export import _zip_bytes
+    from app.services.export_service import zip_bytes
 
     payload = {
         "exported_at": "2026-01-01T00:00:00Z",
@@ -89,7 +89,7 @@ def test_zip_includes_audio_bytes_when_provided():
         "audio_clips": [],
     }
 
-    data = _zip_bytes(payload, [("audio/clip.webm", b"audio-bytes")])
+    data = zip_bytes(payload, [("audio/clip.webm", b"audio-bytes")])
 
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
         assert archive.read("audio/clip.webm") == b"audio-bytes"
@@ -100,7 +100,7 @@ def test_zip_streams_audio_from_storage(monkeypatch):
     """Audio is copied out of object storage into the archive without buffering."""
     import io as _io
 
-    from app.routes import export as export_routes
+    from app.services import export_service
     from app.services import s3_audio as _s3_audio
 
     async_audio = b"streamed-audio-bytes"
@@ -119,7 +119,7 @@ def test_zip_streams_audio_from_storage(monkeypatch):
     payload = {"exported_at": "2026-01-01T00:00:00Z", "notes": [], "audio_clips": []}
     buffer = _io.BytesIO()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
-        skipped = export_routes._write_archive(
+        skipped = export_service.write_archive(
             archive, payload, audio_sources=[("audio/clip.webm", "prod/u/clip.webm")]
         )
 
@@ -135,7 +135,7 @@ def test_zip_streams_audio_from_storage(monkeypatch):
 
 def test_audio_sources_respects_the_size_budget(monkeypatch):
     from app.config import Config
-    from app.routes import export as export_routes
+    from app.services import export_service
     from app.services.models import AudioClip
 
     monkeypatch.setattr(Config, "MAX_EXPORT_AUDIO_BYTES", 100, raising=False)
@@ -162,7 +162,7 @@ def test_audio_sources_respects_the_size_budget(monkeypatch):
         ),
     ]
 
-    sources, skipped = export_routes._audio_sources(clips)
+    sources, skipped = export_service.audio_sources(clips)
 
     assert len(sources) == 1
     assert sources[0][0].startswith("audio/a.")
