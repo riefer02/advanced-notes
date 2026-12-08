@@ -10,7 +10,7 @@ from enum import StrEnum
 from openai import OpenAI, OpenAIError
 from pydantic import BaseModel, Field
 
-from .openai_provider import build_openai_client, chat_model, chat_reasoning_extra_body
+from .openai_provider import TokenUsage, build_openai_client, chat_json, chat_model
 
 
 class CategoryAction(StrEnum):
@@ -70,11 +70,8 @@ class CategorySuggestion(BaseModel):
     )
 
 
-class TokenUsageInfo(BaseModel):
-    """Token usage information from OpenAI API response."""
-    prompt_tokens: int = 0
-    completion_tokens: int = 0
-    total_tokens: int = 0
+# Backwards-compatible name; the canonical model lives in `openai_provider`.
+TokenUsageInfo = TokenUsage
 
 
 class CategorizationResult(BaseModel):
@@ -143,44 +140,26 @@ class AICategorizationService:
 
         try:
             # Call OpenAI with structured outputs
-            completion = self.client.beta.chat.completions.parse(
+            completion = chat_json(
+                CategorySuggestion,
+                client=self.client,
                 model=self.model,
-                messages=[
-                    {
-                        "role": "system",
-                        "content": "You are an expert note organization assistant. Analyze transcriptions and suggest optimal folder structures."
-                    },
-                    {
-                        "role": "user",
-                        "content": prompt
-                    }
-                ],
-                response_format=CategorySuggestion,
-                temperature=0.3,  # Lower temperature for more consistent categorization
-                extra_body=chat_reasoning_extra_body(self.model),
+                system=(
+                    "You are an expert note organization assistant. Analyze "
+                    "transcriptions and suggest optimal folder structures."
+                ),
+                user=prompt,
+                temperature=0.3,
             )
 
-            # Extract the parsed response
-            suggestion = completion.choices[0].message.parsed
-
-            if not suggestion:
-                raise ValueError("OpenAI returned empty response")
-
             if return_usage:
-                usage_info = None
-                if completion.usage:
-                    usage_info = TokenUsageInfo(
-                        prompt_tokens=completion.usage.prompt_tokens,
-                        completion_tokens=completion.usage.completion_tokens,
-                        total_tokens=completion.usage.total_tokens,
-                    )
                 return CategorizationResult(
-                    suggestion=suggestion,
-                    usage=usage_info,
-                    model=self.model,
+                    suggestion=completion.parsed,
+                    usage=completion.usage,
+                    model=completion.model,
                 )
 
-            return suggestion
+            return completion.parsed
 
         except OpenAIError as e:
             # Log the error and potentially use fallback strategy
