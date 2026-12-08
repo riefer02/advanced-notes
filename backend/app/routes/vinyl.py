@@ -51,7 +51,9 @@ def _enrich_vinyl_record(record_dict: dict) -> dict:
                     dl = s3_vinyl.presign_get_object(storage_key=img["storage_key"])
                     record_dict["cover_image_url"] = dl.url
                 except Exception:
-                    pass
+                    # Cover art is cosmetic: fall back to the placeholder, but
+                    # leave a trace so a broken bucket is diagnosable.
+                    logger.debug("Cover presign failed for %s", img.get("id"), exc_info=True)
                 break
     if "cover_image_url" not in record_dict:
         record_dict["cover_image_url"] = None

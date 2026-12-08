@@ -4,6 +4,7 @@ Central SQLAlchemy models and session utilities.
 These definitions power both Alembic migrations and runtime ORM queries.
 """
 
+import logging
 from collections.abc import Generator
 from contextlib import contextmanager
 
@@ -33,6 +34,8 @@ from sqlalchemy.sql import func
 from sqlalchemy.types import TypeDecorator, UserDefinedType
 
 from .config import Config
+
+logger = logging.getLogger(__name__)
 
 Base = declarative_base()
 
@@ -1143,7 +1146,7 @@ def get_database_url() -> str:
     from pathlib import Path
 
     db_path = Path(__file__).parent.parent / ".notes.db"
-    print(f"WARNING: using SQLite database at {db_path}")
+    logger.warning("Using SQLite database at %s", db_path)
     return f"sqlite:///{db_path}"
 
 
