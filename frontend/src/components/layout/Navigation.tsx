@@ -158,6 +158,7 @@ export function MobileDrawer({
       }`}
       aria-hidden={!isOpen}
     >
+      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- pointer-only backdrop; Escape and the close button are the keyboard path */}
       <div
         className={`bg-scrim absolute inset-0 backdrop-blur-[2px] transition-opacity ${
           isOpen ? 'opacity-100' : 'opacity-0'
