@@ -249,9 +249,12 @@ class SharingStorageMixin:
             session.flush()
             return self._friendship_to_dto(f)
 
-    def list_friends(self, user_id: str) -> list[FriendshipDTO]:
+    def list_friends(
+        self, user_id: str, *, limit: int | None = None, offset: int = 0
+    ) -> tuple[list[FriendshipDTO], bool]:
+        """Accepted friends. Returns (page, has_more); omit limit for all."""
         with self._session_scope() as session:
-            friendships = (
+            query = (
                 session.query(FriendshipORM)
                 .filter(
                     FriendshipORM.status == "accepted",
@@ -261,35 +264,57 @@ class SharingStorageMixin:
                     ),
                 )
                 .order_by(desc(FriendshipORM.updated_at))
-                .all()
             )
-            return [self._friendship_to_dto(f) for f in friendships]
+            if offset:
+                query = query.offset(offset)
+            if limit is not None:
+                query = query.limit(limit + 1)
+            rows = query.all()
+            has_more = limit is not None and len(rows) > limit
+            page = rows[:limit] if limit is not None else rows
+            return [self._friendship_to_dto(f) for f in page], has_more
 
-    def list_pending_requests(self, user_id: str) -> list[FriendshipDTO]:
+    def list_pending_requests(
+        self, user_id: str, *, limit: int | None = None, offset: int = 0
+    ) -> tuple[list[FriendshipDTO], bool]:
         with self._session_scope() as session:
-            friendships = (
+            query = (
                 session.query(FriendshipORM)
                 .filter(
                     FriendshipORM.addressee_id == user_id,
                     FriendshipORM.status == "pending",
                 )
                 .order_by(desc(FriendshipORM.created_at))
-                .all()
             )
-            return [self._friendship_to_dto(f) for f in friendships]
+            if offset:
+                query = query.offset(offset)
+            if limit is not None:
+                query = query.limit(limit + 1)
+            rows = query.all()
+            has_more = limit is not None and len(rows) > limit
+            page = rows[:limit] if limit is not None else rows
+            return [self._friendship_to_dto(f) for f in page], has_more
 
-    def list_sent_requests(self, user_id: str) -> list[FriendshipDTO]:
+    def list_sent_requests(
+        self, user_id: str, *, limit: int | None = None, offset: int = 0
+    ) -> tuple[list[FriendshipDTO], bool]:
         with self._session_scope() as session:
-            friendships = (
+            query = (
                 session.query(FriendshipORM)
                 .filter(
                     FriendshipORM.requester_id == user_id,
                     FriendshipORM.status == "pending",
                 )
                 .order_by(desc(FriendshipORM.created_at))
-                .all()
             )
-            return [self._friendship_to_dto(f) for f in friendships]
+            if offset:
+                query = query.offset(offset)
+            if limit is not None:
+                query = query.limit(limit + 1)
+            rows = query.all()
+            has_more = limit is not None and len(rows) > limit
+            page = rows[:limit] if limit is not None else rows
+            return [self._friendship_to_dto(f) for f in page], has_more
 
     def are_friends(self, user_a: str, user_b: str) -> bool:
         with self._session_scope() as session:
@@ -409,25 +434,45 @@ class SharingStorageMixin:
             session.flush()
             return self._share_to_dto(s)
 
-    def list_shares_as_owner(self, owner_id: str) -> list[ResourceShareDTO]:
+    def list_shares_as_owner(
+        self, owner_id: str, *, limit: int | None = None, offset: int = 0
+    ) -> tuple[list[ResourceShareDTO], bool]:
         with self._session_scope() as session:
-            shares = (
+            query = (
                 session.query(ResourceShareORM)
                 .filter(ResourceShareORM.owner_id == owner_id)
                 .order_by(desc(ResourceShareORM.created_at))
-                .all()
             )
-            return [self._share_to_dto(s) for s in shares]
+            if offset:
+                query = query.offset(offset)
+            if limit is not None:
+                query = query.limit(limit + 1)
+            rows = query.all()
+            has_more = limit is not None and len(rows) > limit
+            page = rows[:limit] if limit is not None else rows
+            return [self._share_to_dto(s) for s in page], has_more
 
     def list_shares_as_recipient(
-        self, user_id: str, *, status: str | None = None
-    ) -> list[ResourceShareDTO]:
+        self,
+        user_id: str,
+        *,
+        status: str | None = None,
+        limit: int | None = None,
+        offset: int = 0,
+    ) -> tuple[list[ResourceShareDTO], bool]:
         with self._session_scope() as session:
             q = session.query(ResourceShareORM).filter(ResourceShareORM.shared_with_id == user_id)
             if status:
                 q = q.filter(ResourceShareORM.status == status)
-            shares = q.order_by(desc(ResourceShareORM.created_at)).all()
-            return [self._share_to_dto(s) for s in shares]
+            q = q.order_by(desc(ResourceShareORM.created_at))
+            if offset:
+                q = q.offset(offset)
+            if limit is not None:
+                q = q.limit(limit + 1)
+            rows = q.all()
+            has_more = limit is not None and len(rows) > limit
+            page = rows[:limit] if limit is not None else rows
+            return [self._share_to_dto(s) for s in page], has_more
 
     def get_share_between(
         self,

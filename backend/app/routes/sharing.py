@@ -11,7 +11,12 @@ from ..config import Config
 from ..services import s3_avatar
 from ..services.container import get_services
 from ..services.file_validation import image_matches_declared_type, normalize_mime
-from ._helpers import api_error, api_error_from_exception, json_object
+from ._helpers import (
+    api_error,
+    api_error_from_exception,
+    json_object,
+    parse_pagination,
+)
 
 bp = Blueprint("sharing", __name__)
 
@@ -261,7 +266,10 @@ def list_friends():
     svc = get_services()
 
     try:
-        friendships = svc.storage.list_friends(user_id)
+        limit, offset = parse_pagination(default_limit=50, max_limit=100)
+        friendships, has_more = svc.storage.list_friends(
+            user_id, limit=limit, offset=offset
+        )
         all_user_ids = set()
         for f in friendships:
             all_user_ids.add(f.requester_id)
@@ -276,7 +284,14 @@ def list_friends():
             d["addressee_profile"] = _enrich_profile(profiles[f.addressee_id].model_dump()) if f.addressee_id in profiles else None
             result.append(d)
 
-        return jsonify({"friends": result})
+        return jsonify(
+            {
+                "friends": result,
+                "limit": limit,
+                "offset": offset,
+                "has_more": has_more,
+            }
+        )
     except Exception as e:
         return api_error_from_exception(e)
 
@@ -289,7 +304,10 @@ def list_friend_requests():
     svc = get_services()
 
     try:
-        requests_list = svc.storage.list_pending_requests(user_id)
+        limit, offset = parse_pagination(default_limit=50, max_limit=100)
+        requests_list, has_more = svc.storage.list_pending_requests(
+            user_id, limit=limit, offset=offset
+        )
         requester_ids = [r.requester_id for r in requests_list]
         profiles = svc.storage.get_user_profiles_batch(requester_ids) if requester_ids else {}
 
@@ -299,7 +317,14 @@ def list_friend_requests():
             d["requester_profile"] = _enrich_profile(profiles[r.requester_id].model_dump()) if r.requester_id in profiles else None
             result.append(d)
 
-        return jsonify({"requests": result})
+        return jsonify(
+            {
+                "requests": result,
+                "limit": limit,
+                "offset": offset,
+                "has_more": has_more,
+            }
+        )
     except Exception as e:
         return api_error_from_exception(e)
 
@@ -312,7 +337,10 @@ def list_sent_requests():
     svc = get_services()
 
     try:
-        sent = svc.storage.list_sent_requests(user_id)
+        limit, offset = parse_pagination(default_limit=50, max_limit=100)
+        sent, has_more = svc.storage.list_sent_requests(
+            user_id, limit=limit, offset=offset
+        )
         addressee_ids = [s.addressee_id for s in sent]
         profiles = svc.storage.get_user_profiles_batch(addressee_ids) if addressee_ids else {}
 
@@ -322,7 +350,14 @@ def list_sent_requests():
             d["addressee_profile"] = _enrich_profile(profiles[s.addressee_id].model_dump()) if s.addressee_id in profiles else None
             result.append(d)
 
-        return jsonify({"sent": result})
+        return jsonify(
+            {
+                "sent": result,
+                "limit": limit,
+                "offset": offset,
+                "has_more": has_more,
+            }
+        )
     except Exception as e:
         return api_error_from_exception(e)
 
@@ -504,8 +539,13 @@ def list_shares():
     svc = get_services()
 
     try:
-        owned = svc.storage.list_shares_as_owner(user_id)
-        received = svc.storage.list_shares_as_recipient(user_id)
+        limit, offset = parse_pagination(default_limit=50, max_limit=100)
+        owned, owned_has_more = svc.storage.list_shares_as_owner(
+            user_id, limit=limit, offset=offset
+        )
+        received, received_has_more = svc.storage.list_shares_as_recipient(
+            user_id, limit=limit, offset=offset
+        )
 
         all_user_ids = set()
         for s in owned:
@@ -525,6 +565,10 @@ def list_shares():
         return jsonify({
             "owned": [enrich(s, "owner") for s in owned],
             "received": [enrich(s, "recipient") for s in received],
+            "limit": limit,
+            "offset": offset,
+            "owned_has_more": owned_has_more,
+            "received_has_more": received_has_more,
         })
     except Exception as e:
         return api_error_from_exception(e)
@@ -538,7 +582,10 @@ def list_received_shares():
     svc = get_services()
 
     try:
-        received = svc.storage.list_shares_as_recipient(user_id, status="pending")
+        limit, offset = parse_pagination(default_limit=50, max_limit=100)
+        received, has_more = svc.storage.list_shares_as_recipient(
+            user_id, status="pending", limit=limit, offset=offset
+        )
         owner_ids = [s.owner_id for s in received]
         profiles = svc.storage.get_user_profiles_batch(owner_ids) if owner_ids else {}
 
@@ -548,7 +595,14 @@ def list_received_shares():
             d["owner_profile"] = _enrich_profile(profiles[s.owner_id].model_dump()) if s.owner_id in profiles else None
             result.append(d)
 
-        return jsonify({"received": result})
+        return jsonify(
+            {
+                "received": result,
+                "limit": limit,
+                "offset": offset,
+                "has_more": has_more,
+            }
+        )
     except Exception as e:
         return api_error_from_exception(e)
 

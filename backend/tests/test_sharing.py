@@ -1464,3 +1464,47 @@ def test_previous_release_can_insert_friendships_without_pair_key(app):
                 status="pending",
             )
         )
+
+
+class TestCollectionPagination:
+    """Collection endpoints must accept limit/offset and report has_more (rule 11)."""
+
+    def _make_friends(self, client, a, b):
+        client.get("/api/profile", headers=auth(a))
+        client.get("/api/profile", headers=auth(b))
+        resp = client.post("/api/friends/request", headers=auth(a), json={"user_id": b})
+        fid = resp.get_json()["id"]
+        client.post(f"/api/friends/{fid}/accept", headers=auth(b))
+        return fid
+
+    def test_friends_pagination(self, client):
+        for peer in ("test-sharing-p1", "test-sharing-p2", "test-sharing-p3"):
+            self._make_friends(client, ALICE, peer)
+
+        first = client.get("/api/friends?limit=2", headers=auth(ALICE)).get_json()
+        assert len(first["friends"]) == 2
+        assert first["limit"] == 2
+        assert first["offset"] == 0
+        assert first["has_more"] is True
+
+        second = client.get("/api/friends?limit=2&offset=2", headers=auth(ALICE)).get_json()
+        assert len(second["friends"]) == 1
+        assert second["offset"] == 2
+        assert second["has_more"] is False
+
+        assert len(client.get("/api/friends?limit=10", headers=auth(ALICE)).get_json()["friends"]) == 3
+
+    def test_pending_requests_pagination(self, client):
+        for peer in ("test-sharing-r1", "test-sharing-r2"):
+            client.get("/api/profile", headers=auth(peer))
+            client.post("/api/friends/request", headers=auth(ALICE), json={"user_id": peer})
+        client.get("/api/profile", headers=auth(ALICE))
+
+        # Incoming requests belong to the peers; check the outgoing list instead.
+        page = client.get("/api/friends/sent?limit=1", headers=auth(ALICE)).get_json()
+        assert len(page["sent"]) == 1
+        assert page["has_more"] is True
+
+    def test_limit_is_clamped_to_maximum(self, client):
+        body = client.get("/api/friends?limit=10000", headers=auth(ALICE)).get_json()
+        assert body["limit"] == 100
