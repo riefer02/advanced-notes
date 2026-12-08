@@ -34,6 +34,7 @@ class SummarizationResult(BaseModel):
     digest: DigestResult
     usage: TokenUsageInfo | None = None
     model: str = ""
+    latency_ms: float | None = None
 
 
 class AISummarizerService:
@@ -95,6 +96,7 @@ class AISummarizerService:
                     digest=completion.parsed,
                     usage=completion.usage,
                     model=completion.model,
+                    latency_ms=completion.latency_ms,
                 )
 
             return completion.parsed
