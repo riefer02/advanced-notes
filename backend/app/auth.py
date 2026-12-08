@@ -5,7 +5,6 @@ This module provides JWT verification for Clerk authentication tokens.
 """
 
 import logging
-import os
 import threading
 import time
 from functools import wraps
@@ -22,7 +21,7 @@ from .services.resilience import retry_with_backoff
 logger = logging.getLogger(__name__)
 
 # Clerk configuration from environment
-CLERK_DOMAIN = os.getenv("CLERK_DOMAIN", "clerk.your-domain.com")
+CLERK_DOMAIN = Config.clerk_domain()
 
 # Cache for JWKS. Signing keys rotate, so entries expire; an unknown `kid`
 # forces an immediate refresh (see verify_clerk_token).
@@ -189,8 +188,8 @@ def verify_clerk_token(token: str) -> dict[str, Any] | None:
         # tokens and tokens for other resources carry an audience.
         if not isinstance(session_id, str) or not session_id.startswith("sess_") or "aud" in payload:
             return None
-        allowed_subjects = os.getenv("CLERK_ALLOWED_SUBJECTS")
-        if allowed_subjects is not None and payload.get("sub") not in allowed_subjects.split():
+        allowed_subjects = Config.clerk_allowed_subjects()
+        if allowed_subjects is not None and payload.get("sub") not in allowed_subjects:
             return None
         return payload
 

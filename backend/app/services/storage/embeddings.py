@@ -107,9 +107,11 @@ class EmbeddingStorageMixin:
         query_embedding_literal: str,
         limit: int = 50,
         candidate_note_ids: list[str] | None = None,
-        embedding_model: str = "text-embedding-3-small",
+        embedding_model: str | None = None,
         max_candidates: int | None = None,
     ) -> list[Mapping[str, Any]]:
+        # Default resolved here so the model name lives in Config, not a default.
+        embedding_model = embedding_model or Config.OPENAI_EMBEDDING_MODEL
         limit = max(1, limit)
         if self.dialect == "postgresql":
             where_extra = ""
@@ -285,8 +287,9 @@ class EmbeddingStorageMixin:
         start_date: str | None = None,
         end_date: str | None = None,
         limit: int = 12,
-        embedding_model: str = "text-embedding-3-small",
+        embedding_model: str | None = None,
     ) -> list[Mapping[str, Any]]:
+        embedding_model = embedding_model or Config.OPENAI_EMBEDDING_MODEL
         limit = max(1, min(limit, 50))
         candidate_ids = self._filter_candidate_note_ids(
             user_id=user_id,

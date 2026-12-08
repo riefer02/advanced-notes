@@ -70,7 +70,7 @@ CI runs `--severity ERROR`; `make lint-rules` surfaces both.
 | 18 | No sensitive fields in logs | review |
 | 19 | No raw SQL interpolation | review (all values are bound today) |
 | 20 | No hardcoded secrets | env-only `Config` |
-| 21 | No env access outside `config.py` | `.semgrep.yml` `python-no-env-outside-config` (WARNING) |
+| 21 | No env access outside `config.py` | `python-no-env-outside-config`; every setting is a `Config` accessor |
 | 22 | No unsanitized HTML | `.semgrep.yml` `ts-no-dangerously-set-inner-html`; `html.escape` for mail |
 | 23 | No `eval`/`exec`/dynamic code | `.semgrep.yml` `python-no-eval` |
 
@@ -127,7 +127,7 @@ CI runs `--severity ERROR`; `make lint-rules` surfaces both.
 | 55 | Execution limits on recursive agents | n/a (no recursive path) |
 | 56 | Permission checks for destructive MCP tools | read/write tool split + `required_scope` |
 | 57 | Versioned prompt identifiers | `services/prompts.py` registry; `chat_json(prompt_id=...)` + semgrep `python-no-inline-system-prompt` |
-| 58 | No hardcoded model names outside the registry | `.semgrep.yml` `python-no-hardcoded-model-name` (WARNING); `Config` + `chat_model()`/`vision_model()` |
+| 58 | No hardcoded model names outside the registry | `python-no-hardcoded-model-name`; `Config.OPENAI_*` + `chat_model()`/`vision_model()`/`embedding_model()` |
 | 59 | Cost and latency instrumentation | `chat_json()` latency + `TokenUsage`; every model path records tokens, latency and model |
 
 ## Conventions that are now code

@@ -135,6 +135,12 @@ class Config:
     # adds latency and output tokens to short structured-output calls. "none"
     # keeps behavior close to the old gpt-4o-mini path and allows temperature.
     OPENAI_REASONING_EFFORT: str = os.getenv("OPENAI_REASONING_EFFORT", "none")
+    # Models that document `reasoning_effort="none"`; others reject it.
+    REASONING_NONE_MODEL_PREFIXES: tuple[str, ...] = (
+        "gpt-6-luna",
+        "gpt-6.1-terra",
+        "gpt-6-sol",
+    )
     OPENAI_EMBEDDING_MODEL: str = os.getenv(
         "OPENAI_EMBEDDING_MODEL", "text-embedding-3-small"
     )
@@ -336,6 +342,131 @@ class Config:
             "ci": "test",
         }
         return aliases.get(v, v)
+
+    # ------------------------------------------------------------------
+    # Environment accessors (rule 21: only this module reads the environment)
+    # ------------------------------------------------------------------
+    @classmethod
+    def clerk_domain(cls) -> str:
+        return os.getenv("CLERK_DOMAIN", "clerk.your-domain.com")
+
+    @classmethod
+    def clerk_allowed_subjects(cls) -> frozenset[str] | None:
+        raw = os.getenv("CLERK_ALLOWED_SUBJECTS")
+        return None if raw is None else frozenset(raw.split())
+
+    @classmethod
+    def clerk_secret_key(cls) -> str:
+        return os.environ["CLERK_SECRET_KEY"]
+
+    @classmethod
+    def frontend_url(cls) -> str | None:
+        return os.getenv("FRONTEND_URL")
+
+    @classmethod
+    def flask_env(cls) -> str:
+        return os.getenv("FLASK_ENV", "")
+
+    @classmethod
+    def is_development(cls) -> bool:
+        return cls.flask_env() == "development"
+
+    @classmethod
+    def sentry_dsn(cls) -> str | None:
+        return os.getenv("SENTRY_DSN")
+
+    @classmethod
+    def database_url(cls) -> str | None:
+        return os.getenv("DATABASE_URL")
+
+    @classmethod
+    def allow_sqlite(cls) -> bool:
+        return os.getenv("ALLOW_SQLITE", "").strip().lower() in {"1", "true", "yes"}
+
+    @classmethod
+    def openai_configured(cls) -> bool:
+        return bool(cls.OPENAI_API_KEY)
+
+    # -- MCP -----------------------------------------------------------
+    @classmethod
+    def _flag(cls, name: str) -> bool:
+        return os.getenv(name) == "1"
+
+    @classmethod
+    def mcp_private_verifier_enabled(cls) -> bool:
+        return cls._flag("MCP_PRIVATE_VERIFIER_ENABLED")
+
+    @classmethod
+    def mcp_token_issuance_enabled(cls) -> bool:
+        return cls._flag("MCP_TOKEN_ISSUANCE_ENABLED")
+
+    @classmethod
+    def mcp_gateway_enabled(cls) -> bool:
+        return cls._flag("MCP_GATEWAY_ENABLED")
+
+    @classmethod
+    def mcp_writes_enabled(cls) -> bool:
+        return cls._flag("MCP_WRITES_ENABLED")
+
+    @classmethod
+    def mcp_resource_url(cls) -> str:
+        return os.environ["MCP_RESOURCE_URL"]
+
+    @classmethod
+    def mcp_clerk_issuer(cls) -> str:
+        return os.environ["MCP_CLERK_ISSUER"]
+
+    @classmethod
+    def mcp_web_origin(cls) -> str:
+        return os.environ["MCP_WEB_ORIGIN"]
+
+    @classmethod
+    def mcp_allowed_origins(cls) -> tuple[str, ...]:
+        return tuple(os.getenv("MCP_ALLOWED_ORIGINS", "").split())
+
+    @classmethod
+    def mcp_database_url(cls) -> str:
+        return os.environ["MCP_DATABASE_URL"]
+
+    @classmethod
+    def mcp_cursor_signing_key(cls) -> str:
+        return os.environ["MCP_CURSOR_SIGNING_KEY"]
+
+    @classmethod
+    def mcp_internal_verify_url(cls) -> str:
+        return os.environ["MCP_INTERNAL_VERIFY_URL"]
+
+    @classmethod
+    def mcp_internal_verify_secret(cls) -> str:
+        return os.environ["MCP_INTERNAL_VERIFY_SECRET"]
+
+    @classmethod
+    def mcp_oauth_client_ids(cls) -> frozenset[str]:
+        return frozenset(os.getenv("MCP_OAUTH_CLIENT_IDS", "").split())
+
+    @classmethod
+    def mcp_bind_host(cls) -> str:
+        return os.getenv("MCP_BIND_HOST", "127.0.0.1")
+
+    @classmethod
+    def mcp_port(cls) -> int:
+        return int(os.getenv("PORT", "8000"))
+
+    @classmethod
+    def forwarded_allow_ips(cls) -> str:
+        return os.getenv("FORWARDED_ALLOW_IPS", "127.0.0.1")
+
+    @classmethod
+    def mcp_allowed_subjects(cls) -> frozenset[str]:
+        """Require an explicit account list for the hosted MCP pilot."""
+        return frozenset(os.getenv("MCP_ALLOWED_SUBJECTS", "").split())
+
+    @classmethod
+    def mcp_secret(cls, name: str) -> str | None:
+        value = os.getenv(name)
+        if value is not None and len(value.encode()) < 32:
+            raise ValueError(f"{name} must contain at least 32 bytes.")
+        return value
 
     @classmethod
     def warn_deprecated_models(cls) -> None:
