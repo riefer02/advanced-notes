@@ -113,3 +113,63 @@ def test_delete_account_purges_user_authored_email_outbox(client, app):
     with storage._session_scope() as session:
         remaining = session.query(EmailOutbox).all()
     assert remaining == []
+
+
+def test_purge_user_data_empties_every_user_scoped_table(app):
+    """Sweep the schema: no user-scoped table may keep a deleted user's rows.
+
+    The DTO-level assertions above only prove the accessors return nothing. This
+    walks the ORM metadata so a table added later is covered automatically
+    instead of silently retaining data.
+    """
+    from sqlalchemy import func, select
+
+    from app.database import Base
+
+    storage = app.extensions["services"].storage
+    _seed_account(storage, "u1")
+    _seed_account(storage, "u2")
+
+    # Deliberate exception: the MCP account state row is kept as a tombstone
+    # (deleted_at is set) so revoked credentials cannot be re-created for the
+    # same subject. It holds no profile data.
+    keep_tombstone = {"mcp_account_states"}
+    user_scoped = [
+        t
+        for t in Base.metadata.sorted_tables
+        if "user_id" in t.columns and t.name not in keep_tombstone
+    ]
+
+    with storage._session_scope() as session:
+        before = {
+            t.name: session.execute(
+                select(func.count()).select_from(t).where(t.c.user_id == "u2")
+            ).scalar_one()
+            for t in user_scoped
+        }
+
+    counts = storage.purge_user_data("u1")
+
+    with storage._session_scope() as session:
+        for table in user_scoped:
+            remaining = session.execute(
+                select(func.count()).select_from(table).where(table.c.user_id == "u1")
+            ).scalar_one()
+            assert remaining == 0, f"{table.name} still holds rows for the deleted user"
+
+            other = session.execute(
+                select(func.count()).select_from(table).where(table.c.user_id == "u2")
+            ).scalar_one()
+            assert other == before[table.name], f"{table.name} lost another user's rows"
+
+    # The tombstone is the one retained row, and it must be marked deleted.
+    from app.database import MCPAccountState
+
+    with storage._session_scope() as session:
+        state = session.execute(
+            select(MCPAccountState).where(MCPAccountState.user_id == "u1")
+        ).scalar_one_or_none()
+    assert state is not None, "the MCP tombstone must outlive the account"
+    assert state.deleted_at is not None, "the tombstone must record the deletion"
+
+    assert counts.get("notes"), "purge reported no deletions"
