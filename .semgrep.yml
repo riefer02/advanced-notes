@@ -1,8 +1,9 @@
 # Agent-native lint rules — the conventions ruff/eslint cannot express.
 #
-#   ERROR   blocks CI (`--severity ERROR`)
-#   WARNING currently has violations; it surfaces debt without breaking the build.
-#           Fix the listed sites, then promote the rule to ERROR.
+# Every rule is ERROR: the debt that used to keep four of them at WARNING
+# severity has been paid down, so CI now blocks on all of them.
+# Run locally with `make lint-rules`, or `uvx semgrep --config .semgrep.yml`
+# for the full inventory.
 #
 # Run locally: `make lint-rules` (adds --severity ERROR) or
 #              `uvx semgrep --config .semgrep.yml` (shows everything).
@@ -161,7 +162,7 @@ rules:
 
   - id: skipped-test-needs-issue-reference
     languages: [typescript, python]
-    severity: WARNING
+    severity: ERROR
     message: >-
       Skipped tests must reference an issue (rule 43), e.g.
       `it.skip("...", () => {}) // CHISOS-123`. Otherwise it is forgotten.
@@ -177,7 +178,7 @@ rules:
   # --------------------------------------------------------------------------
   - id: python-no-env-outside-config
     languages: [python]
-    severity: WARNING
+    severity: ERROR
     message: >-
       Read configuration through `Config`, not `os.environ`/`os.getenv`
       directly (rule 21). One source of truth per setting, one place to validate.
@@ -195,7 +196,7 @@ rules:
 
   - id: python-no-bare-except-pass
     languages: [python]
-    severity: WARNING
+    severity: ERROR
     message: >-
       Swallowing an exception hides the failure (rule 24/28). Log it with
       `logger.exception(...)`, or re-raise. If it is truly expected, say why.
@@ -211,7 +212,7 @@ rules:
 
   - id: python-no-print-in-app
     languages: [python]
-    severity: WARNING
+    severity: ERROR
     message: >-
       `print` bypasses structured logging and Sentry (rule 32). Use the module
       logger from `app.observability`.
@@ -225,7 +226,7 @@ rules:
 
   - id: python-no-hardcoded-model-name
     languages: [python]
-    severity: WARNING
+    severity: ERROR
     message: >-
       Model identifiers belong in the registry (rule 58), not at the call site.
       Add a `Config`/`MODELS` entry and reference it.

@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-import os
 from urllib.parse import urlsplit
 
+from ..config import Config
 from ..lib.clock import utc_now
 from ..lib.mcp_token import NOTE_SCOPES, PAT_PREFIX, NoteScope, pat_digest, pat_id
 
@@ -33,11 +33,8 @@ def validate_resource(url: str) -> None:
 
 def mcp_allowed_subjects() -> frozenset[str]:
     """Require an explicit account list for the hosted MCP pilot."""
-    return frozenset(os.getenv("MCP_ALLOWED_SUBJECTS", "").split())
+    return Config.mcp_allowed_subjects()
 
 
 def mcp_secret(name: str) -> str | None:
-    value = os.getenv(name)
-    if value is not None and len(value.encode()) < 32:
-        raise ValueError(f"{name} must contain at least 32 bytes.")
-    return value
+    return Config.mcp_secret(name)
