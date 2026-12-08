@@ -12,12 +12,11 @@ from pydantic import AfterValidator, BaseModel, Field, StringConstraints
 from pydantic.experimental.missing_sentinel import MISSING
 from sqlalchemy.exc import SQLAlchemyError
 
-from ..services.folder_utils import normalize_folder_path
+from ..errors import InvalidPersonalTokenError, MCPAccountDeletedError, NoteVersionConflictError
+from ..lib.folders import normalize_folder_path
 from ..services.mcp import pat_id
 from ..services.storage import NoteStorage
-from ..services.storage.mcp import InvalidPersonalTokenError, MCPAccountDeletedError
 from ..services.storage.mcp_writes import WRITE_SCOPES, NotePatch, NoteWriteError, WriteAction
-from ..services.storage.notes import NoteVersionConflictError
 from .auth import mcp_request_id
 from .tools import (
     INVALID_NOTE_TEXT,

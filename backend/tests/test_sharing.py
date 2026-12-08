@@ -9,10 +9,10 @@ from pathlib import Path
 
 import pytest
 
-from app.services.models import MealEntryMetadata
+from app.models import MealEntryMetadata
 from app.services.vinyl_extractor import VinylExtractionResult
-from tests.helpers import UsageReportingFake, auth as _auth
-from tests.helpers import make_app
+from tests.helpers import UsageReportingFake, make_app
+from tests.helpers import auth as _auth
 
 # ============================================================================
 # FEATURE-SPECIFIC FAKES

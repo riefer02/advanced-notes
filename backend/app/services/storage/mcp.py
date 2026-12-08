@@ -20,26 +20,15 @@ from ...database import (
     MCPWriteOperation,
     NoteEmbeddingJob,
 )
+from ...errors import InvalidPersonalTokenError, MCPAccountDeletedError, PersonalTokenLimitError
 from ...lib.clock import utc_now
-from ..mcp import PAT_PREFIX, NoteScope, pat_digest, pat_id
+from ...lib.mcp_token import PAT_PREFIX, NoteScope, pat_digest, pat_id
 from .engine import insert_for_session
 from .mcp_audit import append_mcp_audit_event
 
 logger = logging.getLogger(__name__)
 _TOKEN_LIMIT = 10
 _LAST_USED_INTERVAL = timedelta(minutes=15)
-
-
-class MCPAccountDeletedError(Exception):
-    """The account has been deleted and cannot perform MCP operations."""
-
-
-class InvalidPersonalTokenError(Exception):
-    """The credential expired or was revoked before a write could start."""
-
-
-class PersonalTokenLimitError(Exception):
-    """The account has reached its active personal token limit."""
 
 
 class PersonalTokenInfo(BaseModel):

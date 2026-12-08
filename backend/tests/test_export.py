@@ -4,7 +4,7 @@ import io
 import json
 import zipfile
 
-from app.services.models import MealEntryMetadata, NoteMetadata
+from app.models import MealEntryMetadata, NoteMetadata
 
 
 def _seed(storage, user_id: str) -> None:
@@ -136,7 +136,7 @@ def test_zip_streams_audio_from_storage(monkeypatch):
 def test_audio_sources_respects_the_size_budget(monkeypatch):
     from app.config import Config
     from app.services import export_service
-    from app.services.models import AudioClip
+    from app.models import AudioClip
 
     monkeypatch.setattr(Config, "MAX_EXPORT_AUDIO_BYTES", 100, raising=False)
     monkeypatch.setattr(

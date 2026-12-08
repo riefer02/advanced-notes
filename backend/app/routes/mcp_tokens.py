@@ -8,10 +8,10 @@ from flask import Blueprint, g, jsonify, request
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from ..auth import require_auth
+from ..errors import InvalidAuditCursorError, MCPAccountDeletedError, PersonalTokenLimitError
+from ..lib.mcp_token import MCP_AUDIT_PAGE_MAX
 from ..services.container import get_services
 from ..services.mcp import NoteScope, mcp_allowed_subjects, mcp_secret, validate_resource
-from ..services.storage.mcp import MCPAccountDeletedError, PersonalTokenLimitError
-from ..services.storage.mcp_audit import MCP_AUDIT_PAGE_MAX, InvalidAuditCursorError
 from ._helpers import api_error, api_error_from_exception, parse_json
 
 bp = Blueprint("mcp_tokens", __name__)

@@ -19,7 +19,7 @@ from ...database import Note as NoteORM
 from ...database import NoteEmbedding as NoteEmbeddingORM
 from ...database import VinylEmbedding as VinylEmbeddingORM
 from ...lib.clock import utc_now
-from ..embeddings import vector_from_json
+from ...lib.vectors import vector_from_json
 from .engine import insert_for_session
 
 
@@ -176,7 +176,7 @@ class EmbeddingStorageMixin:
         if not q_vec:
             return []
 
-        from ..embeddings import cosine_similarity, normalize_similarity
+        from ...lib.vectors import cosine_similarity, normalize_similarity
 
         scored = []
         for row in rows:

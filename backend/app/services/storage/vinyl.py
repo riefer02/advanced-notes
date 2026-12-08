@@ -12,9 +12,9 @@ from ...database import VinylImage as VinylImageORM
 from ...database import VinylRecord as VinylRecordORM
 from ...database import VinylTrack as VinylTrackORM
 from ...lib.clock import utc_now
-from ..models import VinylImage as VinylImageDTO
-from ..models import VinylRecord as VinylRecordDTO
-from ..models import VinylTrack as VinylTrackDTO
+from ...models import VinylImage as VinylImageDTO
+from ...models import VinylRecord as VinylRecordDTO
+from ...models import VinylTrack as VinylTrackDTO
 from .engine import _deserialize_tags, _serialize_tags
 
 

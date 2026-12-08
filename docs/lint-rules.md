@@ -42,9 +42,9 @@ CI runs `--severity ERROR`; `make lint-rules` surfaces both.
 |---|---|---|
 | 1 | No business logic in controllers | review + file budget (not yet automated) |
 | 2 | No data access in UI components | convention: `lib/api/*` → hooks → components |
-| 3 | No importing another module's private internals | review; `import-linter` planned |
-| 4 | No cycles between features | `import/no-cycle` in `frontend/eslint.config.mjs` |
-| 5 | No cross-layer imports (`routes → services → storage`) | review; `import-linter` planned |
+| 3 | No importing another module's private internals | `import-linter` contracts; pure helpers live in `app/lib` |
+| 4 | No cycles between features | `import/no-cycle` (frontend) + `import-linter` layers (backend) |
+| 5 | No cross-layer imports (`routes → services → storage`) | `make lint-arch` — layers + two forbidden contracts |
 | 6 | No ad-hoc external clients outside `services/` | review |
 | 7 | Complexity and file-size limits | ruff `C90` (15), file budget planned |
 | 8 | Versioned durable workflow names | n/a until a workflow registry exists |
@@ -132,6 +132,9 @@ CI runs `--severity ERROR`; `make lint-rules` surfaces both.
 
 ## Conventions that are now code
 
+- **Layers**: `app.lib` (pure helpers) and `app.models` (DTOs) may be imported
+  by anything; `routes`/`mcp_gateway` → `services` → `storage` only downwards. A
+  direct route→storage import fails `make lint-arch`.
 - **Model calls**: `chat_json(response_model, prompt_id=..., user=...)` from
   `openai_provider`. It owns the schema, reasoning override, timeout, usage and
   latency, so services cannot drift. Never call `beta.chat.completions.parse`

@@ -13,13 +13,13 @@ from sqlalchemy import delete, select, tuple_
 from sqlalchemy.orm import Session
 
 from ...database import MCPWriteCounter, MCPWriteOperation, Note
+from ...errors import NoteVersionConflictError
 from ...lib.clock import utc_now
-from ..models import NoteMetadata
+from ...models import NoteMetadata
 from .embedding_jobs import enqueue_note_embedding
 from .engine import _deserialize_tags
 from .mcp import check_mcp_write
 from .mcp_audit import AuditOutcome, append_mcp_audit_event
-from .notes import NoteVersionConflictError
 
 WriteAction = Literal["create", "update", "delete", "restore"]
 WRITE_SCOPES = {

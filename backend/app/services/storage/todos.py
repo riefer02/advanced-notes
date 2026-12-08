@@ -8,7 +8,7 @@ from sqlalchemy import desc, func
 
 from ...database import Todo as TodoORM
 from ...lib.clock import utc_now
-from ..models import Todo as TodoDTO
+from ...models import Todo as TodoDTO
 
 
 def _todo_to_dto(todo: TodoORM) -> TodoDTO:

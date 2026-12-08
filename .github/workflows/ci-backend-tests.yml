@@ -50,6 +50,10 @@ jobs:
         working-directory: backend
         run: uv run ruff check app/ --output-format=github
 
+      - name: Check architecture boundaries (import-linter)
+        working-directory: backend
+        run: uv run lint-imports
+
       - name: Run pytest with coverage
         working-directory: backend
         run: uv run python -m pytest tests/ -v --cov=app --cov-report=term-missing --cov-fail-under=50
