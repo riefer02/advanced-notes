@@ -1,4 +1,5 @@
 import json as _json
+from contextlib import suppress
 
 from flask import Blueprint, g, jsonify
 
@@ -156,11 +157,24 @@ def ask_notes():
         # If embeddings are down, skip semantic search and rank keyword hits
         # only. Never pass a zero vector to pgvector: cosine distance is
         # undefined for it and can produce NaN scores (invalid JSON).
-        q_vec = with_fallback(
-            lambda: svc.embeddings.embed_query(plan.semantic_query),
+        q_call = with_fallback(
+            lambda: svc.embeddings.embed_query_with_usage(plan.semantic_query),
             fallback=lambda: None,
             service="embeddings",
         )
+        q_vec = q_call.vector if q_call is not None else None
+        if q_call is not None:
+            with suppress(Exception):
+                svc.usage_tracking.record_usage(
+                    user_id=user_id,
+                    service_type="embedding",
+                    model=q_call.model,
+                    prompt_tokens=q_call.usage.prompt_tokens if q_call.usage else None,
+                    total_tokens=q_call.usage.total_tokens if q_call.usage else None,
+                    latency_ms=q_call.latency_ms,
+                    endpoint="/api/ask",
+                    count_toward_quota=False,
+                )
         q_literal = None
         if q_vec is not None:
             q_literal = (

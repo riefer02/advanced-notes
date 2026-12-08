@@ -14,6 +14,7 @@ from app.services.container import Services
 from app.services.meal_extractor import ExtractedFoodItem, MealExtractionResult, MealType
 from app.services.models import MealEntryMetadata
 from app.services.storage import NoteStorage
+from tests.fake_embeddings import EmbeddingUsageFake
 from tests.helpers import UsageReportingFake
 
 # ============================================================================
@@ -57,7 +58,7 @@ class _FakeSummarizer:
         return _DigestResult()
 
 
-class _FakeEmbeddings:
+class _FakeEmbeddings(EmbeddingUsageFake):
     model = "test-embedding-model"
 
     def embed_text(self, text):

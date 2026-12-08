@@ -13,6 +13,25 @@ from .storage.embedding_jobs import note_embedding_text
 logger = logging.getLogger(__name__)
 
 
+def _record_embedding_usage(user_id: str, call) -> None:  # noqa: ANN001
+    """Embedding spend happens off-request; record it without failing the job."""
+    from contextlib import suppress
+
+    from .usage_tracking import UsageTrackingService
+
+    with suppress(Exception):
+        UsageTrackingService().record_usage(
+            user_id=user_id,
+            service_type="embedding",
+            model=call.model,
+            prompt_tokens=call.usage.prompt_tokens if call.usage else None,
+            total_tokens=call.usage.total_tokens if call.usage else None,
+            latency_ms=call.latency_ms,
+            endpoint="embedding-worker",
+            count_toward_quota=False,
+        )
+
+
 def process_note_embedding(storage: NoteStorage, embeddings: EmbeddingsService) -> bool:
     claim = storage.claim_note_embedding_job()
     if claim is None:
@@ -25,7 +44,9 @@ def process_note_embedding(storage: NoteStorage, embeddings: EmbeddingsService) 
         existing = storage.get_note_embedding(claim.user_id, claim.note_id, embeddings.model)
         if not existing or existing["content_hash"] != claim.content_hash:
             try:
-                vector = embeddings.embed_text(text)
+                call = embeddings.embed_text_with_usage(text)
+                vector = call.vector
+                _record_embedding_usage(claim.user_id, call)
             except OpenAIError:
                 vector = []
             succeeded = bool(vector)
