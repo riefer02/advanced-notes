@@ -87,7 +87,7 @@ export function DeleteAccountDialog({ open, onOpenChange, onDeleted }: DeleteAcc
             value={confirmation}
             onChange={(event) => setConfirmation(event.target.value)}
             autoComplete="off"
-            autoFocus
+            autoFocus /* eslint-disable-line jsx-a11y/no-autofocus -- the user just opened this edit/create affordance; focusing it is the intent */
             disabled={deleting}
             aria-required="true"
           />
