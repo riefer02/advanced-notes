@@ -5,13 +5,13 @@ from __future__ import annotations
 import logging
 
 import requests
-from flask import Blueprint, current_app, g, jsonify, request
+from flask import Blueprint, current_app, g, jsonify
 
 from ..auth import require_auth
 from ..config import Config
 from ..services import s3_audio, s3_avatar, s3_vinyl
 from ..services.container import get_services
-from ._helpers import api_error, api_error_from_exception
+from ._helpers import api_error, api_error_from_exception, json_object
 
 bp = Blueprint("account", __name__)
 log = logging.getLogger(__name__)
@@ -86,7 +86,7 @@ def delete_account():
     orphaned personal audio behind; the DB purge itself is one transaction.
     """
     user_id = g.user_id
-    payload = request.get_json(silent=True) or {}
+    payload = json_object(required=False)
     if payload.get("confirm") != "DELETE":
         return api_error("Type DELETE to confirm account deletion", 400)
 

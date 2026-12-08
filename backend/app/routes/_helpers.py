@@ -11,20 +11,22 @@ import traceback
 from contextlib import suppress
 from datetime import UTC, datetime
 from functools import wraps
+from typing import TypeVar
 from uuid import uuid4
 
 from flask import g, jsonify, request
+from pydantic import BaseModel, ValidationError
 from sqlalchemy.exc import SQLAlchemyError
 
 from ..asr import transcribe_bytes
 from ..config import Config
+from ..errors import RequestValidationError
 from ..services import s3_audio
 from ..services.container import get_services
 from ..services.rate_limit import InFlightLimiter
 from ..services.resilience import ExternalServiceError
 
 logger = logging.getLogger(__name__)
-
 # Dedup state for cost alerts — resets on deploy (acceptable for personal project)
 _cost_alert_sent_for_month: str | None = None
 
@@ -94,6 +96,46 @@ def api_error(
     return response, status
 
 
+_TModel = TypeVar("_TModel", bound=BaseModel)
+
+
+def json_object(*, required: bool = True) -> dict:
+    """Return the request's JSON body, guaranteed to be an object.
+
+    `request.get_json(silent=True)` returns *any* JSON value: a list, string or
+    number. Calling `.get()` on those raises `AttributeError`, which surfaces as
+    a 500 (and, on the public report endpoint, emails an admin alert). Validate
+    the shape once here and return a 400 instead.
+
+    `required=False` treats a missing body as `{}`, matching the previous
+    `or {}` behaviour without accepting non-object bodies.
+    """
+    data = request.get_json(silent=True)
+    if data is None:
+        if required:
+            raise RequestValidationError("Request body must be a JSON object")
+        return {}
+    if not isinstance(data, dict):
+        raise RequestValidationError("Request body must be a JSON object")
+    return data
+
+
+def parse_json(model: type[_TModel], *, required: bool = True) -> _TModel:
+    """Validate the JSON body against a pydantic request model.
+
+    Validation failures become a 400 with per-field detail, never a 500.
+    """
+    data = json_object(required=required)
+    try:
+        return model.model_validate(data)
+    except ValidationError as exc:
+        details = exc.errors(include_url=False, include_input=False)
+        fields = ", ".join(
+            ".".join(str(part) for part in error["loc"]) or "body" for error in details
+        )
+        raise RequestValidationError(f"Invalid request body: {fields}") from exc
+
+
 def api_error_from_exception(
     exc: Exception,
     *,
@@ -105,6 +147,12 @@ def api_error_from_exception(
     Exception text must never reach the client: it leaks SQL, filesystem
     paths, and upstream provider details.
     """
+    if isinstance(exc, RequestValidationError):
+        # A malformed body is a client error, not a server bug. Re-raise so the
+        # app-level handler renders it as a JSON 400 (with field details) even
+        # though most routes wrap their body parsing in `except Exception`.
+        raise exc
+
     if isinstance(exc, ExternalServiceError):
         # A provider outage is not our bug: report it as unavailable, with a
         # safe message that does not include the upstream error.

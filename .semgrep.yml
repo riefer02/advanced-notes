@@ -37,6 +37,25 @@ rules:
         - backend/app/**
 
   # --------------------------------------------------------------------------
+  # Request bodies
+  # --------------------------------------------------------------------------
+  - id: python-no-raw-json-body
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Parse bodies with `json_object()` / `parse_json(model)` from
+      `routes._helpers`. A valid-JSON non-object body (`[1]`) makes `.get()`
+      raise AttributeError and returns a 500; the helper returns a 400.
+    patterns:
+      - pattern-regex: 'request\.get_json\('
+    paths:
+      include:
+        - backend/app/**
+      exclude:
+        - backend/app/routes/_helpers.py   # the helper itself
+        - backend/app/mcp_oauth.py          # signed endpoint, already type-guarded
+
+  # --------------------------------------------------------------------------
   # Data access
   # --------------------------------------------------------------------------
   - id: python-no-select-star

@@ -2,7 +2,7 @@ from flask import Blueprint, g, jsonify, request
 
 from ..auth import require_auth
 from ..services.container import get_services
-from ._helpers import api_error, api_error_from_exception, parse_pagination
+from ._helpers import api_error, api_error_from_exception, json_object, parse_pagination
 
 bp = Blueprint("todos", __name__)
 
@@ -63,7 +63,7 @@ def create_todo():
     svc = get_services()
 
     try:
-        data = request.get_json()
+        data = json_object()
         if not data:
             return api_error("No data provided", 400)
 
@@ -94,7 +94,7 @@ def update_todo(todo_id: str):
     svc = get_services()
 
     try:
-        data = request.get_json() or {}
+        data = json_object(required=False)
 
         todo = svc.storage.update_todo(
             user_id,
@@ -202,7 +202,7 @@ def accept_note_todos(note_id: str):
     svc = get_services()
 
     try:
-        data = request.get_json() or {}
+        data = json_object(required=False)
         todo_ids = data.get("todo_ids", [])
 
         if not todo_ids:

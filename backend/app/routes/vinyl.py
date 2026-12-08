@@ -17,6 +17,7 @@ from ._helpers import (
     _maybe_send_cost_alert,
     api_error,
     api_error_from_exception,
+    json_object,
     parse_pagination,
     require_quota,
     resolve_target_user,
@@ -65,7 +66,7 @@ def create_vinyl_record():
     svc = get_services()
 
     try:
-        data = request.get_json()
+        data = json_object()
         if not data:
             return api_error("No data provided", 400)
 
@@ -272,7 +273,7 @@ def update_vinyl_record(record_id: str):
     svc = get_services()
 
     try:
-        data = request.get_json()
+        data = json_object()
         if not data:
             return api_error("No data provided", 400)
 

@@ -19,6 +19,7 @@ from ._helpers import (
     _transcribe_audio_clip,
     api_error,
     api_error_from_exception,
+    json_object,
     parse_pagination,
     quota_exceeded_response,
     require_audio_clips,
@@ -60,9 +61,7 @@ def create_meal():  # noqa: C901 - move validation into a schema next
     user_id = g.user_id
     svc = get_services()
 
-    data = request.get_json(silent=True)
-    if not isinstance(data, dict):
-        return api_error("No data provided", 400)
+    data = json_object()
 
     meal_type = data.get("meal_type")
     meal_type = meal_type.strip().lower() if isinstance(meal_type, str) else ""
@@ -555,7 +554,7 @@ def update_meal(meal_id: str):
     svc = get_services()
 
     try:
-        data = request.get_json()
+        data = json_object()
         if not data:
             return api_error("No data provided", 400)
 
@@ -629,7 +628,7 @@ def add_meal_item(meal_id: str):
     svc = get_services()
 
     try:
-        data = request.get_json()
+        data = json_object()
         if not data:
             return api_error("No data provided", 400)
 
@@ -661,7 +660,7 @@ def update_meal_item(meal_id: str, item_id: str):
     svc = get_services()
 
     try:
-        data = request.get_json() or {}
+        data = json_object(required=False)
         name = data.get("name")
         portion = data.get("portion")
         if name is not None and not isinstance(name, str):

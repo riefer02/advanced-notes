@@ -9,7 +9,7 @@ import json
 import logging
 
 import requests
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, jsonify
 
 from ..config import Config
 from ..services.container import get_services
@@ -18,6 +18,7 @@ from ..services.sns_verification import (
     is_aws_sns_url,
     verify_sns_message,
 )
+from ._helpers import json_object
 
 logger = logging.getLogger(__name__)
 
@@ -79,9 +80,7 @@ def _confirm_subscription(payload: dict):
 @bp.post("/webhooks/sns")
 def sns_webhook():
     """Receive SES bounce/complaint events forwarded by SNS."""
-    payload = request.get_json(silent=True)
-    if not isinstance(payload, dict):
-        return jsonify({"error": "invalid payload"}), 400
+    payload = json_object()
 
     try:
         verify_sns_message(payload)

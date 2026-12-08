@@ -1,6 +1,6 @@
 import json as _json
 
-from flask import Blueprint, g, jsonify, request
+from flask import Blueprint, g, jsonify
 
 from ..auth import require_auth
 from ..services.ask_service import RetrievedSource, extract_inline_citation_ids
@@ -13,6 +13,7 @@ from ._helpers import (
     _maybe_send_cost_alert,
     api_error,
     api_error_from_exception,
+    json_object,
     parse_pagination,
     require_quota,
 )
@@ -121,7 +122,7 @@ def ask_notes():
     """Ask a natural-language question about your notes."""
     user_id = g.user_id
     svc = get_services()
-    data = request.get_json(silent=True) or {}
+    data = json_object(required=False)
 
     query = (data.get("query") or "").strip()
     if not query:
