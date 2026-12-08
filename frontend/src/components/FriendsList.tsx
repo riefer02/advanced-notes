@@ -41,9 +41,7 @@ export default function FriendsList({ currentUserId }: { currentUserId: string }
       {/* Pending Requests */}
       {requestsError ? (
         <Alert variant="destructive" className="flex items-center justify-between">
-          <AlertDescription className="text-[13px]">
-            Couldn’t load friend requests.
-          </AlertDescription>
+          <AlertDescription className="text-13">Couldn’t load friend requests.</AlertDescription>
           <Button variant="ghost" size="sm" className="ml-3" onClick={() => void refetchRequests()}>
             Retry
           </Button>
@@ -78,12 +76,12 @@ export default function FriendsList({ currentUserId }: { currentUserId: string }
         </h3>
 
         {loadingFriends || loadingRequests ? (
-          <div className="text-ink-subtle rounded-xl border border-dashed border-line px-4 py-6 text-center text-[13px]">
+          <div className="text-ink-subtle rounded-xl border border-dashed border-line px-4 py-6 text-center text-13">
             Loading friends…
           </div>
         ) : friendsError ? (
           <div className="border-line rounded-xl border border-dashed px-4 py-6 text-center">
-            <p className="text-destructive text-[13px]">
+            <p className="text-destructive text-13">
               Couldn’t load your friends
               {friendsErrorValue?.message ? `: ${friendsErrorValue.message}` : '.'}
             </p>
@@ -98,7 +96,7 @@ export default function FriendsList({ currentUserId }: { currentUserId: string }
           </div>
         ) : friends.length === 0 ? (
           <div className="border-line bg-surface-muted/30 rounded-xl border border-dashed px-4 py-8 text-center">
-            <p className="text-ink text-[13px] font-medium">No friends yet</p>
+            <p className="text-ink text-13 font-medium">No friends yet</p>
             <p className="text-ink-subtle mt-1 text-xs">Use the search above to find people.</p>
           </div>
         ) : (

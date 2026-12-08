@@ -1,9 +1,10 @@
 import logging
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from flask import Blueprint, g, jsonify, request
 
 from ..auth import require_auth
+from ..lib.clock import utc_now
 from ..services.container import get_services
 from ._helpers import api_error, api_error_from_exception, parse_pagination
 
@@ -50,7 +51,7 @@ def create_feedback():
                 return api_error("rating must be an integer", 400)
 
         # Keep the admin inbox from being flooded by a single user.
-        now = datetime.utcnow()
+        now = utc_now()
         if svc.storage.count_feedback_since(user_id, now - timedelta(minutes=1)) >= 1:
             return api_error("Please wait a moment before submitting more feedback", 429)
         if svc.storage.count_feedback_since(user_id, now - timedelta(days=1)) >= 10:

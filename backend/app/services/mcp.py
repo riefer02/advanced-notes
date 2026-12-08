@@ -6,9 +6,10 @@ import hashlib
 import hmac
 import os
 import re
-from datetime import UTC, datetime
 from typing import Literal
 from urllib.parse import urlsplit
+
+from ..lib.clock import utc_now
 
 NoteScope = Literal["notes:read", "notes:create", "notes:update", "notes:delete"]
 NOTE_SCOPES: tuple[NoteScope, ...] = ("notes:read", "notes:create", "notes:update", "notes:delete")
@@ -16,9 +17,9 @@ PAT_PREFIX = "chisos_pat_"
 _PAT = re.compile(r"chisos_pat_([A-Za-z0-9_-]{22})\.[A-Za-z0-9_-]{43}", re.ASCII)
 
 
-def utc_now() -> datetime:
-    """Return UTC in the same naive form as the database timestamps."""
-    return datetime.now(UTC).replace(tzinfo=None)
+# Re-exported for existing callers; the helper itself lives in app.lib so that
+# storage code never has to import from services.
+__all__ = ["NOTE_SCOPES", "NoteScope", "PAT_PREFIX", "pat_digest", "pat_id", "utc_now"]
 
 
 def pat_id(token: str) -> str | None:

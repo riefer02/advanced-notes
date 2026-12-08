@@ -276,6 +276,9 @@ def require_auth(f):
 
         return f(*args, **kwargs)
 
+    # Machine-readable marker: tests assert route coverage (see
+    # tests/test_auth_coverage.py) instead of trusting review.
+    decorated_function.__chisos_auth__ = "required"
     return decorated_function
 
 
@@ -322,4 +325,5 @@ def optional_auth(f):
 
         return f(*args, **kwargs)
 
+    decorated_function.__chisos_auth__ = "optional"
     return decorated_function

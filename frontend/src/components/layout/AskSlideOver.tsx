@@ -281,7 +281,7 @@ export function AskSlideOver({ isOpen, onClose }: { isOpen: boolean; onClose: ()
               >
                 Clear
               </button>
-              <span className="text-ink-subtle ml-auto text-[11px]">⌘/Ctrl + Enter to ask</span>
+              <span className="text-ink-subtle ml-auto text-2xs">⌘/Ctrl + Enter to ask</span>
             </div>
           </div>
 
@@ -292,7 +292,7 @@ export function AskSlideOver({ isOpen, onClose }: { isOpen: boolean; onClose: ()
             >
               <ul className="space-y-1.5">
                 {ASK_STAGES.map((stage, index) => (
-                  <li key={stage} className="flex items-center gap-2 text-[13px]">
+                  <li key={stage} className="flex items-center gap-2 text-13">
                     {index < askStage ? (
                       <Check className="text-positive size-3.5" aria-hidden />
                     ) : index === askStage ? (
@@ -316,7 +316,7 @@ export function AskSlideOver({ isOpen, onClose }: { isOpen: boolean; onClose: ()
 
           {askError && (
             <Callout tone="danger" label="Could not answer">
-              <p className="text-destructive text-[13px] leading-5">{askError}</p>
+              <p className="text-destructive text-13 leading-5">{askError}</p>
             </Callout>
           )}
 
@@ -324,7 +324,7 @@ export function AskSlideOver({ isOpen, onClose }: { isOpen: boolean; onClose: ()
             <div className="space-y-5">
               {askResult.warnings?.length > 0 && (
                 <Callout tone="warning" label="Warnings">
-                  <ul className="text-warning list-disc space-y-1 pl-4 text-[12px] leading-5">
+                  <ul className="text-warning list-disc space-y-1 pl-4 text-xs leading-5">
                     {askResult.warnings.map((w, i) => (
                       <li key={i}>{w}</li>
                     ))}
@@ -366,7 +366,7 @@ export function AskSlideOver({ isOpen, onClose }: { isOpen: boolean; onClose: ()
                     {copyState === 'copied' ? 'Copied' : 'Copy answer'}
                   </Button>
                   {copyState === 'error' && (
-                    <span className="text-destructive text-[11px]">Could not copy</span>
+                    <span className="text-destructive text-2xs">Could not copy</span>
                   )}
                 </div>
               </div>
@@ -374,7 +374,7 @@ export function AskSlideOver({ isOpen, onClose }: { isOpen: boolean; onClose: ()
               {plan && (
                 <Disclosure summary="How this answer was made" hint="filters and query">
                   <div className="space-y-3">
-                    <div className="flex flex-wrap gap-1.5 text-[11px]">
+                    <div className="flex flex-wrap gap-1.5 text-2xs">
                       {timeRange?.start_date && (
                         <span className="border-line bg-surface-muted text-ink-muted rounded-full border px-2 py-0.5">
                           {timeRange.start_date} → {timeRange.end_date || '…'}
@@ -433,14 +433,14 @@ export function AskSlideOver({ isOpen, onClose }: { isOpen: boolean; onClose: ()
                       >
                         <div className="flex items-center justify-between gap-3">
                           <div className="flex min-w-0 items-center gap-2.5">
-                            <span className="bg-surface-muted text-ink-subtle grid size-5 shrink-0 place-items-center rounded text-[10px] font-semibold">
+                            <span className="bg-surface-muted text-ink-subtle grid size-5 shrink-0 place-items-center rounded text-3xs font-semibold">
                               {index + 1}
                             </span>
                             <div className="min-w-0">
-                              <div className="text-ink truncate text-[13px] font-medium">
+                              <div className="text-ink truncate text-13 font-medium">
                                 {source.title}
                               </div>
-                              <div className="text-ink-subtle mt-0.5 text-[11px]">
+                              <div className="text-ink-subtle mt-0.5 text-2xs">
                                 {source.kind === 'note'
                                   ? formatShortDate(source.updated_at)
                                   : source.kind === 'meal'
@@ -466,7 +466,7 @@ export function AskSlideOver({ isOpen, onClose }: { isOpen: boolean; onClose: ()
                         <button
                           key={i}
                           onClick={() => void handleAskQuery(followup)}
-                          className="border-line bg-surface-muted hover:bg-surface-sunken focus-visible:ring-ring text-ink rounded-lg border px-3 py-2 text-left text-[13px] transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                          className="border-line bg-surface-muted hover:bg-surface-sunken focus-visible:ring-ring text-ink rounded-lg border px-3 py-2 text-left text-13 transition-colors focus-visible:ring-2 focus-visible:outline-none"
                         >
                           {followup}
                         </button>
@@ -488,14 +488,12 @@ export function AskSlideOver({ isOpen, onClose }: { isOpen: boolean; onClose: ()
         width="max-w-xl"
       >
         {isLoadingSourceNote ? (
-          <div className="text-ink-subtle py-10 text-[13px]">Loading note…</div>
+          <div className="text-ink-subtle py-10 text-13">Loading note…</div>
         ) : sourceNoteError && !selectedSourceNote ? (
-          <p className="text-destructive py-6 text-[13px]">{sourceNoteError}</p>
+          <p className="text-destructive py-6 text-13">{sourceNoteError}</p>
         ) : selectedSourceNote ? (
           <>
-            {sourceNoteError && (
-              <p className="text-destructive mb-3 text-[13px]">{sourceNoteError}</p>
-            )}
+            {sourceNoteError && <p className="text-destructive mb-3 text-13">{sourceNoteError}</p>}
             <NoteDetail
               note={selectedSourceNote}
               view={

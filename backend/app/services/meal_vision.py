@@ -13,12 +13,12 @@ follows the same client/timeout conventions as ``vinyl_extractor`` and
 from __future__ import annotations
 
 import os
-from datetime import date
 from functools import lru_cache
 
 from openai import OpenAI, OpenAIError
 from pydantic import BaseModel, Field
 
+from ..lib.clock import utc_today
 from .meal_extractor import MealType
 from .openai_provider import chat_reasoning_extra_body, get_openai_client
 
@@ -103,7 +103,7 @@ class MealVisionService:
             raise ValueError("An image is required")
 
         if current_date is None:
-            current_date = date.today().isoformat()
+            current_date = utc_today().isoformat()
 
         try:
             completion = self.client.beta.chat.completions.parse(

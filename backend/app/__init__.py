@@ -14,7 +14,9 @@ from .services.container import Services, create_services
 _REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9._:-]{1,64}$")
 
 
-def create_app(*, services: Services | None = None, testing: bool = False):
+def create_app(  # noqa: C901 - app wiring; extract a factory module next
+    *, services: Services | None = None, testing: bool = False
+):
     app = Flask(__name__)
 
     # Global request-body cap. Individual endpoints enforce tighter limits.

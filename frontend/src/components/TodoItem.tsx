@@ -174,20 +174,20 @@ export default function TodoItem({ todo, showNoteLink = true }: TodoItemProps) {
           <>
             <div className="min-w-[10rem] flex-1">
               <p
-                className={`text-[13px] leading-5 ${
+                className={`text-13 leading-5 ${
                   isCompleted ? 'text-ink-subtle line-through' : 'text-ink'
                 }`}
               >
                 {todo.title}
               </p>
               {todo.description && (
-                <p className="text-ink-subtle mt-0.5 line-clamp-1 text-[11px] leading-4">
+                <p className="text-ink-subtle mt-0.5 line-clamp-1 text-2xs leading-4">
                   {todo.description}
                 </p>
               )}
-              <div className="text-ink-subtle mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
+              <div className="text-ink-subtle mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-2xs">
                 {isSuggested && (
-                  <Badge variant="warning" className="h-4 px-1.5 text-[10px] leading-none">
+                  <Badge variant="warning" className="h-4 px-1.5 text-3xs leading-none">
                     Suggested
                   </Badge>
                 )}
@@ -268,7 +268,7 @@ export default function TodoItem({ todo, showNoteLink = true }: TodoItemProps) {
       </div>
 
       {mutationError && (
-        <p className="text-destructive mt-1.5 text-[11px] leading-4" role="status">
+        <p className="text-destructive mt-1.5 text-2xs leading-4" role="status">
           {mutationError.message}
         </p>
       )}

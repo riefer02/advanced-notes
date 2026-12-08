@@ -40,7 +40,7 @@ export function DetailCardHeader({
         </span>
       )}
       <div className="min-w-0 flex-1">
-        <h3 className="text-ink text-[13px] leading-5 font-semibold tracking-[-0.01em]">{title}</h3>
+        <h3 className="text-ink text-13 leading-5 font-semibold tracking-[-0.01em]">{title}</h3>
         {subtitle && <p className="text-ink-subtle mt-0.5 text-xs leading-4">{subtitle}</p>}
       </div>
       {action && <div className="shrink-0">{action}</div>}
@@ -142,7 +142,7 @@ export function DataPoint({
       <dt className="text-2xs text-ink-subtle font-medium tracking-[0.06em] uppercase">{label}</dt>
       <dd
         className={cn(
-          'text-ink mt-0.5 text-[13px] leading-5 font-medium break-words',
+          'text-ink mt-0.5 text-13 leading-5 font-medium break-words',
           mono && 'font-mono text-xs font-normal'
         )}
       >
@@ -227,7 +227,7 @@ export function Disclosure({
           <ChevronDown className={cn('size-3.5 transition-transform', !open && '-rotate-90')} />
           {summary}
         </span>
-        {hint && <span className="text-ink-subtle text-[11px] font-normal">{hint}</span>}
+        {hint && <span className="text-ink-subtle text-2xs font-normal">{hint}</span>}
       </button>
       <div id={id} hidden={!open} className="pt-2.5">
         {children}

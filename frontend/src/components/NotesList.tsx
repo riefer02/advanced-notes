@@ -172,7 +172,7 @@ export default function NotesList({
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-        <p className="text-ink-subtle text-[11px] leading-4" aria-live="polite">
+        <p className="text-ink-subtle text-2xs leading-4" aria-live="polite">
           {isSearchMode
             ? notes.length >= SEARCH_RESULT_CAP
               ? `Showing first ${SEARCH_RESULT_CAP} matches — refine your search to narrow the list.`
@@ -253,7 +253,7 @@ function EmptyNotes({
     <div className="border-line bg-surface-muted/40 rounded-xl border border-dashed p-8 text-center">
       <FileText className="text-line-strong mx-auto size-10" aria-hidden />
       <h3 className="text-ink mt-3 text-sm font-semibold">{title}</h3>
-      <p className="text-ink-muted mx-auto mt-1.5 max-w-sm text-[13px] leading-5">{description}</p>
+      <p className="text-ink-muted mx-auto mt-1.5 max-w-sm text-13 leading-5">{description}</p>
 
       {(isSearchMode || isTagMode || view !== 'active') && onBrowseAll ? (
         <Button variant="outline" size="sm" className="mt-4" onClick={onBrowseAll}>
@@ -310,7 +310,7 @@ function NoteItem({ note, isSelected, onClick, onTagClick }: NoteItemProps) {
         >
           <span className="flex items-center gap-1.5">
             <span
-              className={`truncate text-[13px] leading-5 font-semibold tracking-[-0.01em] ${
+              className={`truncate text-13 leading-5 font-semibold tracking-[-0.01em] ${
                 isSelected ? 'text-brand' : 'text-ink'
               }`}
             >
@@ -343,7 +343,7 @@ function NoteItem({ note, isSelected, onClick, onTagClick }: NoteItemProps) {
         />
       </div>
 
-      <div className="text-ink-subtle mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] leading-4">
+      <div className="text-ink-subtle mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-2xs leading-4">
         <span>{formatShortDate(note.updated_at || note.created_at)}</span>
         {note.word_count > 0 && (
           <>

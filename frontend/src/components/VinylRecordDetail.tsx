@@ -58,10 +58,10 @@ export default function VinylRecordDetail({
               )}
             </div>
             <div className="min-w-0 flex-1 pt-0.5">
-              <h2 className="text-ink text-[17px] leading-6 font-semibold tracking-[-0.02em] break-words">
+              <h2 className="text-ink text-[17px] leading-6 font-semibold tracking-tightish break-words">
                 {record.album_title}
               </h2>
-              <p className="text-ink-muted mt-0.5 text-[13px] leading-5">{record.artist}</p>
+              <p className="text-ink-muted mt-0.5 text-13 leading-5">{record.artist}</p>
               <MetaBar className="mt-2">
                 {record.release_year && <MetaItem>{record.release_year}</MetaItem>}
                 {record.format && <MetaItem>{record.format}</MetaItem>}
@@ -72,7 +72,7 @@ export default function VinylRecordDetail({
                   {record.genre.map((g) => (
                     <span
                       key={g}
-                      className="border-line bg-surface-muted text-ink-muted rounded border px-1.5 py-0.5 text-[10px] font-medium tracking-[0.02em] uppercase"
+                      className="border-line bg-surface-muted text-ink-muted rounded border px-1.5 py-0.5 text-3xs font-medium tracking-[0.02em] uppercase"
                     >
                       {g}
                     </span>
@@ -107,14 +107,14 @@ export default function VinylRecordDetail({
                       index > 0 ? 'border-line border-t' : ''
                     }`}
                   >
-                    <span className="text-ink-subtle w-7 shrink-0 font-mono text-[10px] tabular-nums">
+                    <span className="text-ink-subtle w-7 shrink-0 font-mono text-3xs tabular-nums">
                       {track.side ? `${track.side}${track.position ?? ''}` : (track.position ?? '')}
                     </span>
-                    <span className="text-ink flex-1 truncate text-[13px] leading-5">
+                    <span className="text-ink flex-1 truncate text-13 leading-5">
                       {track.title}
                     </span>
                     {track.duration && (
-                      <span className="text-ink-subtle shrink-0 font-mono text-[10px] tabular-nums">
+                      <span className="text-ink-subtle shrink-0 font-mono text-3xs tabular-nums">
                         {track.duration}
                       </span>
                     )}
@@ -126,9 +126,7 @@ export default function VinylRecordDetail({
 
           {record.notes && (
             <DetailSection label="Notes">
-              <p className="text-ink-muted text-[13px] leading-6 whitespace-pre-wrap">
-                {record.notes}
-              </p>
+              <p className="text-ink-muted text-13 leading-6 whitespace-pre-wrap">{record.notes}</p>
             </DetailSection>
           )}
 

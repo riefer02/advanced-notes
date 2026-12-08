@@ -59,6 +59,8 @@ select = [
     "B",      # flake8-bugbear
     "C4",     # flake8-comprehensions
     "SIM",    # flake8-simplify
+    "DTZ",    # flake8-datetimez (timezone-aware datetimes; naive only via app.lib.clock)
+    "C90",    # mccabe complexity
 ]
 ignore = [
     "E501",   # line too long (handled by formatter)
@@ -67,6 +69,10 @@ ignore = [
 
 [tool.ruff.lint.isort]
 known-first-party = ["app"]
+
+[tool.ruff.lint.mccabe]
+# Ratchet: 15 today (5 known exceptions carry noqa + reason), tighten to 10.
+max-complexity = 15
 
 # ============================================================================
 # Mypy Configuration - Static type checking

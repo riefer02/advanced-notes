@@ -29,7 +29,7 @@ export function PageHeader({
           {title}
         </h1>
         {description && (
-          <p className="text-ink-muted mt-1 max-w-2xl text-[13px] leading-5">{description}</p>
+          <p className="text-ink-muted mt-1 max-w-2xl text-13 leading-5">{description}</p>
         )}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}

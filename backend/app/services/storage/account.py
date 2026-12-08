@@ -42,7 +42,7 @@ from ...database import VinylEmbedding as VinylEmbeddingORM
 from ...database import VinylImage as VinylImageORM
 from ...database import VinylRecord as VinylRecordORM
 from ...database import VinylTrack as VinylTrackORM
-from ..mcp import utc_now
+from ...lib.clock import utc_now
 from .mcp import lock_mcp_account
 
 

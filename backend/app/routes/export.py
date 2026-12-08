@@ -17,12 +17,13 @@ import tempfile
 import time
 import zipfile
 from contextlib import suppress
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 
 from flask import Blueprint, Response, g, request, send_file
 
 from ..auth import require_auth
 from ..config import Config
+from ..lib.clock import utc_today
 from ..services import s3_audio
 from ..services.container import get_services
 from ._helpers import api_error, api_error_from_exception
@@ -304,7 +305,7 @@ def export_account():
     svc = get_services()
     try:
         payload = _build_payload(svc.storage, user_id)
-        stamp = date.today().isoformat()
+        stamp = utc_today().isoformat()
 
         if fmt == "json":
             body = json.dumps(payload, ensure_ascii=False, indent=2)

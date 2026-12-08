@@ -113,7 +113,7 @@ export default function MealCalendar({
       {/* Day names header */}
       {isError && (
         <div className="border-line bg-destructive/5 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2">
-          <span className="text-destructive text-[12px]">
+          <span className="text-destructive text-xs">
             Couldn’t load meals for this month. This is an error, not an empty month.
           </span>
           <Button size="xs" variant="outline" onClick={() => void refetch()}>
@@ -125,7 +125,7 @@ export default function MealCalendar({
         {DAY_NAMES.map((day) => (
           <div
             key={day}
-            className="text-ink-subtle py-2 text-center text-[10px] font-medium tracking-[0.08em] uppercase"
+            className="text-ink-subtle py-2 text-center text-3xs font-medium tracking-[0.08em] uppercase"
           >
             {day}
           </div>
@@ -179,7 +179,7 @@ export default function MealCalendar({
                     />
                   ))}
                   {meals.length > 4 && (
-                    <span className="text-ink-subtle text-[10px]">+{meals.length - 4}</span>
+                    <span className="text-ink-subtle text-3xs">+{meals.length - 4}</span>
                   )}
                 </div>
               )}
@@ -197,7 +197,7 @@ export default function MealCalendar({
 
       {/* Legend */}
       <div className="px-4 py-3 border-t border-line bg-surface-muted">
-        <div className="flex flex-wrap gap-4 text-[11px]">
+        <div className="flex flex-wrap gap-4 text-2xs">
           {(Object.entries(MEAL_TYPE_COLORS) as [MealType, string][]).map(([type, color]) => (
             <div key={type} className="flex items-center gap-1.5">
               <span className={`size-2 rounded-full ${color}`} />

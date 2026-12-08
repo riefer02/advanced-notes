@@ -343,20 +343,20 @@ function AccountAdminPage({ userId }: { userId: string }) {
                 {summary.errors.top_24h.map((item) => (
                   <div
                     key={item.fingerprint}
-                    className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-[13px]"
+                    className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-13"
                   >
                     <div className="min-w-0">
                       <span className="text-ink font-medium">{item.error_type || 'Error'}</span>{' '}
                       <span className="text-ink-subtle">on {item.route || 'unknown route'}</span>
                     </div>
-                    <div className="text-ink-subtle text-[11px]">
+                    <div className="text-ink-subtle text-2xs">
                       {item.count}× · last {formatDate(item.last_seen_at)}
                     </div>
                   </div>
                 ))}
               </div>
             ) : (
-              <p className="text-ink-subtle px-4 py-4 text-[13px]">
+              <p className="text-ink-subtle px-4 py-4 text-13">
                 {summary && !summary.database.ok
                   ? 'Database is unreachable; error data may be incomplete.'
                   : 'No server errors recorded. Good.'}
@@ -381,11 +381,11 @@ function AccountAdminPage({ userId }: { userId: string }) {
           />
           <div className="border-line space-y-2 border-t p-3">
             {reportsQuery.isLoading ? (
-              <p className="text-ink-subtle px-1 py-2 text-[13px]">Loading reports…</p>
+              <p className="text-ink-subtle px-1 py-2 text-13">Loading reports…</p>
             ) : reportsQuery.isError ? (
-              <p className="text-destructive px-1 py-2 text-[13px]">Could not load reports.</p>
+              <p className="text-destructive px-1 py-2 text-13">Could not load reports.</p>
             ) : reports.length === 0 ? (
-              <p className="text-ink-subtle px-1 py-2 text-[13px]">No reports.</p>
+              <p className="text-ink-subtle px-1 py-2 text-13">No reports.</p>
             ) : (
               reports.map((report) => (
                 <ReportRow
@@ -412,18 +412,18 @@ function AccountAdminPage({ userId }: { userId: string }) {
               className="border-0 pt-3"
             >
               {eventsQuery.isError ? (
-                <p className="text-destructive text-[13px]">Could not load ops events.</p>
+                <p className="text-destructive text-13">Could not load ops events.</p>
               ) : events.length === 0 ? (
-                <p className="text-ink-subtle text-[13px]">No events recorded.</p>
+                <p className="text-ink-subtle text-13">No events recorded.</p>
               ) : (
                 <div className="divide-line divide-y">
                   {events.map((event) => (
-                    <div key={event.id} className="py-2.5 text-[13px]">
+                    <div key={event.id} className="py-2.5 text-13">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-ink font-medium">
                           {event.status} {event.error_type || 'Error'}
                         </span>
-                        <span className="text-ink-subtle text-[11px]">
+                        <span className="text-ink-subtle text-2xs">
                           {formatDate(event.created_at)}
                         </span>
                       </div>
@@ -431,7 +431,7 @@ function AccountAdminPage({ userId }: { userId: string }) {
                         {event.method} {event.route || event.path || '—'}
                       </p>
                       {event.message && (
-                        <p className="text-ink-subtle mt-1 line-clamp-2 text-[11px]">
+                        <p className="text-ink-subtle mt-1 line-clamp-2 text-2xs">
                           {event.message}
                         </p>
                       )}
@@ -499,12 +499,10 @@ function AnalyticsSection({
       />
 
       {isLoading ? (
-        <p className="text-ink-subtle border-line border-t px-4 py-4 text-[13px]">
-          Loading analytics…
-        </p>
+        <p className="text-ink-subtle border-line border-t px-4 py-4 text-13">Loading analytics…</p>
       ) : isError || !data ? (
         <div className="border-line flex flex-wrap items-center justify-between gap-2 border-t px-4 py-4">
-          <p className="text-destructive text-[13px]">
+          <p className="text-destructive text-13">
             {error instanceof Error ? error.message : 'Could not load analytics.'}
           </p>
           <Button size="sm" variant="outline" onClick={onRetry}>
@@ -512,7 +510,7 @@ function AnalyticsSection({
           </Button>
         </div>
       ) : !schemaReady ? (
-        <p className="text-ink-subtle border-line border-t px-4 py-4 text-[13px]">
+        <p className="text-ink-subtle border-line border-t px-4 py-4 text-13">
           This page is newer than the API response. Deploy the backend, then refresh.
         </p>
       ) : (
@@ -564,15 +562,15 @@ function AnalyticsSection({
             />
           </div>
 
-          <p className="text-ink-subtle px-4 pb-2 text-[11px]">
+          <p className="text-ink-subtle px-4 pb-2 text-2xs">
             Activation only counts users whose 7-day window has matured; a first event is the signup
             proxy.
           </p>
 
           <div className="border-line border-t px-4 pt-3 pb-2">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h4 className="text-ink text-[13px] font-semibold">Daily events</h4>
-              <span className="text-ink-subtle text-[11px]">
+              <h4 className="text-ink text-13 font-semibold">Daily events</h4>
+              <span className="text-ink-subtle text-2xs">
                 {data.total_events} events · {data.unique_users} users
               </span>
             </div>
@@ -611,16 +609,16 @@ function AnalyticsSection({
 
           <div className="border-line border-t px-4 py-3">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h4 className="text-ink text-[13px] font-semibold">Weekly retention</h4>
-              <span className="text-ink-subtle text-[11px]">Last 8 cohort weeks</span>
+              <h4 className="text-ink text-13 font-semibold">Weekly retention</h4>
+              <span className="text-ink-subtle text-2xs">Last 8 cohort weeks</span>
             </div>
             {data.cohorts.length === 0 ? (
-              <p className="text-ink-subtle mt-1 text-[12px]">
+              <p className="text-ink-subtle mt-1 text-xs">
                 No new-user cohorts in this window yet.
               </p>
             ) : (
               <div className="mt-2 overflow-x-auto">
-                <table className="w-full text-left text-[12px]">
+                <table className="w-full text-left text-xs">
                   <caption className="sr-only">Weekly new-user retention</caption>
                   <thead>
                     <tr className="text-ink-subtle">
@@ -662,7 +660,7 @@ function AnalyticsSection({
                 </table>
               </div>
             )}
-            <p className="text-ink-subtle mt-2 text-[11px]">
+            <p className="text-ink-subtle mt-2 text-2xs">
               W1–W4 = active in the Nth week after signup. — means the window has not elapsed yet.
               Rates on cohorts under 5 users are noisy.
             </p>
@@ -670,19 +668,19 @@ function AnalyticsSection({
 
           <div className="border-line border-t px-4 py-3">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h4 className="text-ink text-[13px] font-semibold">Events</h4>
-              <span className="text-ink-subtle text-[11px]">
+              <h4 className="text-ink text-13 font-semibold">Events</h4>
+              <span className="text-ink-subtle text-2xs">
                 Top {Math.min(10, data.by_name.length)} of {data.by_name.length}
               </span>
             </div>
             <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
               {data.by_name.slice(0, 10).map((item) => (
-                <span key={item.name} className="text-ink-muted text-[12px]">
+                <span key={item.name} className="text-ink-muted text-xs">
                   <span className="text-ink font-medium">{item.count}</span> {item.name}
                 </span>
               ))}
               {data.by_name.length === 0 && (
-                <span className="text-ink-subtle text-[12px]">No events yet.</span>
+                <span className="text-ink-subtle text-xs">No events yet.</span>
               )}
             </div>
           </div>
@@ -706,14 +704,14 @@ function ReportRow({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Badge variant={reportVariant(report.status)}>{report.status}</Badge>
-          <span className="text-ink text-[13px] font-medium">{formatDate(report.created_at)}</span>
+          <span className="text-ink text-13 font-medium">{formatDate(report.created_at)}</span>
         </div>
-        <span className="text-ink-subtle text-[11px]">{report.page || 'unknown page'}</span>
+        <span className="text-ink-subtle text-2xs">{report.page || 'unknown page'}</span>
       </div>
-      <p className="text-ink mt-2 text-[13px] whitespace-pre-wrap">
+      <p className="text-ink mt-2 text-13 whitespace-pre-wrap">
         {report.message || '(no message)'}
       </p>
-      <p className="text-ink-subtle mt-1 text-[11px]">
+      <p className="text-ink-subtle mt-1 text-2xs">
         User: {report.user_id || 'anonymous'} · Notified: {formatDate(report.notified_at)}
       </p>
       {report.status !== 'resolved' && report.status !== 'ignored' && (

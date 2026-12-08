@@ -14,6 +14,7 @@ from ...database import Digest as DigestORM
 from ...database import Feedback as FeedbackORM
 from ...database import ProblemReport as ProblemReportORM
 from ...database import UserSettings as UserSettingsORM
+from ...lib.clock import utc_now
 from ..models import AskHistory as AskHistoryDTO
 from ..models import Digest as DigestDTO
 from ..models import FeedbackResponse as FeedbackDTO
@@ -72,7 +73,7 @@ class SettingsStorageMixin:
                 return _user_settings_to_dto(settings)
 
             settings_id = str(uuid4())
-            now = datetime.utcnow()
+            now = utc_now()
             new_settings = UserSettingsORM(
                 id=settings_id,
                 user_id=user_id,
@@ -111,7 +112,7 @@ class SettingsStorageMixin:
                 .filter(UserSettingsORM.user_id == user_id)
                 .one_or_none()
             )
-            now = datetime.utcnow()
+            now = utc_now()
 
             if not settings:
                 settings = UserSettingsORM(
@@ -141,7 +142,7 @@ class SettingsStorageMixin:
 
     def save_digest(self, user_id: str, content: str) -> str:
         digest_id = str(uuid4())
-        now = datetime.utcnow()
+        now = utc_now()
         db_digest = DigestORM(
             id=digest_id,
             user_id=user_id,
@@ -215,7 +216,7 @@ class SettingsStorageMixin:
         source_scores_json: str | None = None,
     ) -> str:
         ask_id = str(uuid4())
-        now = datetime.utcnow()
+        now = utc_now()
         row = AskHistoryORM(
             id=ask_id,
             user_id=user_id,
@@ -308,7 +309,7 @@ class SettingsStorageMixin:
         rating: int | None = None,
     ) -> FeedbackDTO:
         feedback_id = str(uuid4())
-        now = datetime.utcnow()
+        now = utc_now()
 
         feedback = FeedbackORM(
             id=feedback_id,
@@ -416,7 +417,7 @@ class SettingsStorageMixin:
             ip=ip,
             user_agent=user_agent,
             status="new",
-            created_at=datetime.utcnow(),
+            created_at=utc_now(),
         )
 
         with self._session_scope() as session:
@@ -433,7 +434,7 @@ class SettingsStorageMixin:
             )
             if not report:
                 return False
-            report.notified_at = datetime.utcnow()
+            report.notified_at = utc_now()
             session.add(report)
             return True
 

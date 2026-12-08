@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from datetime import datetime
 from uuid import uuid4
 
 from sqlalchemy import desc, func
 
 from ...database import Todo as TodoORM
+from ...lib.clock import utc_now
 from ..models import Todo as TodoDTO
 
 
@@ -42,7 +42,7 @@ class TodoStorageMixin:
         extraction_context: str | None = None,
     ) -> TodoDTO:
         todo_id = str(uuid4())
-        now = datetime.utcnow()
+        now = utc_now()
 
         todo = TodoORM(
             id=todo_id,
@@ -140,7 +140,7 @@ class TodoStorageMixin:
                 todo.title = title
             if description is not None:
                 todo.description = description
-            todo.updated_at = datetime.utcnow()
+            todo.updated_at = utc_now()
             session.add(todo)
             return _todo_to_dto(todo)
 
@@ -164,7 +164,7 @@ class TodoStorageMixin:
                 return None
 
             todo.status = "accepted"
-            todo.updated_at = datetime.utcnow()
+            todo.updated_at = utc_now()
             session.add(todo)
             return _todo_to_dto(todo)
 
@@ -178,7 +178,7 @@ class TodoStorageMixin:
             if not todo:
                 return None
 
-            now = datetime.utcnow()
+            now = utc_now()
             todo.status = "completed"
             todo.completed_at = now
             todo.updated_at = now
@@ -190,7 +190,7 @@ class TodoStorageMixin:
             return 0
 
         with self._session_scope() as session:
-            now = datetime.utcnow()
+            now = utc_now()
             result = (
                 session.query(TodoORM)
                 .filter(

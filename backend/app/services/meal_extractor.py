@@ -5,12 +5,12 @@ This module provides meal data extraction from voice transcriptions.
 Uses structured outputs with Pydantic models for reliable JSON responses.
 """
 
-from datetime import date
 from enum import StrEnum
 
 from openai import OpenAI, OpenAIError
 from pydantic import BaseModel, Field
 
+from ..lib.clock import utc_today
 from .openai_provider import build_openai_client, chat_model, chat_reasoning_extra_body
 
 
@@ -113,7 +113,7 @@ class MealExtractorService:
             raise ValueError("Transcription cannot be empty")
 
         if current_date is None:
-            current_date = date.today().isoformat()
+            current_date = utc_today().isoformat()
 
         # Build the extraction prompt
         prompt = self._build_prompt(transcription, current_date)

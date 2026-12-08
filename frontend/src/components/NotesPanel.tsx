@@ -271,7 +271,7 @@ export default function NotesPanel({
         {/* Header */}
         <div className="border-line border-b pb-3">
           <div className="flex items-baseline justify-between gap-3">
-            <h2 className="text-ink text-xl leading-6 font-semibold tracking-[-0.02em]">
+            <h2 className="text-ink text-xl leading-6 font-semibold tracking-tightish">
               Your Notes
             </h2>
             <span aria-live="polite" className="text-ink-subtle text-xs font-medium tabular-nums">
@@ -379,7 +379,7 @@ export default function NotesPanel({
                 <button
                   type="button"
                   onClick={clearFilters}
-                  className="text-brand hover:text-brand/80 focus-visible:ring-ring min-h-7 rounded px-1 text-[11px] font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                  className="text-brand hover:text-brand/80 focus-visible:ring-ring min-h-7 rounded px-1 text-2xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none"
                 >
                   Clear all
                 </button>
@@ -457,7 +457,7 @@ export default function NotesPanel({
           <div className="space-y-4">
             {actionError && (
               <Alert variant="destructive">
-                <AlertDescription className="flex items-center justify-between gap-3 text-[13px]">
+                <AlertDescription className="flex items-center justify-between gap-3 text-13">
                   <span>{actionError}</span>
                   <button
                     type="button"
@@ -527,7 +527,7 @@ function FilterChip({
   onClear: () => void
 }) {
   return (
-    <span className="border-brand/20 bg-brand-soft text-brand inline-flex min-h-7 max-w-full items-center gap-1 rounded-md border pr-0.5 pl-1.5 text-[11px] font-medium">
+    <span className="border-brand/20 bg-brand-soft text-brand inline-flex min-h-7 max-w-full items-center gap-1 rounded-md border pr-0.5 pl-1.5 text-2xs font-medium">
       <Icon className="size-3 shrink-0" aria-hidden />
       <span className="max-w-40 truncate">{label}</span>
       <button

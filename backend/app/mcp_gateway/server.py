@@ -150,7 +150,9 @@ class _RequestGuard:
         finally:
             mcp_request_id.reset(request_context)
 
-    async def _dispatch(self, scope: Scope, receive: Receive, send: Send) -> None:
+    async def _dispatch(  # noqa: C901 - ASGI fan-out; split by transport next
+        self, scope: Scope, receive: Receive, send: Send
+    ) -> None:
         request = Request(scope, receive)
         authorization = request.headers.getlist("authorization")
         if len(authorization) > 1 or request.scope["query_string"]:

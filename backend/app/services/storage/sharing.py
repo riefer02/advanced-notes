@@ -11,6 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from ...database import Friendship as FriendshipORM
 from ...database import ResourceShare as ResourceShareORM
 from ...database import UserProfile as UserProfileORM
+from ...lib.clock import utc_now
 from ..models import FriendshipResponse as FriendshipDTO
 from ..models import ResourceShareResponse as ResourceShareDTO
 from ..models import UserProfileResponse as UserProfileDTO
@@ -56,7 +57,7 @@ class SharingStorageMixin:
         username: str | None = None,
     ) -> UserProfileDTO:
         with self._session_scope() as session:
-            now = datetime.utcnow()
+            now = utc_now()
             profile_id = str(uuid4())
             db_profile = UserProfileORM(
                 id=profile_id,
@@ -107,7 +108,7 @@ class SharingStorageMixin:
                 p.bio = bio
             if discoverable is not None:
                 p.discoverable = discoverable
-            p.updated_at = datetime.utcnow()
+            p.updated_at = utc_now()
             session.flush()
             return self._profile_to_dto(p)
 
@@ -125,7 +126,7 @@ class SharingStorageMixin:
             if not p:
                 return None
             p.avatar_storage_key = avatar_storage_key
-            p.updated_at = datetime.utcnow()
+            p.updated_at = utc_now()
             session.flush()
             return self._profile_to_dto(p)
 
@@ -188,7 +189,7 @@ class SharingStorageMixin:
     def create_friendship(self, requester_id: str, addressee_id: str) -> FriendshipDTO:
         pair_key = _friend_pair_key(requester_id, addressee_id)
         with self._session_scope() as session:
-            now = datetime.utcnow()
+            now = utc_now()
             existing = (
                 session.query(FriendshipORM)
                 .filter(FriendshipORM.pair_key == pair_key)
@@ -244,7 +245,7 @@ class SharingStorageMixin:
             if not f:
                 return None
             f.status = status
-            f.updated_at = datetime.utcnow()
+            f.updated_at = utc_now()
             session.flush()
             return self._friendship_to_dto(f)
 
@@ -335,7 +336,7 @@ class SharingStorageMixin:
     ) -> ResourceShareDTO:
         resource_key = resource_id or ""
         with self._session_scope() as session:
-            now = datetime.utcnow()
+            now = utc_now()
             existing = (
                 session.query(ResourceShareORM)
                 .filter(
@@ -404,7 +405,7 @@ class SharingStorageMixin:
             if not s:
                 return None
             s.status = status
-            s.updated_at = datetime.utcnow()
+            s.updated_at = utc_now()
             session.flush()
             return self._share_to_dto(s)
 
@@ -502,7 +503,7 @@ class SharingStorageMixin:
             count = 0
             for s in shares:
                 s.status = "revoked"
-                s.updated_at = datetime.utcnow()
+                s.updated_at = utc_now()
                 count += 1
             return count
 

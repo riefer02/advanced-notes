@@ -78,7 +78,7 @@ function DesignSystemPage() {
             </div>
             <div>
               <p className="section-label mb-1">Title · 17 / semibold</p>
-              <p className="text-ink text-[17px] leading-6 font-semibold tracking-[-0.02em]">
+              <p className="text-ink text-[17px] leading-6 font-semibold tracking-tightish">
                 Weekly standup notes
               </p>
             </div>
@@ -91,7 +91,7 @@ function DesignSystemPage() {
             </div>
             <div>
               <p className="section-label mb-1">Body small · 13 / 1.25rem</p>
-              <p className="text-ink-muted max-w-[60ch] text-[13px] leading-5">
+              <p className="text-ink-muted max-w-[60ch] text-13 leading-5">
                 Summaries, descriptions, and helper copy use the small body size so they never
                 compete with the thing you came to read.
               </p>
@@ -145,7 +145,7 @@ function DesignSystemPage() {
             />
             <div className="border-line bg-surface shadow-card space-y-4 rounded-xl border p-4">
               <div>
-                <h3 className="text-ink text-[17px] leading-6 font-semibold tracking-[-0.02em]">
+                <h3 className="text-ink text-[17px] leading-6 font-semibold tracking-tightish">
                   Weekly standup notes
                 </h3>
                 <div className="mt-1.5 flex flex-wrap items-center gap-2">
@@ -160,7 +160,7 @@ function DesignSystemPage() {
                 </div>
               </div>
               <Callout label="Summary">
-                <p className="text-ink text-[13px] leading-5">
+                <p className="text-ink text-13 leading-5">
                   Design system pass: tighter detail cards, one meta line, shared primitives.
                 </p>
               </Callout>
@@ -168,7 +168,7 @@ function DesignSystemPage() {
                 {['design', 'frontend', 'q3'].map((tag) => (
                   <span
                     key={tag}
-                    className="border-line bg-surface-muted text-ink-muted rounded-md border px-2 py-0.5 text-[11px] font-medium"
+                    className="border-line bg-surface-muted text-ink-muted rounded-md border px-2 py-0.5 text-2xs font-medium"
                   >
                     {tag}
                   </span>
@@ -194,10 +194,10 @@ function DesignSystemPage() {
                   <Disc3 className="size-8" />
                 </div>
                 <div className="min-w-0 pt-0.5">
-                  <h3 className="text-ink text-[17px] leading-6 font-semibold tracking-[-0.02em]">
+                  <h3 className="text-ink text-[17px] leading-6 font-semibold tracking-tightish">
                     Kind of Blue
                   </h3>
-                  <p className="text-ink-muted mt-0.5 text-[13px]">Miles Davis</p>
+                  <p className="text-ink-muted mt-0.5 text-13">Miles Davis</p>
                   <MetaBar className="mt-2">
                     <MetaItem>1959</MetaItem>
                     <MetaItem>LP</MetaItem>
@@ -226,13 +226,11 @@ function DesignSystemPage() {
                         index > 0 ? 'border-line border-t' : ''
                       }`}
                     >
-                      <span className="text-ink-subtle w-7 shrink-0 font-mono text-[10px]">
+                      <span className="text-ink-subtle w-7 shrink-0 font-mono text-3xs">
                         {side}
                       </span>
-                      <span className="text-ink flex-1 truncate text-[13px] leading-5">
-                        {title}
-                      </span>
-                      <span className="text-ink-subtle shrink-0 font-mono text-[10px]">
+                      <span className="text-ink flex-1 truncate text-13 leading-5">{title}</span>
+                      <span className="text-ink-subtle shrink-0 font-mono text-3xs">
                         {duration}
                       </span>
                     </div>
@@ -296,7 +294,7 @@ function DesignSystemPage() {
               <p className="section-label">Fields</p>
               <Input placeholder="Untitled note" />
               <Input placeholder="Disabled" disabled />
-              <p className="text-ink-subtle text-[11px] leading-4">
+              <p className="text-ink-subtle text-2xs leading-4">
                 Fields are 36px tall, 8px radius, hairline border, brand ring on focus.
               </p>
             </div>
@@ -323,7 +321,7 @@ function DesignSystemPage() {
               </div>
               <div className="px-4 pb-3">
                 <Disclosure summary="Metadata" hint="confidence · timestamps">
-                  <p className="text-ink-muted text-[13px] leading-5">
+                  <p className="text-ink-muted text-13 leading-5">
                     Confidence 92% · recorded 1:12 PM · updated 1:14 PM. Collapsed by default so it
                     never competes with the meal itself.
                   </p>
@@ -356,7 +354,7 @@ function DesignSystemPage() {
 
         <section className="space-y-3">
           <SectionHeading title="Rules of thumb" hint="Keep these in your head." />
-          <DetailCard className="grid gap-x-8 gap-y-3 p-5 text-[13px] leading-5 sm:grid-cols-2">
+          <DetailCard className="grid gap-x-8 gap-y-3 p-5 text-13 leading-5 sm:grid-cols-2">
             {[
               [
                 'One meta line',
@@ -436,7 +434,7 @@ function Palette() {
             <div
               className={`border-line ring-ink/5 h-10 rounded-lg border ring-1 ring-inset ${className}`}
             />
-            <p className="text-ink-subtle mt-1 truncate text-[10px] font-medium">{label}</p>
+            <p className="text-ink-subtle mt-1 truncate text-3xs font-medium">{label}</p>
           </div>
         ))}
       </div>

@@ -1,9 +1,9 @@
 import os
-from datetime import datetime
 
 from flask import Blueprint, current_app, jsonify
 
 from ..config import Config
+from ..lib.clock import utc_now
 
 bp = Blueprint("health", __name__)
 
@@ -72,7 +72,7 @@ def readiness():
                 worker_status = "missing"
                 worker_age = None
             else:
-                worker_age = max(0, int((datetime.utcnow() - last_seen).total_seconds()))
+                worker_age = max(0, int((utc_now() - last_seen).total_seconds()))
                 worker_status = "ok" if worker_age <= Config.OPS_WORKER_STALE_SECONDS else "stale"
             components["worker"] = {
                 "status": worker_status,

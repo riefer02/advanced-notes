@@ -88,7 +88,7 @@ class RestoredNote(WriteResult):
     restored: bool
 
 
-def write_tools(
+def write_tools(  # noqa: C901 - tool table; one tool per function next
     storage: NoteStorage, web_origin: str, fingerprint_key: str, workers: CapacityLimiter
 ) -> list[StrictTool]:
     async def execute(

@@ -69,8 +69,8 @@ export default function TagCloud({ selectedTag, onSelectTag }: TagCloudProps) {
       <Dialog open={isOpen} onOpenChange={handleOpenChange}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle className="text-[17px] tracking-[-0.02em]">Filter by tag</DialogTitle>
-            <DialogDescription className="text-ink-muted text-[13px] leading-5">
+            <DialogTitle className="text-[17px] tracking-tightish">Filter by tag</DialogTitle>
+            <DialogDescription className="text-ink-muted text-13 leading-5">
               Pick a tag to narrow the list. Selected:{' '}
               {selectedTag ? (
                 <span className="text-ink font-medium">#{selectedTag}</span>
@@ -116,7 +116,7 @@ export default function TagCloud({ selectedTag, onSelectTag }: TagCloudProps) {
                 ))}
               </div>
             ) : visibleTags.length === 0 ? (
-              <p className="text-ink-subtle px-2 py-6 text-center text-[13px]">
+              <p className="text-ink-subtle px-2 py-6 text-center text-13">
                 No tags match “{query.trim()}”.
               </p>
             ) : (
@@ -132,7 +132,7 @@ export default function TagCloud({ selectedTag, onSelectTag }: TagCloudProps) {
                         handleOpenChange(false)
                       }}
                       aria-pressed={isSelected}
-                      className={`flex min-h-9 w-full items-center justify-between gap-3 rounded-md px-2.5 py-1.5 text-left text-[13px] transition-colors focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none ${
+                      className={`flex min-h-9 w-full items-center justify-between gap-3 rounded-md px-2.5 py-1.5 text-left text-13 transition-colors focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none ${
                         isSelected
                           ? 'bg-brand-soft text-brand font-medium'
                           : 'text-ink hover:bg-surface-muted'

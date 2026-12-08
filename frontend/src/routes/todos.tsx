@@ -150,7 +150,7 @@ function TodosPage() {
               rows={2}
             />
             <div className="flex items-center justify-between gap-2">
-              <p className="text-ink-subtle text-[11px]">
+              <p className="text-ink-subtle text-2xs">
                 <kbd className="font-sans">⌘/Ctrl + Enter</kbd> to add ·{' '}
                 <kbd className="font-sans">Esc</kbd> to cancel
               </p>
@@ -212,7 +212,7 @@ function TodosPage() {
                   <TabsTrigger key={tab.key} value={tab.key}>
                     {tab.label}
                     {tab.count !== undefined && (
-                      <Badge variant="neutral" className="ml-2 px-1.5 text-[10px] tabular-nums">
+                      <Badge variant="neutral" className="ml-2 px-1.5 text-3xs tabular-nums">
                         {tab.count}
                       </Badge>
                     )}

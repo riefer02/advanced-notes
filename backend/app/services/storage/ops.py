@@ -13,6 +13,7 @@ from ...database import EmailOutbox as EmailOutboxORM
 from ...database import OpsEvent as OpsEventORM
 from ...database import ProblemReport as ProblemReportORM
 from ...database import ServiceHeartbeat as ServiceHeartbeatORM
+from ...lib.clock import utc_now
 from .engine import _coerce_datetime
 
 
@@ -47,7 +48,7 @@ class OpsStorageMixin:
         event_id = str(uuid4())
         event = OpsEventORM(
             id=event_id,
-            created_at=datetime.utcnow(),
+            created_at=utc_now(),
             environment=(environment or "")[:50] or None,
             release=(release or "")[:100] or None,
             request_id=(request_id or "")[:64] or None,
@@ -123,7 +124,7 @@ class OpsStorageMixin:
             ]
 
     def upsert_heartbeat(self, name: str, detail: str | None = None) -> None:
-        now = datetime.utcnow()
+        now = utc_now()
         detail_value = (detail or "")[:2000] or None
         try:
             with self._session_scope() as session:
@@ -174,7 +175,7 @@ class OpsStorageMixin:
         oldest_dt = _coerce_datetime(oldest)
         oldest_age = None
         if oldest_dt is not None:
-            oldest_age = max(0, int((datetime.utcnow() - oldest_dt).total_seconds()))
+            oldest_age = max(0, int((utc_now() - oldest_dt).total_seconds()))
 
         return {
             "counts": {
@@ -226,7 +227,7 @@ class OpsStorageMixin:
 
         Runs from the background worker, never the request path.
         """
-        cutoff = datetime.utcnow() - timedelta(days=max(1, older_than_days))
+        cutoff = utc_now() - timedelta(days=max(1, older_than_days))
         with self._session_scope() as session:
             emails = (
                 session.query(EmailOutboxORM)

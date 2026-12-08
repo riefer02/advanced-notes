@@ -66,7 +66,7 @@ export function McpActivityCard({ userId, getSessionToken, tokens }: McpActivity
           <History className="size-3.5" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="text-ink block text-[13px] leading-5 font-semibold tracking-[-0.01em]">
+          <span className="text-ink block text-13 leading-5 font-semibold tracking-[-0.01em]">
             Activity
           </span>
           <span className="text-ink-subtle mt-0.5 block text-xs leading-4">
@@ -90,7 +90,7 @@ export function McpActivityCard({ userId, getSessionToken, tokens }: McpActivity
         >
           {activity.isError && (
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-destructive text-[13px]" role="alert">
+              <p className="text-destructive text-13" role="alert">
                 Could not load activity.
               </p>
               <Button variant="ghost" size="xs" onClick={() => void activity.refetch()}>
@@ -99,12 +99,12 @@ export function McpActivityCard({ userId, getSessionToken, tokens }: McpActivity
             </div>
           )}
           {activity.isPending && (
-            <p className="text-ink-subtle text-[13px]" role="status">
+            <p className="text-ink-subtle text-13" role="status">
               Loading activity…
             </p>
           )}
           {activity.isSuccess && !events.length && (
-            <p className="text-ink-muted text-[13px]">No activity in this period.</p>
+            <p className="text-ink-muted text-13">No activity in this period.</p>
           )}
           {!!events.length && (
             <ol className="divide-line divide-y">
@@ -114,7 +114,7 @@ export function McpActivityCard({ userId, getSessionToken, tokens }: McpActivity
                   className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2"
                 >
                   <div className="min-w-0">
-                    <p className="text-ink text-[13px] font-medium">
+                    <p className="text-ink text-13 font-medium">
                       {ACTION_LABELS[event.action]}
                       {OUTCOME_LABELS[event.outcome] && (
                         <span className="text-ink-subtle font-normal">

@@ -37,9 +37,7 @@ export function EmptyState({ icon, title, description, action }: EmptyStateProps
       )}
       <h3 className="text-ink mt-3 text-sm font-semibold">{title}</h3>
       {description && (
-        <p className="text-ink-muted mx-auto mt-1.5 max-w-sm text-[13px] leading-5">
-          {description}
-        </p>
+        <p className="text-ink-muted mx-auto mt-1.5 max-w-sm text-13 leading-5">{description}</p>
       )}
       {action && <div className="mt-5">{action}</div>}
     </div>

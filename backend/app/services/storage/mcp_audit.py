@@ -9,7 +9,7 @@ from sqlalchemy import delete, func, select, tuple_, update
 from sqlalchemy.orm import Session
 
 from ...database import MCPAuditEvent, MCPPersonalToken
-from ..mcp import utc_now
+from ...lib.clock import utc_now
 
 AuditAction = Literal["issue_token", "revoke_token", "create", "update", "delete", "restore"]
 AuditOutcome = Literal["succeeded", "changed", "unchanged", "replayed"]

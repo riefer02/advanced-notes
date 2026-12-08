@@ -1,4 +1,5 @@
 import { ReactNode } from 'react'
+import { CircleX } from 'lucide-react'
 
 interface QueryStateProps<T> {
   data: T | undefined
@@ -44,7 +45,7 @@ export function QueryStateRenderer<T>({
           <div className="flex items-center justify-center p-8" role="status" aria-label="Loading">
             <div className="flex flex-col items-center gap-3">
               <div className="h-8 w-8 animate-spin rounded-full border-2 border-line-strong border-t-brand" />
-              <p className="text-ink-subtle text-[13px]">Loading...</p>
+              <p className="text-ink-subtle text-13">Loading...</p>
             </div>
           </div>
         )}
@@ -59,13 +60,7 @@ export function QueryStateRenderer<T>({
         {errorComponent || (
           <div className="bg-danger-soft border-destructive/25 rounded-xl border p-4">
             <div className="flex items-center gap-2">
-              <svg className="h-5 w-5 text-destructive" viewBox="0 0 20 20" fill="currentColor">
-                <path
-                  fillRule="evenodd"
-                  d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z"
-                  clipRule="evenodd"
-                />
-              </svg>
+              <CircleX className="h-5 w-5 text-destructive" aria-hidden />
               <p className="text-sm text-destructive">{errorMessage}</p>
             </div>
           </div>
@@ -111,13 +106,7 @@ export function QueryError({ message }: { message: string }) {
   return (
     <div className="bg-danger-soft border-destructive/25 rounded-xl border p-4">
       <div className="flex items-center gap-2">
-        <svg className="h-5 w-5 text-destructive" viewBox="0 0 20 20" fill="currentColor">
-          <path
-            fillRule="evenodd"
-            d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z"
-            clipRule="evenodd"
-          />
-        </svg>
+        <CircleX className="h-5 w-5 text-destructive" aria-hidden />
         <p className="text-sm text-destructive">{message}</p>
       </div>
     </div>

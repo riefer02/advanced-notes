@@ -12,6 +12,7 @@ from flask import Blueprint, jsonify, request
 
 from ..auth import require_auth
 from ..config import Config
+from ..lib.clock import utc_now
 from ..services.container import get_services
 from ._helpers import api_error, parse_pagination, require_admin
 
@@ -53,7 +54,7 @@ def ops_summary():
 
     heartbeat_age = None
     if heartbeat is not None:
-        heartbeat_age = max(0, int((datetime.utcnow() - heartbeat).total_seconds()))
+        heartbeat_age = max(0, int((utc_now() - heartbeat).total_seconds()))
 
     response = jsonify(
         {

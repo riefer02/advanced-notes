@@ -18,7 +18,7 @@ function PrivacyPage() {
 
       <div className="text-ink-muted mt-8 space-y-6 text-[14px] leading-7">
         <section>
-          <h2 className="text-ink text-[16px] font-semibold">What Chisos stores</h2>
+          <h2 className="text-ink text-base font-semibold">What Chisos stores</h2>
           <ul className="mt-2 list-disc space-y-1 pl-5">
             <li>
               Your account identity from Clerk: name, email, username, and avatar if you provide
@@ -37,7 +37,7 @@ function PrivacyPage() {
         </section>
 
         <section>
-          <h2 className="text-ink text-[16px] font-semibold">Where it goes</h2>
+          <h2 className="text-ink text-base font-semibold">Where it goes</h2>
           <ul className="mt-2 list-disc space-y-1 pl-5">
             <li>Clerk handles sign-in and account identity.</li>
             <li>
@@ -53,7 +53,7 @@ function PrivacyPage() {
         </section>
 
         <section>
-          <h2 className="text-ink text-[16px] font-semibold">Retention</h2>
+          <h2 className="text-ink text-base font-semibold">Retention</h2>
           <p className="mt-2">
             Analytics events are deleted after 365 days. Your notes, meals, records, and audio stay
             until you delete them or delete your account. Account deletion removes your content,
@@ -62,7 +62,7 @@ function PrivacyPage() {
         </section>
 
         <section>
-          <h2 className="text-ink text-[16px] font-semibold">Your controls</h2>
+          <h2 className="text-ink text-base font-semibold">Your controls</h2>
           <p className="mt-2">
             You can export your notes and data as JSON or Markdown from Settings, and you can delete
             your account from Settings. For anything else, contact{' '}

@@ -20,7 +20,8 @@ from ...database import (
     MCPWriteOperation,
     NoteEmbeddingJob,
 )
-from ..mcp import PAT_PREFIX, NoteScope, pat_digest, pat_id, utc_now
+from ...lib.clock import utc_now
+from ..mcp import PAT_PREFIX, NoteScope, pat_digest, pat_id
 from .engine import insert_for_session
 from .mcp_audit import append_mcp_audit_event
 

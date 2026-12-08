@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
 
 from ..database import TokenUsage, UsageCounter, UsageQuota, get_session
+from ..lib.clock import utc_now
 
 # Quota "AI calls" currently counts these service types (unchanged behavior).
 AI_CALL_SERVICE_TYPES = (
@@ -289,7 +290,7 @@ class UsageTrackingService:
         estimated_cost: float,
     ) -> None:
         """Upsert one monthly counter row in the same transaction as the log."""
-        now = datetime.utcnow()
+        now = utc_now()
         values = {
             "user_id": user_id,
             "period_start": period_start,

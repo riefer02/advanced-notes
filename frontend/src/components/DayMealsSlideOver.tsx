@@ -107,7 +107,7 @@ export default function DayMealsSlideOver({
             <div className="bg-surface-muted text-destructive mx-auto mb-3 grid size-12 place-items-center rounded-full">
               <UtensilsCrossed className="size-5" aria-hidden />
             </div>
-            <p className="text-destructive text-[13px] font-medium">Couldn’t load this day</p>
+            <p className="text-destructive text-13 font-medium">Couldn’t load this day</p>
             <p className="text-ink-subtle mt-1 text-xs">
               This is a loading error, not an empty day.
             </p>
@@ -120,7 +120,7 @@ export default function DayMealsSlideOver({
             <div className="bg-surface-muted text-ink-muted mx-auto mb-3 grid size-12 place-items-center rounded-full">
               <UtensilsCrossed className="size-5" aria-hidden />
             </div>
-            <p className="text-ink text-[13px] font-medium">No meals logged</p>
+            <p className="text-ink text-13 font-medium">No meals logged</p>
             <p className="text-ink-subtle mt-1 text-xs">Add one for this day without recording.</p>
             {onAddMealForDate && date && (
               <Button
