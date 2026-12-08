@@ -1,0 +1,143 @@
+# Lint Rules
+
+Conventions that are enforced by tooling instead of remembered in prompts.
+
+The principle: a recurring review comment is a lint rule waiting to happen. When a
+mistake shows up twice, encode it once, give it an actionable message, fix the
+existing violations, and let CI hold the line.
+
+## Where rules live
+
+| Layer | File | Scope |
+|---|---|---|
+| Python lint | `backend/pyproject.toml` (`[tool.ruff.lint]`) | style, imports, `DTZ`, `C90`, bugbear |
+| Python types | `backend/pyproject.toml` (`[tool.mypy]`) | advisory baseline; ratchet per module |
+| TS/TSX lint | `frontend/eslint.config.mjs` | recommended, hooks, refresh |
+| Cross-cutting | `.semgrep.yml` | AST/path rules ruff and eslint cannot express |
+| Contracts | `backend/tests/test_auth_coverage.py` | "every route is authenticated" |
+
+Run everything with `make lint && make lint-rules && make test-backend && make typecheck`.
+
+## Adding a rule
+
+1. Find the recurring mistake (search recent review comments and revert commits).
+2. Write the narrowest rule that catches it — semgrep for AST patterns, the local
+   ruff/ESLint config for everything else.
+3. Write the message as an instruction: what is wrong, what to do instead, and where
+   the good example lives.
+4. Fix every existing violation in the same change, or land it at `WARNING` severity
+   with the count recorded in the rule's message.
+5. Flip it to `ERROR` when the count is zero. Never add an `ERROR` rule with debt.
+
+### Severity
+
+`.semgrep.yml` uses `ERROR` for rules that must pass and `WARNING` for known debt.
+CI runs `--severity ERROR`; `make lint-rules` surfaces both.
+
+## Rules
+
+### Architecture
+
+| # | Rule | Enforced by |
+|---|---|---|
+| 1 | No business logic in controllers | review + file budget (not yet automated) |
+| 2 | No data access in UI components | convention: `lib/api/*` → hooks → components |
+| 3 | No importing another module's private internals | review; `import-linter` planned |
+| 4 | No cycles between features | review; `import/no-cycle` planned |
+| 5 | No cross-layer imports (`routes → services → storage`) | review; `import-linter` planned |
+| 6 | No ad-hoc external clients outside `services/` | review |
+| 7 | Complexity and file-size limits | ruff `C90` (15), file budget planned |
+| 8 | Versioned durable workflow names | n/a until a workflow registry exists |
+
+### Data and performance
+
+| # | Rule | Enforced by |
+|---|---|---|
+| 9 | No database queries in loops | review; semgrep rule planned |
+| 10 | No `SELECT *` in raw SQL | `.semgrep.yml` `python-no-select-star` |
+| 11 | Pagination on collection endpoints | review; use `_helpers.parse_pagination` |
+| 12 | Transactions for multi-step writes | `storage._session_scope`; route-level review |
+| 13 | No unbounded concurrency | review (`CapacityLimiter` where async) |
+| 14 | Timeouts on external calls | review; all current call sites comply |
+| 15 | No sync filesystem work in handlers | review |
+
+### Security and privacy
+
+| # | Rule | Enforced by |
+|---|---|---|
+| 16 | Auth on every protected route | `tests/test_auth_coverage.py` |
+| 17 | Schema validation at API boundaries | review; pydantic model per write endpoint |
+| 18 | No sensitive fields in logs | review |
+| 19 | No raw SQL interpolation | review (all values are bound today) |
+| 20 | No hardcoded secrets | env-only `Config` |
+| 21 | No env access outside `config.py` | `.semgrep.yml` `python-no-env-outside-config` (WARNING) |
+| 22 | No unsanitized HTML | `.semgrep.yml` `ts-no-dangerously-set-inner-html`; `html.escape` for mail |
+| 23 | No `eval`/`exec`/dynamic code | `.semgrep.yml` `python-no-eval` |
+
+### Reliability
+
+| # | Rule | Enforced by |
+|---|---|---|
+| 24 | No empty `except` | `.semgrep.yml` `python-no-bare-except-pass` (WARNING) |
+| 25 | No floating promises | review; type-aware `no-floating-promises` planned |
+| 26 | Idempotency for payment writes | n/a (no payment surface) |
+| 27 | Explicit retry policy | `services/resilience.py` |
+| 28 | No silent error swallowing | `.semgrep.yml` `python-no-bare-except-pass` (WARNING) |
+| 29 | Listener/subscription cleanup | hooks lint + review |
+| 30 | Background jobs handle failure explicitly | review (`email_worker` is the model) |
+| 31 | One error taxonomy | `routes/_helpers.api_error*`, `ExternalServiceError` |
+| 32 | Structured logging | `.semgrep.yml` `python-no-print-in-app` (WARNING) |
+
+### Design system and frontend
+
+| # | Rule | Enforced by |
+|---|---|---|
+| 33 | No arbitrary Tailwind values | tokens + review; local eslint rule planned |
+| 34 | No hardcoded colors/spacing/type | tokens (`index.css` `@theme`) |
+| 35 | No raw form controls where a DS component exists | review |
+| 36 | No hardcoded `z-index` | review; scoped to app code, not `components/ui/**` |
+| 37 | Accessible labels on interactive elements | review; `eslint-plugin-jsx-a11y` planned |
+| 38 | No duplicated inline SVG icons | `lucide-react`; local rule planned |
+| 39 | Loading, empty and error states | `QueryStateRenderer` |
+
+### Code quality
+
+| # | Rule | Enforced by |
+|---|---|---|
+| 40 | No `any` / unjustified assertions | `tseslint` recommended (no explicit `any` today) |
+| 41 | No `ts-ignore` / bare `type: ignore` | `.semgrep.yml` `ts-no-ts-ignore` |
+| 42 | No lint-disable without a reason | `reportUnusedDisableDirectives` + review |
+| 43 | Skipped tests reference an issue | `.semgrep.yml` `skipped-test-needs-issue-reference` (WARNING) |
+| 44 | No placeholder implementations in prod paths | review |
+| 45 | No mock data outside tests | review |
+| 46 | No deprecated APIs | ruff `B`/`UP`/`DTZ`; `no-deprecated` planned |
+| 47 | Named exports | review; TanStack route files excepted |
+| 48 | Branded IDs at domain boundaries | planned (`Brand<string, "UserId">`) |
+| 49 | Predictable file naming and placement | `hooks/useX.ts`, colocated tests |
+| 50 | Colocated unit tests for logic modules | review; budget script planned |
+| 51 | One function declaration style | review (`export function` dominates) |
+
+### AI application development
+
+| # | Rule | Enforced by |
+|---|---|---|
+| 52 | No LLM calls outside the model gateway | `services/openai_provider.py` is the only `OpenAI(` site |
+| 53 | Structured output schemas | every `parse()` path declares a pydantic model |
+| 54 | Token budgets on model calls | review; `max_tokens` not set today |
+| 55 | Execution limits on recursive agents | n/a (no recursive path) |
+| 56 | Permission checks for destructive MCP tools | read/write tool split + `required_scope` |
+| 57 | Versioned prompt identifiers | planned (`services/prompts.py`, `name@vN`) |
+| 58 | No hardcoded model names outside the registry | `.semgrep.yml` `python-no-hardcoded-model-name` (WARNING) |
+| 59 | Cost and latency instrumentation | `usage_tracking` (latency pending) |
+
+## Conventions that are now code
+
+- **Time**: `utc_now()` / `utc_today()` from `app.lib.clock`. Never `datetime.utcnow()`
+  or `date.today()` (ruff `DTZ`, semgrep `python-no-datetime-utcnow`). Persisted
+  timestamps are naive UTC on purpose — SQLite has no timezone type and columns are
+  compared against each other.
+- **Auth**: `@require_auth` on every route. The coverage test enumerates `app.url_map`,
+  so a new public endpoint requires editing `PUBLIC_ENDPOINTS` with a reason.
+- **Design tokens**: `text-13`, `text-2xs`, `text-3xs`, `tracking-tightish` and the
+  semantic color tokens in `index.css`. Arbitrary `text-[13px]` is a token that has
+  not been added yet.

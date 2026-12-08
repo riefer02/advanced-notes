@@ -79,9 +79,19 @@ When you’ve made changes, confirm the app still builds and behaves as expected
    - This runs the full backend test suite, including the API route tests in `backend/tests/test_api_routes.py`.
    - **Route test seam**: when `app.config["TESTING"] == True`, you can authenticate requests by sending `X-Test-User-Id: <user_id>` instead of a Clerk JWT. Optional `X-Test-User-Email` / `X-Test-User-Name` headers mirror the claims `require_auth` attaches from a real token (used by profile-bootstrap tests).
    - **Route dependency injection**: routes fetch dependencies from `app.extensions["services"]` via `get_services()`. Tests can override that container to inject fakes.
+   - **Auth coverage is a test, not a review habit**: `backend/tests/test_auth_coverage.py` enumerates `app.url_map` and fails any route without `@require_auth` unless it is in `PUBLIC_ENDPOINTS` with a reason. Adding a public endpoint means editing that allowlist.
+
+3. **Lint (required for any change)**:
+   - Run: `make lint` (backend ruff + frontend eslint).
+   - Run: `make lint-rules` (custom semgrep rules in `.semgrep.yml`). ERROR rules block;
+     WARNING rules list known debt. New review comments should become rules here, not
+     reminders in a prompt. See `docs/lint-rules.md`.
+   - Python time: call `utc_now()` / `utc_today()` from `app.lib.clock`, never
+     `datetime.utcnow()` or `date.today()` (ruff `DTZ` enforces this).
 
 ## Documentation
 - `docs/contributing.md` - Deeper conventions, commands, code organization, debugging, and CI notes
+- `docs/lint-rules.md` - The lint rule catalog: what is enforced, by what, and how to add a rule
 - `docs/aeo.md` - Agentic Engine Optimization (AEO) surface, token budgets, and maintenance
 - `docs/` - Deployment, S3, authentication, and feature documentation
 
