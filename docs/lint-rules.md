@@ -161,6 +161,8 @@ never add a blocking rule with debt.
   runaway response is bounded only by the provider default and the request budget.
   Limits belong per endpoint (short categorization vs. long digests), so they are a
   deliberate choice rather than a global constant.
-- **Account deletion (`purge_user_data`).** Highest-consequence path in the repo;
-  reviewed manually rather than mechanically. Any change there should come with a
-  test that asserts every child table is emptied for exactly one user.
+- **Account deletion (`purge_user_data`).** Reviewed: `tests/test_account_deletion.py`
+  sweeps every table with a `user_id` column and asserts the deleted user has no
+  rows and a second user loses none. One table is deliberately retained —
+  `mcp_account_states` — as a tombstone (`deleted_at` set) so revoked MCP
+  credentials cannot be re-created for the same subject. Do not "clean it up".
