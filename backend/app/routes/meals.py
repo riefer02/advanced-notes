@@ -560,10 +560,7 @@ def get_meal(meal_id: str):
                 and svc.storage.has_access(user_id, calendar_owner, "meal_calendar")
             ):
                 member_ids = svc.storage.get_calendar_member_ids(calendar_owner)
-                for mid in member_ids:
-                    meal = svc.storage.get_meal_entry(mid, meal_id)
-                    if meal:
-                        break
+                meal = svc.storage.get_meal_entry_for_users(member_ids, meal_id)
 
         if not meal:
             return api_error("Meal not found", 404)

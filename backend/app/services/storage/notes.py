@@ -511,6 +511,37 @@ class NoteStorageMixin:
         with self._session_scope() as session:
             return self._set_note_trashed(session, user_id, note_id, trashed=False)
 
+    def purge_note_with_audio(self, user_id: str, note_id: str) -> bool:
+        """Permanently delete a note and everything that points at it.
+
+        One transaction: a note must never disappear while its audio rows and
+        revisions survive, and a failed later step must not leave a half-purged
+        note behind (rule 12).
+        """
+        with self._session_scope() as session:
+            note = (
+                session.query(NoteORM)
+                .filter(NoteORM.id == note_id, NoteORM.user_id == user_id)
+                .with_for_update()
+                .one_or_none()
+            )
+            if not note:
+                return False
+            session.query(AudioClipORM).filter(
+                AudioClipORM.user_id == user_id,
+                AudioClipORM.note_id == note_id,
+            ).delete(synchronize_session=False)
+            session.query(NoteEmbeddingORM).filter(
+                NoteEmbeddingORM.user_id == user_id,
+                NoteEmbeddingORM.note_id == note_id,
+            ).delete(synchronize_session=False)
+            session.query(NoteRevisionORM).filter(
+                NoteRevisionORM.user_id == user_id,
+                NoteRevisionORM.note_id == note_id,
+            ).delete(synchronize_session=False)
+            session.delete(note)
+            return True
+
     def purge_note(self, user_id: str, note_id: str) -> bool:
         """Permanently delete a note, its vectors, and its revisions."""
         with self._session_scope() as session:

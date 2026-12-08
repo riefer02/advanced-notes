@@ -109,6 +109,23 @@ class MealStorageMixin:
 
         return meal_id
 
+    def get_meal_entry_for_users(
+        self, user_ids: list[str], meal_id: str
+    ) -> MealEntryDTO | None:
+        """Find a meal in one query across several members (rule 9: no N+1)."""
+        if not user_ids:
+            return None
+        with self._session_scope() as session:
+            entry = (
+                session.query(MealEntryORM)
+                .filter(MealEntryORM.user_id.in_(user_ids), MealEntryORM.id == meal_id)
+                .first()
+            )
+            if not entry:
+                return None
+            items = session.query(MealItemORM).filter(MealItemORM.meal_entry_id == meal_id).all()
+            return _meal_entry_to_dto(entry, items)
+
     def get_meal_entry(self, user_id: str, meal_id: str) -> MealEntryDTO | None:
         with self._session_scope() as session:
             entry = (

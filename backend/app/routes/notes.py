@@ -320,14 +320,9 @@ def purge_note(note_id: str):
                 )
                 warning = "Failed to list or delete note audio clips"
 
-            try:
-                svc.storage.delete_audio_clips_for_note(user_id, note_id)
-            except Exception as e:
-                return api_error_from_exception(
-                    e, message="Failed to delete note audio clips"
-                )
-
-        if not svc.storage.purge_note(user_id, note_id):
+        # Objects are gone from S3 above; purge the note and every row that
+        # points at it in one transaction.
+        if not svc.storage.purge_note_with_audio(user_id, note_id):
             return api_error("Note not found", 404)
 
         payload = {"success": True, "message": f"Note {note_id} permanently deleted"}
