@@ -226,15 +226,22 @@ def extract_vinyl_from_photos():
         image_urls.append(f"data:{mime};base64,{data}")
 
     try:
-        result = require_external(
-            lambda: svc.vinyl_extractor.extract(image_urls),
+        extraction_call = require_external(
+            lambda: svc.vinyl_extractor.extract_with_usage(image_urls),
             service="vinyl extraction",
         )
+        result = extraction_call.parsed
 
         svc.usage_tracking.record_usage(
             user_id=user_id,
             service_type="vinyl_extraction",
-            model=svc.vinyl_extractor.model,
+            model=extraction_call.model,
+            prompt_tokens=extraction_call.usage.prompt_tokens if extraction_call.usage else None,
+            completion_tokens=(
+                extraction_call.usage.completion_tokens if extraction_call.usage else None
+            ),
+            total_tokens=extraction_call.usage.total_tokens if extraction_call.usage else None,
+            latency_ms=extraction_call.latency_ms,
             endpoint="/api/vinyl/extract-photos",
             count_toward_quota=False,
         )
@@ -523,15 +530,22 @@ def extract_vinyl_metadata(record_id: str):
             dl = s3_vinyl.presign_get_object(storage_key=img.storage_key)
             image_urls.append(dl.url)
 
-        result = require_external(
-            lambda: svc.vinyl_extractor.extract(image_urls),
+        extraction_call = require_external(
+            lambda: svc.vinyl_extractor.extract_with_usage(image_urls),
             service="vinyl extraction",
         )
+        result = extraction_call.parsed
 
         svc.usage_tracking.record_usage(
             user_id=user_id,
             service_type="vinyl_extraction",
-            model=svc.vinyl_extractor.model,
+            model=extraction_call.model,
+            prompt_tokens=extraction_call.usage.prompt_tokens if extraction_call.usage else None,
+            completion_tokens=(
+                extraction_call.usage.completion_tokens if extraction_call.usage else None
+            ),
+            total_tokens=extraction_call.usage.total_tokens if extraction_call.usage else None,
+            latency_ms=extraction_call.latency_ms,
             endpoint="/api/vinyl/<id>/extract",
             count_toward_quota=False,
         )

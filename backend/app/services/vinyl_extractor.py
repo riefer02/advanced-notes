@@ -7,12 +7,15 @@ labels, and sleeves. Uses structured outputs with Pydantic models for reliable J
 
 from __future__ import annotations
 
+import logging
+
 from openai import OpenAI, OpenAIError
 from pydantic import BaseModel, Field
 
-from .openai_provider import chat_json, get_openai_client, vision_model
+from .openai_provider import ChatJsonResult, chat_json, get_openai_client, vision_model
 
 # Vision model lives in Config (OPENAI_VISION_MODEL).
+logger = logging.getLogger(__name__)
 
 
 class ExtractedTrack(BaseModel):
@@ -92,6 +95,10 @@ class VinylExtractorService:
         self.model = model or vision_model()
 
     def extract(self, image_urls: list[str]) -> VinylExtractionResult:
+        """Extract record metadata, discarding usage metadata."""
+        return self.extract_with_usage(image_urls).parsed
+
+    def extract_with_usage(self, image_urls: list[str]) -> ChatJsonResult[VinylExtractionResult]:
         """
         Extract vinyl record metadata from one or more images.
 
@@ -127,13 +134,13 @@ class VinylExtractorService:
                 temperature=0.2,
             )
 
-            return completion.parsed
+            return completion
 
         except OpenAIError as e:
-            print(f"OpenAI API error during vinyl extraction: {e}")
+            logger.warning("OpenAI API error during vinyl extraction: %s", e)
             raise
-        except Exception as e:
-            print(f"Unexpected error during vinyl extraction: {e}")
+        except Exception:
+            logger.exception("Unexpected error during vinyl extraction")
             raise
 
     def _build_content(self, image_urls: list[str]) -> list[dict]:

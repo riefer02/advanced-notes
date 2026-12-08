@@ -24,6 +24,7 @@ from app.services.meal_vision import (
     MealVisionService,
 )
 from app.services.storage import NoteStorage
+from tests.helpers import UsageReportingFake
 
 JPEG_BYTES = b"\xff\xd8\xff\xe0" + b"\x00" * 64
 
@@ -46,12 +47,12 @@ class _FakeEmbeddings:
         return True
 
 
-class _FakeMealExtractor:
+class _FakeMealExtractor(UsageReportingFake):
     def extract(self, transcription, current_date=None):
         raise AssertionError("meal extractor should not be called in photo tests")
 
 
-class _FakeVinylExtractor:
+class _FakeVinylExtractor(UsageReportingFake):
     model = "gpt-4.1-mini"
 
     def extract(self, image_urls):
@@ -126,7 +127,7 @@ def _result(
     )
 
 
-class _FakeMealVision:
+class _FakeMealVision(UsageReportingFake):
     model = "fake-vision-model"
 
     def __init__(self):
@@ -140,7 +141,7 @@ class _FakeMealVision:
         return self.result
 
 
-class _BrokenMealVision:
+class _BrokenMealVision(UsageReportingFake):
     model = "fake-vision-model"
 
     def extract(self, image_data_url, current_date=None):

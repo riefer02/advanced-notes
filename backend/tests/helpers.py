@@ -17,6 +17,28 @@ from app.services.storage import NoteStorage
 # CANONICAL FAKE SERVICES
 # ============================================================================
 
+class UsageReportingFake:
+    """Mixin for fake extractors used by routes that record usage.
+
+    Production services expose ``extract_with_usage()`` so the route can log
+    tokens and latency; fakes implement ``extract()`` and inherit this to stay
+    duck-type compatible.
+    """
+
+    call_model = "test-model"
+    call_latency_ms = 12.5
+
+    def extract_with_usage(self, *args, **kwargs):  # noqa: ANN002, ANN003, ANN201
+        from app.services.openai_provider import ChatJsonResult, TokenUsage
+
+        return ChatJsonResult(
+            parsed=self.extract(*args, **kwargs),
+            usage=TokenUsage(prompt_tokens=100, completion_tokens=50, total_tokens=150),
+            model=getattr(self, "model", self.call_model),
+            latency_ms=self.call_latency_ms,
+        )
+
+
 
 class FakeAsker:
     """Fake that returns canned answers.  Supports return_usage=True."""
@@ -150,12 +172,12 @@ class FakePlanner:
         return _Plan(question, result_limit, safe_keywords)
 
 
-class FakeMealExtractor:
+class FakeMealExtractor(UsageReportingFake):
     def extract(self, transcription, current_date=None):  # noqa: ANN001
         raise AssertionError("meal extractor should not be called in these tests")
 
 
-class FakeVinylExtractor:
+class FakeVinylExtractor(UsageReportingFake):
     model = "gpt-4.1-mini"
 
     def extract(self, image_urls):
