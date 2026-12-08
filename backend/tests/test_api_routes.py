@@ -10,6 +10,7 @@ from app.services import s3_audio as _s3_audio
 from app.services.container import Services
 from app.services.models import NoteMetadata
 from app.services.storage import NoteStorage
+from tests.helpers import UsageReportingFake
 
 
 class _FakeAsker:
@@ -46,12 +47,12 @@ class _FakePlanner:
         raise AssertionError("planner should not be called in these tests")
 
 
-class _FakeMealExtractor:
+class _FakeMealExtractor(UsageReportingFake):
     def extract(self, *args, **kwargs):  # noqa: ANN001 - test fake
         raise AssertionError("meal extractor should not be called in these tests")
 
 
-class _FakeVinylExtractor:
+class _FakeVinylExtractor(UsageReportingFake):
     model = "gpt-4.1-mini"
 
     def extract(self, image_urls):

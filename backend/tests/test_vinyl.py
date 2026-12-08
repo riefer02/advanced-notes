@@ -11,6 +11,7 @@ from app import create_app
 from app.services.container import Services
 from app.services.storage import NoteStorage
 from app.services.vinyl_extractor import ExtractedTrack, VinylExtractionResult
+from tests.helpers import UsageReportingFake
 
 # ============================================================================
 # TEST FAKES
@@ -55,12 +56,12 @@ class _FakePlanner:
         raise AssertionError("planner should not be called in vinyl tests")
 
 
-class _FakeMealExtractor:
+class _FakeMealExtractor(UsageReportingFake):
     def extract(self, transcription, current_date=None):
         raise AssertionError("meal extractor should not be called in vinyl tests")
 
 
-class _FakeVinylExtractor:
+class _FakeVinylExtractor(UsageReportingFake):
     """Fake vinyl extractor that returns predictable results."""
     model = "gpt-4.1-mini"
 
@@ -87,9 +88,13 @@ class _FakeVinylExtractor:
 
 
 class _FakeUsageTracking:
-    """Fake usage tracking service for tests."""
+    """Fake usage tracking service for tests; records calls for assertions."""
+
+    def __init__(self):
+        self.calls = []
 
     def record_usage(self, **kwargs):
+        self.calls.append(kwargs)
         return "test-usage-id"
 
     def check_quota(self, user_id, service_type):
@@ -489,9 +494,10 @@ class TestVinylExtraction:
 class TestVinylExtractPhotos:
     """Tests for the direct photo extraction endpoint (no S3)."""
 
-    def test_extract_photos_success(self, client, auth_headers):
+    def test_extract_photos_success(self, client, app, auth_headers):
         """POST /api/vinyl/extract-photos returns extraction result."""
         import io
+
         # Create a minimal valid JPEG-like file
         fake_jpeg = io.BytesIO(b"\xff\xd8\xff\xe0" + b"\x00" * 100)
         fake_jpeg.name = "test.jpg"
@@ -508,6 +514,17 @@ class TestVinylExtractPhotos:
         assert data["album_title"] == "The Dark Side of the Moon"
         assert data["confidence"] == 0.95
         assert len(data["tracks"]) == 5
+
+        # Usage must carry tokens and latency, not just a model name.
+        calls = [
+            c
+            for c in app.extensions["services"].usage_tracking.calls
+            if c["service_type"] == "vinyl_extraction"
+        ]
+        assert calls, "no vinyl extraction usage recorded"
+        assert calls[-1]["total_tokens"] == 150
+        assert calls[-1]["latency_ms"] == 12.5
+        assert calls[-1]["model"]
 
     def test_extract_photos_no_images(self, client, auth_headers):
         """POST /api/vinyl/extract-photos returns 400 when no images."""

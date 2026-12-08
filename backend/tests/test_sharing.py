@@ -11,7 +11,7 @@ import pytest
 
 from app.services.models import MealEntryMetadata
 from app.services.vinyl_extractor import VinylExtractionResult
-from tests.helpers import auth as _auth
+from tests.helpers import UsageReportingFake, auth as _auth
 from tests.helpers import make_app
 
 # ============================================================================
@@ -19,7 +19,7 @@ from tests.helpers import make_app
 # ============================================================================
 
 
-class _SharingVinylExtractor:
+class _SharingVinylExtractor(UsageReportingFake):
     """Returns real extraction results (needed for vinyl sharing tests)."""
 
     model = "gpt-4.1-mini"
@@ -982,7 +982,7 @@ class TestPermissionEdgeCases:
         sid = resp.get_json()["id"]
         client.post(f"/api/shares/{sid}/accept", headers=auth(BOB))
 
-        class _Extractor:
+        class _Extractor(UsageReportingFake):
             def extract(self, text, current_date=None):  # noqa: ANN001
                 return MealExtractionResult(
                     meal_type=MealType.LUNCH,

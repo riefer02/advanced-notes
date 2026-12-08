@@ -14,6 +14,7 @@ from app.services.container import Services
 from app.services.meal_extractor import ExtractedFoodItem, MealExtractionResult, MealType
 from app.services.models import MealEntryMetadata
 from app.services.storage import NoteStorage
+from tests.helpers import UsageReportingFake
 
 # ============================================================================
 # TEST FAKES
@@ -98,7 +99,7 @@ class _FakePlanner:
         return _Plan()
 
 
-class _FakeMealExtractor:
+class _FakeMealExtractor(UsageReportingFake):
     """Fake meal extractor that returns predictable results."""
 
     def extract(self, transcription: str, current_date: str | None = None):
@@ -116,7 +117,7 @@ class _FakeMealExtractor:
         )
 
 
-class _FakeVinylExtractor:
+class _FakeVinylExtractor(UsageReportingFake):
     model = "gpt-4.1-mini"
 
     def extract(self, image_urls):
@@ -766,7 +767,7 @@ class TestTranscribeDateIntent:
     ):
         import app.routes.meals as meals_module
 
-        class _WrongDateExtractor:
+        class _WrongDateExtractor(UsageReportingFake):
             def extract(self, text, current_date=None):
                 assert current_date == "2026-02-03"
                 return MealExtractionResult(

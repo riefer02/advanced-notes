@@ -12,6 +12,7 @@ follows the same client/timeout conventions as ``vinyl_extractor`` and
 
 from __future__ import annotations
 
+import logging
 from functools import lru_cache
 
 from openai import OpenAI, OpenAIError
@@ -19,9 +20,10 @@ from pydantic import BaseModel, Field
 
 from ..lib.clock import utc_today
 from .meal_extractor import MealType
-from .openai_provider import chat_json, get_openai_client, vision_model
+from .openai_provider import ChatJsonResult, chat_json, get_openai_client, vision_model
 
 # Vision model lives in Config (OPENAI_VISION_MODEL, legacy MEAL_VISION_MODEL).
+logger = logging.getLogger(__name__)
 
 
 class ExtractedMealPhotoItem(BaseModel):
@@ -84,6 +86,14 @@ class MealVisionService:
         image_data_url: str,
         current_date: str | None = None,
     ) -> MealPhotoExtractionResult:
+        """Extract a meal preview, discarding usage metadata."""
+        return self.extract_with_usage(image_data_url, current_date).parsed
+
+    def extract_with_usage(
+        self,
+        image_data_url: str,
+        current_date: str | None = None,
+    ) -> ChatJsonResult[MealPhotoExtractionResult]:
         """Extract a structured meal preview from one inline image.
 
         Args:
@@ -119,13 +129,13 @@ class MealVisionService:
                 temperature=0.2,
             )
 
-            return completion.parsed
+            return completion
 
         except OpenAIError as e:
-            print(f"OpenAI API error during meal photo extraction: {e}")
+            logger.warning("OpenAI API error during meal photo extraction: %s", e)
             raise
-        except Exception as e:
-            print(f"Unexpected error during meal photo extraction: {e}")
+        except Exception:
+            logger.exception("Unexpected error during meal photo extraction")
             raise
 
     def _build_prompt(self, current_date: str) -> str:

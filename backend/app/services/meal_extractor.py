@@ -5,13 +5,16 @@ This module provides meal data extraction from voice transcriptions.
 Uses structured outputs with Pydantic models for reliable JSON responses.
 """
 
+import logging
 from enum import StrEnum
 
 from openai import OpenAI, OpenAIError
 from pydantic import BaseModel, Field
 
 from ..lib.clock import utc_today
-from .openai_provider import build_openai_client, chat_json, chat_model
+from .openai_provider import ChatJsonResult, build_openai_client, chat_json, chat_model
+
+logger = logging.getLogger(__name__)
 
 
 class MealType(StrEnum):
@@ -95,6 +98,14 @@ class MealExtractorService:
         transcription: str,
         current_date: str | None = None,
     ) -> MealExtractionResult:
+        """Extract meal data, discarding usage metadata."""
+        return self.extract_with_usage(transcription, current_date).parsed
+
+    def extract_with_usage(
+        self,
+        transcription: str,
+        current_date: str | None = None,
+    ) -> ChatJsonResult[MealExtractionResult]:
         """
         Extract meal data from a transcription.
 
@@ -131,13 +142,13 @@ class MealExtractorService:
                 temperature=0.3,
             )
 
-            return completion.parsed
+            return completion
 
         except OpenAIError as e:
-            print(f"OpenAI API error: {e}")
+            logger.warning("OpenAI API error during meal extraction: %s", e)
             raise
-        except Exception as e:
-            print(f"Unexpected error during meal extraction: {e}")
+        except Exception:
+            logger.exception("Unexpected error during meal extraction")
             raise
 
     def _build_prompt(self, transcription: str, current_date: str) -> str:

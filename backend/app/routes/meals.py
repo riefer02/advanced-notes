@@ -210,10 +210,11 @@ def transcribe_meal():
     try:
         current_date = requested_date or utc_today().isoformat()
         try:
-            extraction_result = require_external(
-                lambda: svc.meal_extractor.extract(text, current_date),
+            extraction_call = require_external(
+                lambda: svc.meal_extractor.extract_with_usage(text, current_date),
                 service="meal extraction",
             )
+            extraction_result = extraction_call.parsed
         except Exception:
             # The provider call did not produce a result: do not charge for it.
             svc.usage_tracking.refund_ai_call(user_id, "meal_extraction")
@@ -224,7 +225,13 @@ def transcribe_meal():
             svc.usage_tracking.record_usage(
                 user_id=user_id,
                 service_type="meal_extraction",
-                model=getattr(svc.meal_extractor, "model", None) or "unknown",
+                model=extraction_call.model,
+                prompt_tokens=extraction_call.usage.prompt_tokens if extraction_call.usage else None,
+                completion_tokens=(
+                    extraction_call.usage.completion_tokens if extraction_call.usage else None
+                ),
+                total_tokens=extraction_call.usage.total_tokens if extraction_call.usage else None,
+                latency_ms=extraction_call.latency_ms,
                 endpoint="/api/meals/transcribe",
                 count_toward_quota=False,
             )
@@ -340,15 +347,22 @@ def extract_meal_photo():
             meal_vision.get_meal_vision_service,
             service="meal photo extraction",
         )
-        result = require_external(
-            lambda: vision.extract(image_data_url, current_date),
+        vision_call = require_external(
+            lambda: vision.extract_with_usage(image_data_url, current_date),
             service="meal photo extraction",
         )
+        result = vision_call.parsed
 
         svc.usage_tracking.record_usage(
             user_id=user_id,
             service_type="meal_photo_extraction",
-            model=vision.model,
+            model=vision_call.model,
+            prompt_tokens=vision_call.usage.prompt_tokens if vision_call.usage else None,
+            completion_tokens=(
+                vision_call.usage.completion_tokens if vision_call.usage else None
+            ),
+            total_tokens=vision_call.usage.total_tokens if vision_call.usage else None,
+            latency_ms=vision_call.latency_ms,
             endpoint="/api/meals/extract-photo",
             count_toward_quota=False,
         )
