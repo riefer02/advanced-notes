@@ -9,19 +9,17 @@ from sqlalchemy import delete, func, select, tuple_, update
 from sqlalchemy.orm import Session
 
 from ...database import MCPAuditEvent, MCPPersonalToken
+from ...errors import InvalidAuditCursorError
 from ...lib.clock import utc_now
+from ...lib.mcp_token import MCP_AUDIT_PAGE_MAX
 
 AuditAction = Literal["issue_token", "revoke_token", "create", "update", "delete", "restore"]
 AuditOutcome = Literal["succeeded", "changed", "unchanged", "replayed"]
 CredentialType = Literal["pat", "oauth"]
-MCP_AUDIT_PAGE_MAX = 100
+
 _RETENTION = timedelta(days=30)
 _PRUNE_BATCH = 1_000
 _REVOCATION_BATCH = 100
-
-
-class InvalidAuditCursorError(ValueError):
-    """The cursor is missing, expired, or belongs to another account."""
 
 
 class MCPAuditEntry(BaseModel):

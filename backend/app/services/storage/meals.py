@@ -11,9 +11,9 @@ from ...database import MealEmbedding as MealEmbeddingORM
 from ...database import MealEntry as MealEntryORM
 from ...database import MealItem as MealItemORM
 from ...lib.clock import utc_now
-from ..models import MealCalendarEntry, MealEntryMetadata
-from ..models import MealEntry as MealEntryDTO
-from ..models import MealItem as MealItemDTO
+from ...models import MealCalendarEntry, MealEntryMetadata
+from ...models import MealEntry as MealEntryDTO
+from ...models import MealItem as MealItemDTO
 
 
 def _meal_item_to_dto(item: MealItemORM) -> MealItemDTO:

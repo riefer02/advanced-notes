@@ -11,13 +11,13 @@ from starlette.testclient import TestClient
 
 from app import create_app
 from app.database import MCPAuditEvent, MCPWriteCounter, MCPWriteOperation, NoteEmbeddingJob
+from app.errors import InvalidAuditCursorError
 from app.mcp_gateway import GatewaySettings, create_gateway
 from app.services.embeddings import vector_to_json, vector_to_pg_literal
 from app.services.mcp import mcp_allowed_subjects
-from app.services.models import NoteMetadata
+from app.models import NoteMetadata
 from app.services.storage import NoteStorage
 from app.services.storage.mcp import InvalidPersonalTokenError, MCPAccountDeletedError
-from app.services.storage.mcp_audit import InvalidAuditCursorError
 from app.services.storage.mcp_writes import NoteWriteError
 from app.services.storage.notes import NoteVersionConflictError
 from tests.test_mcp_gateway import ISSUER, MODERN, TestVerifier

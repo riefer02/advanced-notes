@@ -12,9 +12,9 @@ from ...database import Friendship as FriendshipORM
 from ...database import ResourceShare as ResourceShareORM
 from ...database import UserProfile as UserProfileORM
 from ...lib.clock import utc_now
-from ..models import FriendshipResponse as FriendshipDTO
-from ..models import ResourceShareResponse as ResourceShareDTO
-from ..models import UserProfileResponse as UserProfileDTO
+from ...models import FriendshipResponse as FriendshipDTO
+from ...models import ResourceShareResponse as ResourceShareDTO
+from ...models import UserProfileResponse as UserProfileDTO
 
 
 def _friend_pair_key(user_a: str, user_b: str) -> str:

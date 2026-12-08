@@ -7,16 +7,35 @@ Embeddings utilities for semantic search over notes.
 
 from __future__ import annotations
 
-import hashlib
-import json
-import math
 import time
 from contextlib import suppress
 from dataclasses import dataclass
 
 from openai import OpenAI
 
+from ..lib.note_text import build_note_embedding_text, content_hash
+from ..lib.vectors import (
+    cosine_similarity,
+    normalize_similarity,
+    vector_from_json,
+    vector_to_json,
+    vector_to_pg_literal,
+)
 from .openai_provider import TokenUsage, build_openai_client, embedding_model
+
+# Re-exported for existing callers (routes, storage, tests): these moved to
+# app.lib so storage can hash and compare vectors without importing services.
+__all__ = [
+    "EmbeddingResult",
+    "EmbeddingsService",
+    "build_note_embedding_text",
+    "content_hash",
+    "cosine_similarity",
+    "normalize_similarity",
+    "vector_from_json",
+    "vector_to_json",
+    "vector_to_pg_literal",
+]
 
 
 @dataclass(frozen=True)
@@ -27,55 +46,6 @@ class EmbeddingResult:
     usage: TokenUsage | None
     model: str
     latency_ms: float
-
-
-def build_note_embedding_text(
-    title: str, content: str, tags: list[str], summary: str | None = None
-) -> str:
-    tags_part = ", ".join(tags or [])
-    summary_part = f"Summary: {summary}\n" if summary else ""
-    return (
-        f"Title: {title}\n{summary_part}Tags: {tags_part}\n\nContent:\n{content}"
-    )
-
-
-def content_hash(text: str) -> str:
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
-
-
-def cosine_similarity(a: list[float], b: list[float]) -> float:
-    if not a or not b or len(a) != len(b):
-        return 0.0
-    dot = sum(x * y for x, y in zip(a, b, strict=True))
-    na = math.sqrt(sum(x * x for x in a))
-    nb = math.sqrt(sum(y * y for y in b))
-    if na == 0.0 or nb == 0.0:
-        return 0.0
-    return dot / (na * nb)
-
-
-def normalize_similarity(sim: float) -> float:
-    # cosine similarity in [-1, 1] -> [0, 1]
-    return max(0.0, min((sim + 1.0) / 2.0, 1.0))
-
-
-def vector_to_pg_literal(vec: list[float]) -> str:
-    # pgvector accepts '[1,2,3]' style literals
-    return "[" + ",".join(f"{v:.8f}" for v in vec) + "]"
-
-
-def vector_to_json(vec: list[float]) -> str:
-    return json.dumps(vec)
-
-
-def vector_from_json(value: str) -> list[float]:
-    try:
-        parsed = json.loads(value)
-        if isinstance(parsed, list):
-            return [float(x) for x in parsed]
-        return []
-    except Exception:
-        return []
 
 
 class EmbeddingsService:

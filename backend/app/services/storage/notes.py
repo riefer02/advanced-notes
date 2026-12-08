@@ -20,17 +20,14 @@ from ...database import NoteRevision as NoteRevisionORM
 from ...database import NoteTag as NoteTagORM
 from ...database import Tag as TagORM
 from ...database import Transcript as TranscriptORM
+from ...errors import NoteVersionConflictError
 from ...lib.clock import utc_now
-from ..folder_utils import normalize_folder_path
-from ..models import FolderNode, FolderStats, NoteMetadata, SearchResult
-from ..models import Note as NoteDTO
-from ..models import NoteRevision as NoteRevisionDTO
+from ...lib.folders import normalize_folder_path
+from ...lib.notes import NOTE_VIEW_ACTIVE, NOTE_VIEW_ARCHIVED, NOTE_VIEW_TRASH, NOTE_VIEWS
+from ...models import FolderNode, FolderStats, NoteMetadata, SearchResult
+from ...models import Note as NoteDTO
+from ...models import NoteRevision as NoteRevisionDTO
 from .engine import _coerce_datetime, _deserialize_tags, _serialize_tags
-
-NOTE_VIEW_ACTIVE = "active"
-NOTE_VIEW_ARCHIVED = "archived"
-NOTE_VIEW_TRASH = "trash"
-NOTE_VIEWS = (NOTE_VIEW_ACTIVE, NOTE_VIEW_ARCHIVED, NOTE_VIEW_TRASH)
 
 _NOTE_METADATA_COLUMNS = (
     NoteORM.id,
@@ -47,20 +44,6 @@ _NOTE_WITH_CONTENT = select(
 )
 
 _FTS_TOKEN_RE = re.compile(r"[\w'’-]+", re.UNICODE)
-
-
-class NoteVersionConflictError(Exception):
-    """The note changed after the caller read it.
-
-    Raised instead of letting two writers collide on the revisions unique
-    constraint (which surfaced as an opaque 500 and lost one edit).
-    """
-
-    def __init__(self, current_version: int):
-        self.current_version = current_version
-        super().__init__(
-            f"note was modified concurrently (current version {current_version})"
-        )
 
 
 def _normalize_tags(tags: list[str] | None) -> list[str]:

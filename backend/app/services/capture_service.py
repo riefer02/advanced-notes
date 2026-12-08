@@ -17,8 +17,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
+from ..models import NoteMetadata
 from .ai_categorizer import CategoryAction, CategorySuggestion
-from .models import NoteMetadata
 from .resilience import RequestBudget, with_fallback
 
 logger = logging.getLogger(__name__)

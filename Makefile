@@ -1,4 +1,4 @@
-.PHONY: help dev backend frontend clean install lint lint-rules typecheck typecheck-backend test-backend test-backend-fast test-frontend test-frontend-build aeo-audit
+.PHONY: help dev backend frontend clean install lint lint-rules lint-arch typecheck typecheck-backend test-backend test-backend-fast test-frontend test-frontend-build aeo-audit
 
 help:
 	@echo "Available targets:"
@@ -9,6 +9,7 @@ help:
 	@echo "  make install   - Install all dependencies"
 	@echo "  make lint               - Run backend ruff + frontend eslint"
 	@echo "  make lint-rules         - Run custom semgrep rules (.semgrep.yml)"
+	@echo "  make lint-arch          - Enforce backend layer boundaries (import-linter)"
 	@echo "  make typecheck          - Typecheck frontend (tsc --noEmit)"
 	@echo "  make typecheck-backend  - Typecheck backend (mypy; currently advisory)"
 	@echo "  make test-backend       - Run backend pytest suite"
@@ -47,6 +48,10 @@ lint-rules:
 	@echo "Running custom lint rules (semgrep)..."
 	@uvx semgrep --config .semgrep.yml --severity ERROR --error --quiet
 	@echo "✓ No blocking rule violations (warnings: uvx semgrep --config .semgrep.yml)"
+
+lint-arch:
+	@echo "Checking backend architecture contracts..."
+	@cd backend && uv run lint-imports
 
 typecheck:
 	@cd frontend && pnpm exec tsc --noEmit

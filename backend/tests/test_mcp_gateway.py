@@ -19,7 +19,7 @@ from sqlalchemy.exc import ProgrammingError
 from app.database import Note, create_engine_for_url
 from app.mcp_gateway import GatewaySettings, create_gateway
 from app.mcp_gateway.server import VerifierUnavailableError
-from app.services.models import NoteMetadata
+from app.models import NoteMetadata
 from app.services.storage import NoteStorage
 
 MODERN = "2026-07-28"
