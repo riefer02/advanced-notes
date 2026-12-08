@@ -37,6 +37,7 @@ class _FakeAsker:
             answer = _Answer()
             usage = _UsageInfo()
             model = "test-model"
+            latency_ms = 120.0
 
         if return_usage:
             return _AskResult()
@@ -82,6 +83,7 @@ class _FakeSummarizer:
             digest = _DigestResult()
             usage = _UsageInfo()
             model = "test-model"
+            latency_ms = 120.0
 
         if return_usage:
             return _SummarizationResult()

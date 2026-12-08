@@ -83,6 +83,7 @@ def summarize_notes():
                 prompt_tokens=summarization_result.usage.prompt_tokens,
                 completion_tokens=summarization_result.usage.completion_tokens,
                 total_tokens=summarization_result.usage.total_tokens,
+                latency_ms=summarization_result.latency_ms,
                 endpoint="/api/summarize",
                 count_toward_quota=False,
             )
@@ -157,6 +158,7 @@ def transcribe():
                     prompt_tokens=cat_result.usage.prompt_tokens,
                     completion_tokens=cat_result.usage.completion_tokens,
                     total_tokens=cat_result.usage.total_tokens,
+                    latency_ms=cat_result.latency_ms,
                     endpoint="/api/transcribe",
                     count_toward_quota=False,
                 )

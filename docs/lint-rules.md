@@ -128,7 +128,7 @@ CI runs `--severity ERROR`; `make lint-rules` surfaces both.
 | 56 | Permission checks for destructive MCP tools | read/write tool split + `required_scope` |
 | 57 | Versioned prompt identifiers | planned (`services/prompts.py`, `name@vN`) |
 | 58 | No hardcoded model names outside the registry | `.semgrep.yml` `python-no-hardcoded-model-name` (WARNING); `Config` + `chat_model()`/`vision_model()` |
-| 59 | Cost and latency instrumentation | `ChatJsonResult.latency_ms` + `TokenUsage`; persisting latency pending |
+| 59 | Cost and latency instrumentation | `ChatJsonResult.latency_ms` → `token_usage.latency_ms`; extractor usage still unrecorded |
 
 ## Conventions that are now code
 

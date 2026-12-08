@@ -172,6 +172,7 @@ def test_transcribe_uploads_audio_to_s3_and_links_clip(client, app, monkeypatch)
         suggestion = _CatSuggestion()
         usage = _UsageInfo()
         model = "test-model"
+        latency_ms = 120.0
 
     # Patch categorizer + embeddings to avoid touching OpenAI
     monkeypatch.setattr(
