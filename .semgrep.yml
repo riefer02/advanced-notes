@@ -1,0 +1,190 @@
+# Agent-native lint rules — the conventions ruff/eslint cannot express.
+#
+#   ERROR   blocks CI (`--severity ERROR`)
+#   WARNING currently has violations; it surfaces debt without breaking the build.
+#           Fix the listed sites, then promote the rule to ERROR.
+#
+# Run locally: `make lint-rules` (adds --severity ERROR) or
+#              `uvx semgrep --config .semgrep.yml` (shows everything).
+rules:
+  # --------------------------------------------------------------------------
+  # Time
+  # --------------------------------------------------------------------------
+  - id: python-no-datetime-utcnow
+    languages: [python]
+    severity: ERROR
+    message: >-
+      `utcnow()` is deprecated (removed in 3.14) and skips the timezone.
+      Use `utc_now()` from `app.lib.clock`.
+    patterns:
+      - pattern-regex: '\.utcnow\(\)'
+    paths:
+      include:
+        - backend/app/**
+      exclude:
+        - backend/app/lib/clock.py
+
+  - id: python-no-naive-datetime-today
+    languages: [python]
+    severity: ERROR
+    message: >-
+      `date.today()` uses the server's local timezone. Use `utc_today()` from
+      `app.lib.clock` so dates are stable across environments.
+    patterns:
+      - pattern-regex: '\bdate\.today\(\)'
+    paths:
+      include:
+        - backend/app/**
+
+  # --------------------------------------------------------------------------
+  # Data access
+  # --------------------------------------------------------------------------
+  - id: python-no-select-star
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Do not select every column in a raw query. Name the columns you use; it
+      keeps payloads small and makes schema changes safe.
+    patterns:
+      - pattern-regex: '(?i)select\s+\*\s+from'
+    paths:
+      include:
+        - backend/app/**
+
+  # --------------------------------------------------------------------------
+  # Dynamic code
+  # --------------------------------------------------------------------------
+  - id: python-no-eval
+    languages: [python]
+    severity: ERROR
+    message: >-
+      `eval`/`exec`/`compile`/`__import__` cannot be reviewed safely. Use an
+      explicit dispatch table.
+    patterns:
+      - pattern-either:
+          - pattern: eval(...)
+          - pattern: exec(...)
+          - pattern: compile(...)
+          - pattern: __import__(...)
+    paths:
+      include:
+        - backend/app/**
+
+  - id: ts-no-ts-ignore
+    languages: [typescript]
+    severity: ERROR
+    message: >-
+      `@ts-ignore` hides the next error and its reason. Fix the type, or use
+      `@ts-expect-error <reason>` so the suppression fails when it stops being
+      needed.
+    patterns:
+      - pattern-regex: '@ts-ignore'
+    paths:
+      include:
+        - frontend/src/**
+
+  - id: ts-no-dangerously-set-inner-html
+    languages: [typescript]
+    severity: ERROR
+    message: >-
+      Raw HTML rendering bypasses escaping. Render structured data through
+      React, or sanitize explicitly and justify it here.
+    patterns:
+      - pattern-regex: 'dangerouslySetInnerHTML'
+    paths:
+      include:
+        - frontend/src/**
+
+  # --------------------------------------------------------------------------
+  # Tests
+  # --------------------------------------------------------------------------
+  - id: ts-no-focused-test
+    languages: [typescript]
+    severity: ERROR
+    message: >-
+      A focused test silently skips the rest of the file in CI. Remove `.only`
+      before pushing.
+    patterns:
+      - pattern-regex: '\b(it|test|describe)\.only\('
+    paths:
+      include:
+        - frontend/src/**
+
+  - id: skipped-test-needs-issue-reference
+    languages: [typescript, python]
+    severity: WARNING
+    message: >-
+      Skipped tests must reference an issue (rule 43), e.g.
+      `it.skip("...", () => {}) // CHISOS-123`. Otherwise it is forgotten.
+    patterns:
+      - pattern-regex: '\b(it|test|describe)\.skip\(|pytest\.mark\.skip(if)?\('
+    paths:
+      include:
+        - frontend/src/**
+        - backend/tests/**
+
+  # --------------------------------------------------------------------------
+  # Security debt (known violations — fix the sites, then flip to ERROR)
+  # --------------------------------------------------------------------------
+  - id: python-no-env-outside-config
+    languages: [python]
+    severity: WARNING
+    message: >-
+      Read configuration through `Config`, not `os.environ`/`os.getenv`
+      directly (rule 21). One source of truth per setting, one place to validate.
+    patterns:
+      - pattern-either:
+          - pattern: os.environ
+          - pattern: os.environ.get(...)
+          - pattern: os.getenv(...)
+    paths:
+      include:
+        - backend/app/**
+      exclude:
+        - backend/app/config.py
+        - backend/app/lib/**
+
+  - id: python-no-bare-except-pass
+    languages: [python]
+    severity: WARNING
+    message: >-
+      Swallowing an exception hides the failure (rule 24/28). Log it with
+      `logger.exception(...)`, or re-raise. If it is truly expected, say why.
+    patterns:
+      - pattern: |
+          try:
+              ...
+          except ...:
+              pass
+    paths:
+      include:
+        - backend/app/**
+
+  - id: python-no-print-in-app
+    languages: [python]
+    severity: WARNING
+    message: >-
+      `print` bypasses structured logging and Sentry (rule 32). Use the module
+      logger from `app.observability`.
+    patterns:
+      - pattern: print(...)
+    paths:
+      include:
+        - backend/app/**
+      exclude:
+        - backend/app/mcp_gateway/__main__.py
+
+  - id: python-no-hardcoded-model-name
+    languages: [python]
+    severity: WARNING
+    message: >-
+      Model identifiers belong in the registry (rule 58), not at the call site.
+      Add a `Config`/`MODELS` entry and reference it.
+    patterns:
+      - pattern-regex: '"(gpt-[0-9][^"]*|text-embedding-[^"]*|o[0-9][^"]*)"'
+    paths:
+      include:
+        - backend/app/**
+      exclude:
+        - backend/app/config.py
+        - backend/app/services/usage_tracking.py

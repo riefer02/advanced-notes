@@ -1,4 +1,4 @@
-.PHONY: help dev backend frontend clean install lint test-backend test-backend-fast test-frontend test-frontend-build typecheck aeo-audit
+.PHONY: help dev backend frontend clean install lint lint-rules typecheck typecheck-backend test-backend test-backend-fast test-frontend test-frontend-build aeo-audit
 
 help:
 	@echo "Available targets:"
@@ -8,7 +8,9 @@ help:
 	@echo "  make clean     - Remove all generated files and caches"
 	@echo "  make install   - Install all dependencies"
 	@echo "  make lint               - Run backend ruff + frontend eslint"
+	@echo "  make lint-rules         - Run custom semgrep rules (.semgrep.yml)"
 	@echo "  make typecheck          - Typecheck frontend (tsc --noEmit)"
+	@echo "  make typecheck-backend  - Typecheck backend (mypy; currently advisory)"
 	@echo "  make test-backend       - Run backend pytest suite"
 	@echo "  make test-backend-fast  - Run backend pytest suite (stop on first failure)"
 	@echo "  make test-frontend      - Run frontend vitest suite"
@@ -41,8 +43,17 @@ lint:
 	@echo "Linting frontend..."
 	@cd frontend && pnpm run lint
 
+lint-rules:
+	@echo "Running custom lint rules (semgrep)..."
+	@uvx semgrep --config .semgrep.yml --severity ERROR --error --quiet
+	@echo "✓ No blocking rule violations (warnings: uvx semgrep --config .semgrep.yml)"
+
 typecheck:
 	@cd frontend && pnpm exec tsc --noEmit
+
+typecheck-backend:
+	@echo "mypy is advisory: it has a known baseline. Ratchet modules to zero, then gate CI."
+	@cd backend && uv run mypy app/
 
 test-backend:
 	@echo "Running backend tests..."
