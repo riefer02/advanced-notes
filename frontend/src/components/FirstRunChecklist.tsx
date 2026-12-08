@@ -39,7 +39,7 @@ function RowContent({ label, why }: { label: string; why: string }) {
   return (
     <>
       <span className="min-w-0">
-        <span className="text-ink block text-[13px] leading-5 font-medium">{label}</span>
+        <span className="text-ink block text-13 leading-5 font-medium">{label}</span>
         <span className="text-ink-subtle block text-xs leading-4">{why}</span>
       </span>
       <ArrowRight className="text-ink-subtle size-3.5 shrink-0 opacity-60" aria-hidden />
@@ -150,7 +150,7 @@ export function FirstQuestionPrompt() {
           <Sparkles className="size-3.5" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-ink text-[13px] leading-5 font-semibold">
+          <p className="text-ink text-13 leading-5 font-semibold">
             You have notes. Ask one question.
           </p>
           <p className="text-ink-subtle mt-0.5 text-xs leading-5">

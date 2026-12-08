@@ -107,7 +107,7 @@ function DiscoverabilityPrompt() {
   if (decision === 'private') {
     return (
       <DetailCard className="px-4 py-3.5">
-        <p className="text-ink text-[13px] leading-5 font-semibold">You&apos;re private now.</p>
+        <p className="text-ink text-13 leading-5 font-semibold">You&apos;re private now.</p>
         <p className="text-ink-subtle mt-0.5 text-xs leading-5">
           People can no longer find you by name, username, or email. Change this any time in
           Settings.
@@ -143,7 +143,7 @@ function DiscoverabilityPrompt() {
           <Eye className="size-3.5" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-ink text-[13px] leading-5 font-semibold">
+          <p className="text-ink text-13 leading-5 font-semibold">
             People can find you by name, username, or email. Keep that on?
           </p>
           <p className="text-ink-subtle mt-0.5 text-xs leading-5">
@@ -295,9 +295,7 @@ function SectionSkeleton({ rows = 3 }: { rows?: number }) {
 
 function SectionEmpty({ children }: { children: ReactNode }) {
   return (
-    <p className="text-ink-subtle border-line border-t px-4 py-4 text-[13px] leading-5">
-      {children}
-    </p>
+    <p className="text-ink-subtle border-line border-t px-4 py-4 text-13 leading-5">{children}</p>
   )
 }
 
@@ -361,14 +359,14 @@ function RecentCaptures({ className }: { className?: string }) {
                 className="hover:bg-surface-muted/60 focus-visible:bg-surface-muted/60 group flex items-start justify-between gap-4 px-4 py-2.5 transition-colors focus-visible:outline-none"
               >
                 <span className="min-w-0">
-                  <span className="text-ink block truncate text-[13px] leading-5 font-medium">
+                  <span className="text-ink block truncate text-13 leading-5 font-medium">
                     {note.title || 'Untitled note'}
                   </span>
                   <span className="text-ink-subtle mt-0.5 block truncate text-xs leading-4">
                     {notePreview(note)}
                   </span>
                 </span>
-                <span className="text-ink-subtle shrink-0 text-[11px] leading-5">
+                <span className="text-ink-subtle shrink-0 text-2xs leading-5">
                   {formatAge(note.created_at)}
                 </span>
               </Link>
@@ -426,7 +424,7 @@ function TodaysMeals() {
                 className="hover:bg-surface-muted/60 group flex items-start justify-between gap-3 px-4 py-2.5 transition-colors focus-visible:outline-none"
               >
                 <span className="min-w-0">
-                  <span className="text-ink block text-[13px] leading-5 font-medium">
+                  <span className="text-ink block text-13 leading-5 font-medium">
                     {MEAL_TYPE_LABELS[meal.meal_type] ?? 'Meal'}
                   </span>
                   <span className="text-ink-subtle mt-0.5 block truncate text-xs leading-4">
@@ -484,9 +482,9 @@ function ActiveTodos() {
               >
                 <span className="flex min-w-0 items-center gap-2.5">
                   <span className="border-line-strong size-3.5 shrink-0 rounded-full border" />
-                  <span className="text-ink truncate text-[13px] leading-5">{todo.title}</span>
+                  <span className="text-ink truncate text-13 leading-5">{todo.title}</span>
                 </span>
-                <span className="text-ink-subtle flex shrink-0 items-center gap-2 text-[11px]">
+                <span className="text-ink-subtle flex shrink-0 items-center gap-2 text-2xs">
                   {formatAge(todo.created_at)}
                   <ArrowRight className="size-3 opacity-0 transition-opacity group-hover:opacity-100" />
                 </span>

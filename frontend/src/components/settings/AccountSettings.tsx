@@ -38,10 +38,10 @@ function UsageCard() {
       />
       <div className="border-line space-y-4 border-t px-4 py-4">
         {isLoading ? (
-          <div className="text-ink-subtle text-[13px]">Loading usage…</div>
+          <div className="text-ink-subtle text-13">Loading usage…</div>
         ) : error ? (
           <div className="flex items-center justify-between gap-3">
-            <p className="text-destructive text-[13px]">Could not load usage.</p>
+            <p className="text-destructive text-13">Could not load usage.</p>
             <Button variant="ghost" size="xs" onClick={() => void refresh()}>
               Try again
             </Button>
@@ -91,7 +91,7 @@ function UsageBar({
   return (
     <div className="space-y-1.5">
       <div className="flex items-baseline justify-between gap-3">
-        <span className="text-ink text-[13px] font-medium">{label}</span>
+        <span className="text-ink text-13 font-medium">{label}</span>
         <span className={cn('text-xs tabular-nums', nearLimit ? 'text-warning' : 'text-ink-muted')}>
           {formatUsageAmount(used)} / {formatUsageAmount(limit)} {unit}
         </span>
@@ -150,7 +150,7 @@ function ExportCard() {
         subtitle="Take a portable copy with you."
       />
       <div className="border-line space-y-3 border-t px-4 py-4">
-        <p className="text-ink-muted text-[13px] leading-5">
+        <p className="text-ink-muted text-13 leading-5">
           Notes and library data as Markdown with JSON. Audio files are not included.
         </p>
         <div className="flex flex-wrap items-center gap-2">
@@ -202,7 +202,7 @@ function DeleteAccountCard() {
           subtitle="Permanently remove your data. This cannot be undone."
         />
         <div className="border-line flex flex-wrap items-center justify-between gap-3 border-t px-4 py-4">
-          <p className="text-ink-muted max-w-xl text-[13px] leading-5">
+          <p className="text-ink-muted max-w-xl text-13 leading-5">
             Deletes notes, audio, todos, meals, vinyl records, shares, profile, and usage history.
           </p>
           <Button

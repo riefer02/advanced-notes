@@ -59,7 +59,7 @@ export function StatCard({
       <div className="min-w-0">
         <p className="text-ink-subtle text-2xs font-medium tracking-[0.06em] uppercase">{label}</p>
         <div className="mt-0.5 flex items-baseline gap-1.5">
-          <span className="text-ink text-xl leading-6 font-semibold tracking-[-0.02em] tabular-nums">
+          <span className="text-ink text-xl leading-6 font-semibold tracking-tightish tabular-nums">
             {value}
           </span>
           {meta && (
@@ -67,7 +67,7 @@ export function StatCard({
               <span aria-hidden className="bg-line-strong size-0.5 shrink-0 rounded-full" />
               <span
                 className={cn(
-                  'text-ink-subtle text-[11px] leading-4',
+                  'text-ink-subtle text-2xs leading-4',
                   metaWrap ? 'whitespace-normal' : 'truncate'
                 )}
               >

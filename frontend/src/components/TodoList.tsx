@@ -17,7 +17,7 @@ export default function TodoList({
     return (
       <div className="border-line bg-surface-muted/30 rounded-xl border border-dashed px-4 py-8 text-center">
         <CalendarCheck className="text-line-strong mx-auto size-6" aria-hidden />
-        <p className="text-ink-subtle mt-2 text-[13px]">{emptyMessage}</p>
+        <p className="text-ink-subtle mt-2 text-13">{emptyMessage}</p>
       </div>
     )
   }

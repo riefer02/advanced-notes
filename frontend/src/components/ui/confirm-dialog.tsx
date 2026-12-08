@@ -58,9 +58,9 @@ export function ConfirmDialog({
     <Dialog open={open} onOpenChange={(next) => !isBusy && onOpenChange(next)}>
       <DialogContent showCloseButton={false} className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="text-[17px] tracking-[-0.02em]">{title}</DialogTitle>
+          <DialogTitle className="text-[17px] tracking-tightish">{title}</DialogTitle>
           {description && (
-            <DialogDescription className="text-ink-muted text-[13px] leading-5">
+            <DialogDescription className="text-ink-muted text-13 leading-5">
               {description}
             </DialogDescription>
           )}

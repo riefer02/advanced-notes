@@ -206,7 +206,7 @@ export default function VinylLibrary({ onSelectRecord, onAddRecord, owner }: Vin
           <p className="text-ink text-sm font-medium">
             {hasFilters ? 'No records match your filters' : 'No records yet'}
           </p>
-          <p className="text-ink-subtle mt-1 text-[13px]">
+          <p className="text-ink-subtle mt-1 text-13">
             {hasFilters
               ? 'Try adjusting your search or filters'
               : 'Add your first vinyl record to get started'}
@@ -257,7 +257,7 @@ function RecordCard({ record, onClick }: { record: VinylRecord; onClick: () => v
           <span className="text-line-strong text-2xl font-semibold tracking-tight">{initials}</span>
         )}
         {record.condition && (
-          <span className="bg-surface/90 text-ink-muted absolute top-1.5 right-1.5 rounded px-1.5 py-0.5 text-[10px] font-medium backdrop-blur-sm">
+          <span className="bg-surface/90 text-ink-muted absolute top-1.5 right-1.5 rounded px-1.5 py-0.5 text-3xs font-medium backdrop-blur-sm">
             {record.condition}
           </span>
         )}
@@ -265,10 +265,10 @@ function RecordCard({ record, onClick }: { record: VinylRecord; onClick: () => v
 
       {/* Info */}
       <div className="px-2.5 py-2">
-        <p className="text-ink truncate text-[13px] leading-5 font-medium tracking-[-0.01em]">
+        <p className="text-ink truncate text-13 leading-5 font-medium tracking-[-0.01em]">
           {record.album_title}
         </p>
-        <p className="text-ink-subtle mt-0.5 flex items-center gap-1.5 truncate text-[11px] leading-4">
+        <p className="text-ink-subtle mt-0.5 flex items-center gap-1.5 truncate text-2xs leading-4">
           <span className="truncate">{record.artist}</span>
           {record.release_year && (
             <>

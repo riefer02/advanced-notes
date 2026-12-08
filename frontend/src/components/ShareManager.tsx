@@ -62,7 +62,7 @@ export default function ShareManager({
       {/* Pending Share Invitations */}
       {receivedError && (
         <Alert variant="destructive" className="flex items-center justify-between">
-          <AlertDescription className="text-[13px]">
+          <AlertDescription className="text-13">
             Couldn’t load pending invitations
             {receivedErrorValue?.message ? `: ${receivedErrorValue.message}` : '.'}
           </AlertDescription>
@@ -287,7 +287,7 @@ function CreateShareSection({
           </Select>
         </div>
 
-        <p className="text-ink-muted text-[13px] leading-5" aria-live="polite">
+        <p className="text-ink-muted text-13 leading-5" aria-live="polite">
           {confirmation}
         </p>
 
@@ -350,12 +350,12 @@ function SharesList({
       <p className="text-ink-subtle mt-1 mb-2.5 text-xs">{description}</p>
 
       {isLoading ? (
-        <div className="text-ink-subtle rounded-xl border border-dashed border-line px-4 py-6 text-center text-[13px]">
+        <div className="text-ink-subtle rounded-xl border border-dashed border-line px-4 py-6 text-center text-13">
           Loading shares…
         </div>
       ) : isError ? (
         <div className="border-line rounded-xl border border-dashed px-4 py-5 text-center">
-          <p className="text-destructive text-[13px]">
+          <p className="text-destructive text-13">
             Couldn’t load this list{errorMessage ? `: ${errorMessage}` : '.'}
           </p>
           {onRetry && (
@@ -365,7 +365,7 @@ function SharesList({
           )}
         </div>
       ) : shares.length === 0 ? (
-        <div className="text-ink-subtle border-line rounded-xl border border-dashed px-4 py-5 text-[13px]">
+        <div className="text-ink-subtle border-line rounded-xl border border-dashed px-4 py-5 text-13">
           {emptyMessage}
         </div>
       ) : (

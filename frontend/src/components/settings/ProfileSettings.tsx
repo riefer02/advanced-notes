@@ -80,9 +80,9 @@ export function ProfileSettings() {
       />
       <div className="border-line space-y-4 border-t px-4 py-4">
         {isLoading ? (
-          <div className="text-ink-subtle text-[13px]">Loading profile…</div>
+          <div className="text-ink-subtle text-13">Loading profile…</div>
         ) : isError ? (
-          <p className="text-destructive text-[13px]">
+          <p className="text-destructive text-13">
             Could not load your profile. Refresh the page to try again.
           </p>
         ) : profile ? (
@@ -136,10 +136,10 @@ export function ProfileSettings() {
             </div>
 
             {updateProfile.isError && (
-              <p className="text-destructive text-[13px]">{updateProfile.error.message}</p>
+              <p className="text-destructive text-13">{updateProfile.error.message}</p>
             )}
             {updateProfile.isSuccess && !hasChanges && (
-              <p className="text-positive text-[13px]">Profile updated.</p>
+              <p className="text-positive text-13">Profile updated.</p>
             )}
 
             {hasChanges && (

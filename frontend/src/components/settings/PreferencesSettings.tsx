@@ -143,9 +143,9 @@ function TranscriptionCard() {
       />
       <div className="border-line space-y-3 border-t px-4 py-4">
         {isLoading ? (
-          <div className="text-ink-subtle text-[13px]">Loading settings…</div>
+          <div className="text-ink-subtle text-13">Loading settings…</div>
         ) : isError ? (
-          <p className="text-destructive text-[13px]">
+          <p className="text-destructive text-13">
             Could not load settings. Refresh the page to try again.
           </p>
         ) : settings ? (
@@ -242,9 +242,9 @@ function TodoExtractionCard() {
       />
       <div className="border-line border-t px-4 py-4">
         {isLoading ? (
-          <div className="text-ink-subtle text-[13px]">Loading settings…</div>
+          <div className="text-ink-subtle text-13">Loading settings…</div>
         ) : isError ? (
-          <p className="text-destructive text-[13px]">
+          <p className="text-destructive text-13">
             Could not load settings. Refresh the page to try again.
           </p>
         ) : (

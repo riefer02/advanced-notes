@@ -269,7 +269,7 @@ export default function MealDetailSlideOver({
                         onClick={() => isOwner && handleMealTypeChange(type)}
                         disabled={!isOwner}
                         aria-pressed={active}
-                        className={`flex items-center justify-center gap-1.5 rounded-md px-1 py-1.5 text-[11px] font-medium transition-all ${
+                        className={`flex items-center justify-center gap-1.5 rounded-md px-1 py-1.5 text-2xs font-medium transition-all ${
                           active
                             ? 'bg-surface-raised text-ink shadow-card'
                             : 'text-ink-subtle hover:text-ink'
@@ -337,7 +337,7 @@ export default function MealDetailSlideOver({
                     </div>
                   </div>
                 ) : (
-                  <p className="border-line-strong bg-surface-muted text-ink-muted mt-1.5 rounded-r-md border-l-2 px-3 py-2 text-[13px] leading-5 italic">
+                  <p className="border-line-strong bg-surface-muted text-ink-muted mt-1.5 rounded-r-md border-l-2 px-3 py-2 text-13 leading-5 italic">
                     &ldquo;{meal.transcription}&rdquo;
                   </p>
                 )}
@@ -359,14 +359,14 @@ export default function MealDetailSlideOver({
                             value={editedItemName}
                             onChange={(e) => setEditedItemName(e.target.value)}
                             placeholder="Item name"
-                            className="h-8 text-[13px]"
+                            className="h-8 text-13"
                           />
                           <Input
                             type="text"
                             value={editedItemPortion}
                             onChange={(e) => setEditedItemPortion(e.target.value)}
                             placeholder="Portion (optional)"
-                            className="h-8 text-[13px]"
+                            className="h-8 text-13"
                           />
                           <div className="flex justify-end gap-1">
                             <Button
@@ -387,11 +387,11 @@ export default function MealDetailSlideOver({
                         </div>
                       ) : (
                         <>
-                          <span className="text-ink flex-1 truncate text-[13px] leading-5">
+                          <span className="text-ink flex-1 truncate text-13 leading-5">
                             {item.name}
                           </span>
                           {item.portion && (
-                            <span className="text-ink-subtle shrink-0 text-[11px]">
+                            <span className="text-ink-subtle shrink-0 text-2xs">
                               {item.portion}
                             </span>
                           )}
@@ -440,14 +440,14 @@ export default function MealDetailSlideOver({
                           if (e.key === 'Enter') handleAddItem()
                         }}
                         placeholder="Add food item…"
-                        className="h-8 flex-1 text-[13px]"
+                        className="h-8 flex-1 text-13"
                       />
                       <Input
                         type="text"
                         value={newItemPortion}
                         onChange={(e) => setNewItemPortion(e.target.value)}
                         placeholder="Portion"
-                        className="h-8 w-20 text-[13px]"
+                        className="h-8 w-20 text-13"
                       />
                       <Button
                         size="sm"

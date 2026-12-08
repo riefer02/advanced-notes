@@ -31,7 +31,7 @@ function LandingPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex h-14 items-center justify-between">
             <div className="flex items-center">
-              <h1 className="from-brand to-domain-vinyl flex items-center gap-2 bg-linear-to-r bg-clip-text text-2xl font-bold tracking-[-0.02em] text-transparent">
+              <h1 className="from-brand to-domain-vinyl flex items-center gap-2 bg-linear-to-r bg-clip-text text-2xl font-bold tracking-tightish text-transparent">
                 Chisos
               </h1>
             </div>
@@ -91,10 +91,10 @@ function LandingPage() {
 
             <div className="border-line bg-surface/70 mx-auto mt-10 max-w-2xl rounded-xl border p-4 text-left shadow-sm">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-ink-subtle text-[11px] font-medium tracking-[0.08em] uppercase">
+                <p className="text-ink-subtle text-2xs font-medium tracking-[0.08em] uppercase">
                   You ask
                 </p>
-                <span className="border-line text-ink-subtle rounded-full border px-2 py-0.5 text-[10px]">
+                <span className="border-line text-ink-subtle rounded-full border px-2 py-0.5 text-3xs">
                   Example
                 </span>
               </div>
@@ -102,18 +102,18 @@ function LandingPage() {
                 “What did I cook with chicken in February?”
               </p>
               <div className="border-line bg-surface-muted/50 mt-3 rounded-lg border p-3">
-                <p className="text-ink-muted text-[13px] leading-6">
+                <p className="text-ink-muted text-13 leading-6">
                   You cooked chicken three times: a roast on Feb 3, tacos on Feb 12, and a soup on
                   Feb 18. The soup note mentions using the leftover roast.
                 </p>
                 <div className="border-line mt-2 flex flex-wrap gap-2 border-t pt-2">
-                  <span className="border-line bg-surface text-ink-subtle rounded-full border px-2 py-0.5 text-[10px]">
+                  <span className="border-line bg-surface text-ink-subtle rounded-full border px-2 py-0.5 text-3xs">
                     Feb 3 · dinner
                   </span>
-                  <span className="border-line bg-surface text-ink-subtle rounded-full border px-2 py-0.5 text-[10px]">
+                  <span className="border-line bg-surface text-ink-subtle rounded-full border px-2 py-0.5 text-3xs">
                     Feb 12 · lunch
                   </span>
-                  <span className="border-line bg-surface text-ink-subtle rounded-full border px-2 py-0.5 text-[10px]">
+                  <span className="border-line bg-surface text-ink-subtle rounded-full border px-2 py-0.5 text-3xs">
                     Feb 18 · dinner
                   </span>
                 </div>

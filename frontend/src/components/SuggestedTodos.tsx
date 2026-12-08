@@ -64,9 +64,9 @@ export default function SuggestedTodos({ noteId }: SuggestedTodosProps) {
             className="border-line bg-surface-muted/60 group flex items-start gap-2.5 rounded-lg border px-2.5 py-2"
           >
             <div className="min-w-0 flex-1">
-              <p className="text-ink text-[13px] leading-5">{todo.title}</p>
+              <p className="text-ink text-13 leading-5">{todo.title}</p>
               {(todo.description || todo.confidence !== null) && (
-                <p className="text-ink-subtle mt-0.5 truncate text-[11px] leading-4">
+                <p className="text-ink-subtle mt-0.5 truncate text-2xs leading-4">
                   {todo.description || `${Math.round((todo.confidence ?? 0) * 100)}% confidence`}
                 </p>
               )}

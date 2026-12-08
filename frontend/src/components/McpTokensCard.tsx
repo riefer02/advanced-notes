@@ -58,7 +58,7 @@ function AccountMcpSettings({ userId }: { userId: string }) {
   if (isPending) {
     return (
       <TokensCardShell>
-        <p className="text-ink-subtle text-[13px]">Loading personal access tokens…</p>
+        <p className="text-ink-subtle text-13">Loading personal access tokens…</p>
       </TokensCardShell>
     )
   }
@@ -66,7 +66,7 @@ function AccountMcpSettings({ userId }: { userId: string }) {
   if (isError) {
     return (
       <TokensCardShell>
-        <p className="text-destructive text-[13px]">Could not load personal access tokens.</p>
+        <p className="text-destructive text-13">Could not load personal access tokens.</p>
         <Button
           variant="outline"
           size="sm"
@@ -82,7 +82,7 @@ function AccountMcpSettings({ userId }: { userId: string }) {
   if (!data.can_create && !data.tokens.length) {
     return (
       <TokensCardShell>
-        <p className="text-ink-muted text-[13px] leading-5">
+        <p className="text-ink-muted text-13 leading-5">
           Personal access tokens are available to enrolled accounts only.
         </p>
       </TokensCardShell>
@@ -198,13 +198,13 @@ function AccountTokens({ userId, data, getSessionToken, refresh }: AccountTokens
       />
       <div className="border-line space-y-3 border-t px-4 py-4">
         {error && !formOpen && !secret && (
-          <p role="alert" className="text-destructive text-[13px]">
+          <p role="alert" className="text-destructive text-13">
             {error}
           </p>
         )}
 
         {data.tokens.length === 0 ? (
-          <p className="text-ink-muted text-[13px]">No tokens yet.</p>
+          <p className="text-ink-muted text-13">No tokens yet.</p>
         ) : (
           data.tokens.map((token) => {
             const expired = Date.parse(token.expires_at) <= Date.now()
@@ -214,7 +214,7 @@ function AccountTokens({ userId, data, getSessionToken, refresh }: AccountTokens
                 className="border-line flex flex-wrap items-center justify-between gap-2 border-b pb-3 last:border-b-0 last:pb-0"
               >
                 <div className="min-w-0">
-                  <p className="text-ink text-[13px] font-medium">
+                  <p className="text-ink text-13 font-medium">
                     {token.label}{' '}
                     <code className="text-ink-subtle text-xs font-normal">{token.hint}</code>
                   </p>

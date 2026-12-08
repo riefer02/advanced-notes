@@ -46,7 +46,7 @@ export function DesktopSidebar({
     <aside className="border-line bg-surface hidden lg:flex lg:w-60 lg:flex-col lg:border-r">
       <div className="border-line flex h-14 items-center border-b px-4">
         <div className="flex items-center gap-2">
-          <span className="text-ink text-[15px] font-semibold tracking-[-0.02em]">Chisos</span>
+          <span className="text-ink text-[15px] font-semibold tracking-tightish">Chisos</span>
         </div>
       </div>
       <nav className="p-2.5" aria-label="Primary">
@@ -58,7 +58,7 @@ export function DesktopSidebar({
                 <Link
                   to={item.to}
                   aria-current={active ? 'page' : undefined}
-                  className={`focus-visible:ring-ring flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none ${
+                  className={`focus-visible:ring-ring flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-13 font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none ${
                     active
                       ? 'bg-brand-soft/70 text-brand'
                       : 'text-ink-muted hover:bg-surface-muted hover:text-ink'
@@ -67,7 +67,7 @@ export function DesktopSidebar({
                   <item.icon className="size-4.5 shrink-0" />
                   <span>{item.label}</span>
                   {item.to === '/friends' && pendingCount > 0 && (
-                    <span className="bg-destructive text-background ml-auto inline-flex size-5 items-center justify-center rounded-full text-[11px] font-semibold">
+                    <span className="bg-destructive text-background ml-auto inline-flex size-5 items-center justify-center rounded-full text-2xs font-semibold">
                       {pendingCount}
                     </span>
                   )}
@@ -211,7 +211,7 @@ export function MobileDrawer({
                       <item.icon className="size-4.5 shrink-0" />
                       <span>{item.label}</span>
                       {item.to === '/friends' && pendingCount > 0 && (
-                        <span className="bg-destructive text-background ml-auto inline-flex size-5 items-center justify-center rounded-full text-[11px] font-semibold">
+                        <span className="bg-destructive text-background ml-auto inline-flex size-5 items-center justify-center rounded-full text-2xs font-semibold">
                           {pendingCount}
                         </span>
                       )}

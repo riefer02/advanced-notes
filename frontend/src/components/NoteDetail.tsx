@@ -246,7 +246,7 @@ export default function NoteDetail({
     <div className="space-y-5 pb-2">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <h2 className="text-ink text-[17px] leading-6 font-semibold tracking-[-0.02em] break-words">
+          <h2 className="text-ink text-[17px] leading-6 font-semibold tracking-tightish break-words">
             {current.title}
           </h2>
           <div className="mt-1.5 flex flex-wrap items-center gap-2">
@@ -413,13 +413,13 @@ export default function NoteDetail({
         <>
           {current.summary && (
             <Callout label="Summary">
-              <p className="text-ink text-[13px] leading-5.5">{current.summary}</p>
+              <p className="text-ink text-13 leading-5.5">{current.summary}</p>
             </Callout>
           )}
 
           {hasSnippet && (
             <Callout tone="warning" label={`Search match · ${Math.round((note.rank || 0) * 100)}%`}>
-              <div className="text-ink text-[13px] leading-5.5">
+              <div className="text-ink text-13 leading-5.5">
                 <SearchSnippet text={note.snippet || ''} />
               </div>
             </Callout>
@@ -430,7 +430,7 @@ export default function NoteDetail({
               {current.tags.map((tag) => (
                 <span
                   key={tag}
-                  className="border-line bg-surface-muted text-ink-muted rounded-md border px-2 py-0.5 text-[11px] font-medium"
+                  className="border-line bg-surface-muted text-ink-muted rounded-md border px-2 py-0.5 text-2xs font-medium"
                 >
                   {tag}
                 </span>
@@ -499,7 +499,7 @@ export default function NoteDetail({
                       <p className="text-ink text-xs font-medium">
                         v{revision.version} · {formatDateTime(revision.created_at)}
                       </p>
-                      <p className="text-ink-subtle mt-0.5 truncate text-[11px]">
+                      <p className="text-ink-subtle mt-0.5 truncate text-2xs">
                         {revision.title} · {pluralize(revision.word_count, 'word')} ·{' '}
                         {revision.edit_source}
                       </p>

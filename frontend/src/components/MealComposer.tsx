@@ -260,7 +260,7 @@ export default function MealComposer({
             aria-hidden
           />
           <div className="min-w-0 flex-1">
-            <p className="text-ink text-[13px] font-medium">
+            <p className="text-ink text-13 font-medium">
               {photoMode ? 'Scan a meal or receipt' : 'Scan a photo'}
             </p>
             <p className="text-ink-subtle text-xs">
@@ -369,7 +369,7 @@ export default function MealComposer({
                 type="button"
                 onClick={() => setMealType(type.value)}
                 aria-pressed={active}
-                className={`flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-[11px] font-medium transition-colors ${
+                className={`flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-2xs font-medium transition-colors ${
                   active
                     ? 'bg-brand-soft text-brand shadow-card'
                     : 'text-ink-subtle hover:text-ink hover:bg-surface-muted'
@@ -453,7 +453,7 @@ export default function MealComposer({
             {items.map((item) => (
               <li
                 key={item.key}
-                className="border-line bg-surface-muted text-ink inline-flex items-center gap-1.5 rounded-full border py-1 pr-1 pl-2.5 text-[13px]"
+                className="border-line bg-surface-muted text-ink inline-flex items-center gap-1.5 rounded-full border py-1 pr-1 pl-2.5 text-13"
               >
                 <span>{item.name}</span>
                 {item.portion && <span className="text-ink-subtle text-xs">{item.portion}</span>}

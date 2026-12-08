@@ -34,7 +34,7 @@ export function AppHeader({
           <Menu className="size-4.5" aria-hidden="true" />
         </button>
 
-        <span className="text-ink text-[13px] leading-5 font-semibold tracking-[-0.01em]">
+        <span className="text-ink text-13 leading-5 font-semibold tracking-[-0.01em]">
           {activeItem?.label ?? 'Chisos'}
         </span>
       </div>
@@ -62,7 +62,7 @@ export function AppHeader({
         >
           <Search className="size-3.5" />
           <span className="text-xs font-normal">Search</span>
-          <kbd className="border-line bg-surface-muted text-ink-subtle pointer-events-none rounded border px-1.5 py-0.5 font-sans text-[10px] leading-none font-medium">
+          <kbd className="border-line bg-surface-muted text-ink-subtle pointer-events-none rounded border px-1.5 py-0.5 font-sans text-3xs leading-none font-medium">
             {typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent)
               ? '⌘K'
               : 'Ctrl K'}

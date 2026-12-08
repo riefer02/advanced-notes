@@ -261,7 +261,7 @@ function LibraryPage() {
             })}
           </div>
 
-          <div className="text-ink-subtle flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+          <div className="text-ink-subtle flex flex-wrap items-center gap-x-3 gap-y-1 text-2xs">
             <span className="text-ink-subtle">Manage:</span>
             {(filter === 'all' || filter === 'note') && (
               <Link to="/notes" className="hover:text-ink underline-offset-2 hover:underline">
@@ -283,7 +283,7 @@ function LibraryPage() {
 
         {allFailed ? (
           <Alert variant="destructive">
-            <AlertDescription className="flex flex-wrap items-center justify-between gap-3 text-[13px]">
+            <AlertDescription className="flex flex-wrap items-center justify-between gap-3 text-13">
               <span>Could not load your library.</span>
               <Button variant="outline" size="sm" onClick={() => void refetch()}>
                 Retry
@@ -292,7 +292,7 @@ function LibraryPage() {
           </Alert>
         ) : hasError ? (
           <Alert variant="warning">
-            <AlertDescription className="flex flex-wrap items-center justify-between gap-3 text-[13px]">
+            <AlertDescription className="flex flex-wrap items-center justify-between gap-3 text-13">
               <span>Some sources did not load. The rest of your library is below.</span>
               <Button variant="ghost" size="sm" onClick={() => void refetch()}>
                 Retry
@@ -360,7 +360,7 @@ function LibraryPage() {
             ))}
 
             <div className="flex flex-wrap items-center justify-between gap-3 px-1">
-              <p className="text-ink-subtle text-[11px]">Showing up to {limit} of each type.</p>
+              <p className="text-ink-subtle text-2xs">Showing up to {limit} of each type.</p>
               {hasMore && (
                 <Button
                   variant="outline"
@@ -390,11 +390,11 @@ function LibraryRow({ item }: { item: LibraryItem }) {
         <Icon className="size-4" aria-hidden />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="text-ink block truncate text-[13px] leading-5 font-medium">{title}</span>
+        <span className="text-ink block truncate text-13 leading-5 font-medium">{title}</span>
         <span className="text-ink-muted mt-0.5 line-clamp-2 block text-xs leading-5">
           {preview}
         </span>
-        <span className="text-ink-subtle mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] leading-4">
+        <span className="text-ink-subtle mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-2xs leading-4">
           <span>{formatShortDate(item.timestamp)}</span>
           {meta.map((value) => (
             <span key={value} className="flex items-center gap-2">

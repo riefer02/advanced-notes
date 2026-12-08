@@ -66,10 +66,10 @@ function FeedbackPage() {
         <div className="bg-positive-soft text-positive mx-auto grid size-14 place-items-center rounded-full">
           <CheckCircle2 className="size-7" />
         </div>
-        <h1 className="text-ink mt-4 text-[22px] leading-7 font-semibold tracking-[-0.02em]">
+        <h1 className="text-ink mt-4 text-[22px] leading-7 font-semibold tracking-tightish">
           Thanks for the feedback
         </h1>
-        <p className="text-ink-muted mt-2 text-[13px] leading-5">
+        <p className="text-ink-muted mt-2 text-13 leading-5">
           It goes straight to the person building Chisos. Nothing you typed was lost.
         </p>
         <Button className="mt-6" size="sm" onClick={handleNewFeedback}>
@@ -109,7 +109,7 @@ function FeedbackPage() {
                   }`}
                 >
                   <option.icon className="mb-1.5 size-4" aria-hidden />
-                  <span className="block text-[13px] font-medium">{option.label}</span>
+                  <span className="block text-13 font-medium">{option.label}</span>
                 </button>
               ))}
             </div>
@@ -199,7 +199,7 @@ function FeedbackPage() {
 
           {/* Submit */}
           <div className="border-line flex items-center justify-between gap-3 border-t pt-4">
-            <p className="text-ink-subtle text-[11px]">Goes to the maintainer, not a black hole.</p>
+            <p className="text-ink-subtle text-2xs">Goes to the maintainer, not a black hole.</p>
             <Button
               type="submit"
               disabled={submitMutation.isPending || !title.trim()}

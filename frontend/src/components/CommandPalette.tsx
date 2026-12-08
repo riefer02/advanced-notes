@@ -124,14 +124,14 @@ export function CommandPalette({ isOpen, onClose, onOpenAsk }: CommandPalettePro
       <CommandList>
         {!isSearching && <CommandEmpty>No pages or actions found.</CommandEmpty>}
         {isSearching && isFetching && !hasContentResults && (
-          <div className="text-ink-subtle flex items-center gap-2 px-4 py-3 text-[13px]">
+          <div className="text-ink-subtle flex items-center gap-2 px-4 py-3 text-13">
             <Search className="size-3.5 animate-pulse" />
             Searching your library…
           </div>
         )}
 
         {isSearching && error && !isFetching && (
-          <div className="text-destructive border-line border-b px-4 py-3 text-[13px]">
+          <div className="text-destructive border-line border-b px-4 py-3 text-13">
             Search failed. Try again, or{' '}
             <button type="button" className="underline underline-offset-2" onClick={onOpenAsk}>
               ask notes
@@ -159,7 +159,7 @@ export function CommandPalette({ isOpen, onClose, onOpenAsk }: CommandPalettePro
                     <span className="min-w-0 flex-1 truncate">
                       {result.note.title || 'Untitled note'}
                     </span>
-                    <span className="text-ink-subtle shrink-0 text-[11px]">
+                    <span className="text-ink-subtle shrink-0 text-2xs">
                       {result.note.folder_path}
                     </span>
                   </CommandItem>
@@ -185,7 +185,7 @@ export function CommandPalette({ isOpen, onClose, onOpenAsk }: CommandPalettePro
                       {MEAL_LABEL[meal.meal_type] ?? meal.meal_type} ·{' '}
                       {mealPreview(meal.items, meal.transcription)}
                     </span>
-                    <span className="text-ink-subtle shrink-0 text-[11px]">
+                    <span className="text-ink-subtle shrink-0 text-2xs">
                       {formatShortDate(meal.meal_date)}
                     </span>
                   </CommandItem>
@@ -208,7 +208,7 @@ export function CommandPalette({ isOpen, onClose, onOpenAsk }: CommandPalettePro
                   >
                     <Disc3 className="text-domain-vinyl size-4" />
                     <span className="min-w-0 flex-1 truncate">{record.album_title}</span>
-                    <span className="text-ink-subtle shrink-0 text-[11px]">{record.artist}</span>
+                    <span className="text-ink-subtle shrink-0 text-2xs">{record.artist}</span>
                   </CommandItem>
                 ))}
               </CommandGroup>
@@ -226,7 +226,7 @@ export function CommandPalette({ isOpen, onClose, onOpenAsk }: CommandPalettePro
                 >
                   <MessageSquare className="size-4" />
                   Ask notes about “{debouncedQuery.trim()}”
-                  <span className="text-ink-subtle ml-auto text-[11px]">semantic search</span>
+                  <span className="text-ink-subtle ml-auto text-2xs">semantic search</span>
                 </CommandItem>
               </CommandGroup>
             )}
@@ -275,7 +275,7 @@ export function CommandPalette({ isOpen, onClose, onOpenAsk }: CommandPalettePro
                   >
                     <StickyNote className="text-domain-notes size-4" />
                     <span className="min-w-0 flex-1 truncate">{note.title || 'Untitled note'}</span>
-                    <span className="text-ink-subtle max-w-40 shrink-0 truncate text-[11px]">
+                    <span className="text-ink-subtle max-w-40 shrink-0 truncate text-2xs">
                       {stripTags(note.summary || note.content).slice(0, 40)}
                     </span>
                   </CommandItem>

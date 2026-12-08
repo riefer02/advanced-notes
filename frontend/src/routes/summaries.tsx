@@ -332,7 +332,7 @@ function SummariesPage() {
               </div>
               {inlineResult.key_themes.length > 0 && (
                 <DetailSection label="Key themes">
-                  <ul className="text-ink-muted list-disc space-y-1 pl-5 text-[13px] leading-5">
+                  <ul className="text-ink-muted list-disc space-y-1 pl-5 text-13 leading-5">
                     {inlineResult.key_themes.map((theme, i) => (
                       <li key={i}>{theme}</li>
                     ))}
@@ -341,7 +341,7 @@ function SummariesPage() {
               )}
               {inlineResult.action_items.length > 0 && (
                 <DetailSection label="Action items">
-                  <ul className="text-ink-muted list-disc space-y-1 pl-5 text-[13px] leading-5">
+                  <ul className="text-ink-muted list-disc space-y-1 pl-5 text-13 leading-5">
                     {inlineResult.action_items.map((item, i) => (
                       <li key={i}>{item}</li>
                     ))}
@@ -407,7 +407,7 @@ function SummariesPage() {
 
             {parsedDigest?.key_themes?.length ? (
               <DetailSection label="Key themes">
-                <ul className="text-ink-muted list-disc space-y-1 pl-5 text-[13px] leading-5">
+                <ul className="text-ink-muted list-disc space-y-1 pl-5 text-13 leading-5">
                   {parsedDigest.key_themes.map((t, i) => (
                     <li key={i}>{t}</li>
                   ))}
@@ -417,7 +417,7 @@ function SummariesPage() {
 
             {parsedDigest?.action_items?.length ? (
               <DetailSection label="Action items">
-                <ul className="text-ink-muted list-disc space-y-1 pl-5 text-[13px] leading-5">
+                <ul className="text-ink-muted list-disc space-y-1 pl-5 text-13 leading-5">
                   {parsedDigest.action_items.map((t, i) => (
                     <li key={i}>{t}</li>
                   ))}
@@ -450,7 +450,7 @@ function SummariesPage() {
           <div className="space-y-4 pb-2">
             <div className="text-ink-subtle text-xs">{formatDateTime(selectedAsk.created_at)}</div>
             <Callout tone="brand" label="Question">
-              <p className="text-[13px] leading-5">{selectedAsk.query}</p>
+              <p className="text-13 leading-5">{selectedAsk.query}</p>
             </Callout>
             <AnswerMarkdown
               markdown={selectedAsk.answer_markdown}
@@ -473,14 +473,14 @@ function SummariesPage() {
                       >
                         <div className="flex items-center justify-between gap-3">
                           <div className="flex min-w-0 items-center gap-2.5">
-                            <span className="bg-surface-muted text-ink-subtle grid size-5 shrink-0 place-items-center rounded text-[10px] font-semibold">
+                            <span className="bg-surface-muted text-ink-subtle grid size-5 shrink-0 place-items-center rounded text-3xs font-semibold">
                               {index + 1}
                             </span>
                             <div className="min-w-0">
-                              <div className="text-ink truncate text-[13px] font-medium">
+                              <div className="text-ink truncate text-13 font-medium">
                                 {title || `Note ${noteId.slice(0, 8)}`}
                               </div>
-                              <div className="text-ink-subtle mt-0.5 text-[11px]">
+                              <div className="text-ink-subtle mt-0.5 text-2xs">
                                 matched your question
                               </div>
                             </div>
@@ -518,7 +518,7 @@ function SummariesPage() {
         {isLoadingSourceNote ? (
           <div className="text-ink-muted py-10 text-sm">Loading note…</div>
         ) : sourceNoteError ? (
-          <p className="text-destructive py-6 text-[13px]">{sourceNoteError}</p>
+          <p className="text-destructive py-6 text-13">{sourceNoteError}</p>
         ) : selectedSourceNote ? (
           <NoteDetail
             note={selectedSourceNote}
@@ -580,15 +580,15 @@ function DigestList(props: {
   onSelect: (d: DigestHistoryItem) => void
 }) {
   if (props.isLoading) {
-    return <div className="text-ink-subtle py-6 text-[13px]">Loading digests…</div>
+    return <div className="text-ink-subtle py-6 text-13">Loading digests…</div>
   }
   if (props.error) {
-    return <div className="text-destructive py-6 text-[13px]">Failed to load digests</div>
+    return <div className="text-destructive py-6 text-13">Failed to load digests</div>
   }
   if (!props.digests.length) {
     return (
       <div className="border-line bg-surface-muted/30 rounded-xl border border-dashed px-4 py-8 text-center">
-        <p className="text-ink text-[13px] font-medium">No digests yet</p>
+        <p className="text-ink text-13 font-medium">No digests yet</p>
         <p className="text-ink-subtle mt-1 text-xs">
           Generate a summary to turn your notes into a digest.
         </p>
@@ -611,8 +611,8 @@ function DigestList(props: {
           >
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <div className="text-ink line-clamp-1 text-[13px] font-medium">{title}</div>
-                <div className="text-ink-subtle mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]">
+                <div className="text-ink line-clamp-1 text-13 font-medium">{title}</div>
+                <div className="text-ink-subtle mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-2xs">
                   <span>{formatDateTime(d.created_at)}</span>
                   {themes.map((theme) => (
                     <span key={theme}>#{theme}</span>
@@ -626,7 +626,7 @@ function DigestList(props: {
       })}
 
       <div className="flex items-center justify-between gap-3 pt-1">
-        <span className="text-ink-subtle text-[11px]">
+        <span className="text-ink-subtle text-2xs">
           Showing {props.digests.length}
           {props.total && props.total > props.digests.length ? ` of ${props.total}` : ''} digest
           {props.digests.length === 1 ? '' : 's'}
@@ -657,15 +657,15 @@ function AskHistoryList(props: {
   onSelect: (d: AskHistoryItem) => void
 }) {
   if (props.isLoading) {
-    return <div className="text-ink-subtle py-6 text-[13px]">Loading ask history…</div>
+    return <div className="text-ink-subtle py-6 text-13">Loading ask history…</div>
   }
   if (props.error) {
-    return <div className="text-destructive py-6 text-[13px]">Failed to load ask history</div>
+    return <div className="text-destructive py-6 text-13">Failed to load ask history</div>
   }
   if (!props.items.length) {
     return (
       <div className="border-line bg-surface-muted/30 rounded-xl border border-dashed px-4 py-8 text-center">
-        <p className="text-ink text-[13px] font-medium">No questions yet</p>
+        <p className="text-ink text-13 font-medium">No questions yet</p>
         <p className="text-ink-subtle mt-1 text-xs">
           Ask a question from the header or command palette and it will show up here.
         </p>
@@ -683,10 +683,8 @@ function AskHistoryList(props: {
         >
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <div className="text-ink truncate text-[13px] font-medium">{d.query}</div>
-              <div className="text-ink-subtle mt-0.5 text-[11px]">
-                {formatDateTime(d.created_at)}
-              </div>
+              <div className="text-ink truncate text-13 font-medium">{d.query}</div>
+              <div className="text-ink-subtle mt-0.5 text-2xs">{formatDateTime(d.created_at)}</div>
             </div>
             <ChevronRight className="text-ink-subtle size-4 shrink-0" aria-hidden />
           </div>
@@ -694,7 +692,7 @@ function AskHistoryList(props: {
       ))}
 
       <div className="flex items-center justify-between gap-3 pt-1">
-        <span className="text-ink-subtle text-[11px]">
+        <span className="text-ink-subtle text-2xs">
           Showing {props.items.length}
           {props.total && props.total > props.items.length ? ` of ${props.total}` : ''} question
           {props.items.length === 1 ? '' : 's'}
