@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
-import UsernameInput from './UsernameInput'
+import { UsernameInput } from './UsernameInput'
 
 // Default mock state
 let mockAvailability: { available: boolean } | undefined = { available: true }

@@ -1,6 +1,6 @@
 import { CalendarCheck } from 'lucide-react'
 import type { Todo } from '../lib/api'
-import TodoItem from './TodoItem'
+import { TodoItem } from './TodoItem'
 
 interface TodoListProps {
   todos: Todo[]
@@ -8,7 +8,7 @@ interface TodoListProps {
   showNoteLinks?: boolean
 }
 
-export default function TodoList({
+export function TodoList({
   todos,
   emptyMessage = 'No todos found.',
   showNoteLinks = true,

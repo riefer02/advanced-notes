@@ -7,13 +7,13 @@ import {
   useRemoveFriend,
 } from '../hooks/useFriends'
 import type { Friendship, UserProfile } from '../lib/api'
-import UserAvatar from './UserAvatar'
+import { UserAvatar } from './UserAvatar'
 import { Button } from '@/components/ui/button'
 import { DetailCard } from '@/components/ui/detail'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 
-export default function FriendsList({ currentUserId }: { currentUserId: string }) {
+export function FriendsList({ currentUserId }: { currentUserId: string }) {
   const {
     data: friendsData,
     isLoading: loadingFriends,

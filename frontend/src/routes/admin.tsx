@@ -62,7 +62,7 @@ function reportVariant(status: ReportStatus) {
   return 'warning' as const
 }
 
-export default function AdminPage() {
+export function AdminPage() {
   const { userId } = useAuth()
   return userId ? <AccountAdminPage key={userId} userId={userId} /> : null
 }

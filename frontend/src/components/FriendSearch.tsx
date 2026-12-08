@@ -2,12 +2,12 @@ import { useState } from 'react'
 import { useUserSearch, useSendFriendRequest } from '../hooks/useFriends'
 import { useDebouncedValue } from '../hooks/useDebouncedValue'
 import type { UserProfile } from '../lib/api'
-import UserAvatar from './UserAvatar'
+import { UserAvatar } from './UserAvatar'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { DetailCard } from '@/components/ui/detail'
 
-export default function FriendSearch() {
+export function FriendSearch() {
   const [query, setQuery] = useState('')
   const [sentIds, setSentIds] = useState<Set<string>>(new Set())
   const trimmedQuery = query.trim()

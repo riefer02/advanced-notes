@@ -39,7 +39,7 @@ const MONTH_NAMES = [
 
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
-export default function MealCalendar({
+export function MealCalendar({
   year,
   month,
   onPrevMonth,

@@ -14,11 +14,7 @@ interface VinylImageUploaderProps {
 
 export type { ImageFile }
 
-export default function VinylImageUploader({
-  images,
-  onImagesChange,
-  disabled,
-}: VinylImageUploaderProps) {
+export function VinylImageUploader({ images, onImagesChange, disabled }: VinylImageUploaderProps) {
   const [isDragOver, setIsDragOver] = useState(false)
   const [isCompressing, setIsCompressing] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)

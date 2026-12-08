@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Folder, Search, Tag, X } from 'lucide-react'
-import FolderTree from './FolderTree'
-import NotesList, { NoteItemData } from './NotesList'
-import SearchBar from './SearchBar'
-import TagCloud from './TagCloud'
-import SlideOver from './ui/SlideOver'
-import NoteDetail from './NoteDetail'
+import { FolderTree } from './FolderTree'
+import { NotesList, NoteItemData } from './NotesList'
+import { SearchBar } from './SearchBar'
+import { TagCloud } from './TagCloud'
+import { SlideOver } from './ui/SlideOver'
+import { NoteDetail } from './NoteDetail'
 import { clearNoteEditDraft } from './noteEditDraft'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -35,7 +35,7 @@ interface NotesPanelProps {
   onStartCapture?: (mode: 'record' | 'write') => void
 }
 
-export default function NotesPanel({
+export function NotesPanel({
   focusNoteId,
   onFocusHandled,
   initialQuery,

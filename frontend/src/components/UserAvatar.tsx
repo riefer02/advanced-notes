@@ -28,7 +28,7 @@ function getColorForName(name: string): string {
   return bgColors[Math.abs(hash) % bgColors.length]
 }
 
-export default function UserAvatar({
+export function UserAvatar({
   avatarUrl,
   displayName,
   size = 'md',

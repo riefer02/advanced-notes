@@ -24,7 +24,7 @@ interface TodoItemProps {
 const hoverReveal =
   '[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:transition-opacity [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:focus-visible:opacity-100'
 
-export default function TodoItem({ todo, showNoteLink = true }: TodoItemProps) {
+export function TodoItem({ todo, showNoteLink = true }: TodoItemProps) {
   const completeTodo = useCompleteTodo()
   const deleteTodo = useDeleteTodo()
   const acceptTodo = useAcceptTodo()

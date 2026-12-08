@@ -9,7 +9,7 @@ interface UsernameInputProps {
 
 const USERNAME_RE = /^[a-z0-9][a-z0-9_.]{1,28}[a-z0-9]$/
 
-export default function UsernameInput({ value, onChange, currentUsername }: UsernameInputProps) {
+export function UsernameInput({ value, onChange, currentUsername }: UsernameInputProps) {
   const [debouncedValue, setDebouncedValue] = useState(value)
 
   // Debounce the availability check
