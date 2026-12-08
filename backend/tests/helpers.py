@@ -12,6 +12,7 @@ from pathlib import Path
 from app import create_app
 from app.services.container import Services
 from app.services.storage import NoteStorage
+from tests.fake_embeddings import EmbeddingUsageFake
 
 # ============================================================================
 # CANONICAL FAKE SERVICES
@@ -113,7 +114,7 @@ class FakeSummarizer:
         return _DigestResult()
 
 
-class FakeEmbeddings:
+class FakeEmbeddings(EmbeddingUsageFake):
     model = "test-embedding-model"
 
     def embed_text(self, text):

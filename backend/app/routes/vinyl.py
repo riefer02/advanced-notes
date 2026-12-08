@@ -321,7 +321,23 @@ def update_vinyl_record(record_id: str):
                 if track_titles:
                     content += " " + " ".join(track_titles)
 
-                vec = svc.embeddings.embed_query(content)
+                embedding_call = svc.embeddings.embed_query_with_usage(content)
+                vec = embedding_call.vector
+                with suppress(Exception):
+                    svc.usage_tracking.record_usage(
+                        user_id=user_id,
+                        service_type="embedding",
+                        model=embedding_call.model,
+                        prompt_tokens=(
+                            embedding_call.usage.prompt_tokens if embedding_call.usage else None
+                        ),
+                        total_tokens=(
+                            embedding_call.usage.total_tokens if embedding_call.usage else None
+                        ),
+                        latency_ms=embedding_call.latency_ms,
+                        endpoint="/api/vinyl/<id>/extract",
+                        count_toward_quota=False,
+                    )
                 content_hash = hashlib.sha256(content.encode()).hexdigest()
                 embedding_value = (
                     vector_to_pg_literal(vec)
