@@ -14,6 +14,7 @@ from app import create_app
 from app.services.container import Services
 from app.services.models import NoteMetadata
 from app.services.storage import NoteStorage
+from tests.helpers import UsageReportingFake
 
 # ============================================================================
 # TEST FAKES
@@ -147,12 +148,12 @@ class _FakePlanner:
         return _Plan(question, result_limit, safe_keywords)
 
 
-class _FakeMealExtractor:
+class _FakeMealExtractor(UsageReportingFake):
     def extract(self, transcription, current_date=None):  # noqa: ANN001
         raise AssertionError("meal extractor should not be called in these tests")
 
 
-class _FakeVinylExtractor:
+class _FakeVinylExtractor(UsageReportingFake):
     model = "gpt-4.1-mini"
 
     def extract(self, image_urls):
