@@ -18,6 +18,8 @@ from pydantic import BaseModel
 
 from app.config import Config
 
+from .prompts import get_prompt
+
 
 def build_openai_client(
     api_key: str | None = None,
@@ -132,7 +134,7 @@ class ChatJsonResult(Generic[_TModel]):
 def chat_json(
     response_model: type[_TModel],
     *,
-    system: str,
+    prompt_id: str,
     user: str | list[dict[str, Any]],
     client: OpenAI | None = None,
     model: str | None = None,
@@ -142,12 +144,13 @@ def chat_json(
 
     The single choke point for model calls: messages, reasoning override,
     response schema, usage extraction and latency all live here, so callers
-    cannot drift (rule 52/53/58/59). `user` accepts a content-part list for
-    vision requests.
+    cannot drift (rule 52/53/58/59). `prompt_id` must be registered in
+    `services.prompts`, which keeps every prompt versioned (rule 57). `user`
+    accepts a content-part list for vision requests.
     """
     resolved_model = model or chat_model()
     messages: list[dict[str, Any]] = [
-        {"role": "system", "content": system},
+        {"role": "system", "content": get_prompt(prompt_id)},
         {"role": "user", "content": user},
     ]
 

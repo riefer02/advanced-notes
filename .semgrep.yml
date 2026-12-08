@@ -39,6 +39,21 @@ rules:
   # --------------------------------------------------------------------------
   # Request bodies
   # --------------------------------------------------------------------------
+  - id: python-no-inline-system-prompt
+    languages: [python]
+    severity: ERROR
+    message: >-
+      System prompts must come from `services.prompts` by id (`name@vN`), not
+      inline text (rule 57). A prompt change should be a reviewable version bump.
+    patterns:
+      - pattern-regex: '"role":\s*"system"'
+    paths:
+      include:
+        - backend/app/**
+      exclude:
+        - backend/app/services/openai_provider.py
+        - backend/app/services/prompts.py
+
   - id: python-no-direct-model-call
     languages: [python]
     severity: ERROR

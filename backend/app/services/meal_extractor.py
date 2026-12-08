@@ -12,6 +12,7 @@ from openai import OpenAI, OpenAIError
 from pydantic import BaseModel, Field
 
 from ..lib.clock import utc_today
+from . import prompts
 from .openai_provider import ChatJsonResult, build_openai_client, chat_json, chat_model
 
 logger = logging.getLogger(__name__)
@@ -134,10 +135,7 @@ class MealExtractorService:
                 MealExtractionResult,
                 client=self.client,
                 model=self.model,
-                system=(
-                    "You are an expert meal tracking assistant. Analyze "
-                    "transcriptions and extract structured meal data."
-                ),
+                prompt_id=prompts.MEAL_EXTRACTOR_SYSTEM,
                 user=prompt,
                 temperature=0.3,
             )

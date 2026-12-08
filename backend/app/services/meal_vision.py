@@ -19,6 +19,7 @@ from openai import OpenAI, OpenAIError
 from pydantic import BaseModel, Field
 
 from ..lib.clock import utc_today
+from . import prompts
 from .meal_extractor import MealType
 from .openai_provider import ChatJsonResult, chat_json, get_openai_client, vision_model
 
@@ -115,13 +116,7 @@ class MealVisionService:
                 MealPhotoExtractionResult,
                 client=self.client,
                 model=self.model,
-                system=(
-                    "You are an expert meal tracking assistant with strong "
-                    "vision. Identify the food and drink in a photo of a meal, "
-                    "plate, menu, or receipt and return structured data. Never "
-                    "invent items that are not visible; lower confidence when "
-                    "the photo is unclear."
-                ),
+                prompt_id=prompts.MEAL_VISION_SYSTEM,
                 user=[
                     {"type": "text", "text": self._build_prompt(current_date)},
                     {"type": "image_url", "image_url": {"url": image_data_url}},
