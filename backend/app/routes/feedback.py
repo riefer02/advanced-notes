@@ -1,12 +1,12 @@
 import logging
 from datetime import timedelta
 
-from flask import Blueprint, g, jsonify, request
+from flask import Blueprint, g, jsonify
 
 from ..auth import require_auth
 from ..lib.clock import utc_now
 from ..services.container import get_services
-from ._helpers import api_error, api_error_from_exception, parse_pagination
+from ._helpers import api_error, api_error_from_exception, json_object, parse_pagination
 
 logger = logging.getLogger(__name__)
 
@@ -21,7 +21,7 @@ def create_feedback():
     svc = get_services()
 
     try:
-        data = request.get_json()
+        data = json_object()
         if not data:
             return api_error("No data provided", 400)
 

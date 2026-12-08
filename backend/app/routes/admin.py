@@ -14,7 +14,7 @@ from ..auth import require_auth
 from ..config import Config
 from ..lib.clock import utc_now
 from ..services.container import get_services
-from ._helpers import api_error, parse_pagination, require_admin
+from ._helpers import api_error, json_object, parse_pagination, require_admin
 
 bp = Blueprint("admin", __name__)
 
@@ -116,7 +116,7 @@ def list_reports():
 @require_admin
 def update_report_status(report_id: str):
     """Move a problem report through triage: new -> triaged -> resolved."""
-    data = request.get_json(silent=True) or {}
+    data = json_object(required=False)
     status = (data.get("status") or "").strip().lower()
     if status not in _REPORT_STATUSES:
         return api_error(f"status must be one of {sorted(_REPORT_STATUSES)}", 400)
@@ -177,7 +177,7 @@ def test_alert():
 @require_admin
 def retry_outbox():
     """Requeue failed emails and reclaim rows stranded by a worker crash."""
-    data = request.get_json(silent=True) or {}
+    data = json_object(required=False)
     try:
         limit = int(data.get("limit", 100) or 100)
     except (TypeError, ValueError):

@@ -2,7 +2,7 @@ import logging
 from contextlib import suppress
 from uuid import uuid4
 
-from flask import Blueprint, g, jsonify, request
+from flask import Blueprint, g, jsonify
 
 from ..auth import require_auth
 from ..config import Config
@@ -18,6 +18,7 @@ from ._helpers import (
     _transcribe_audio_clip,
     api_error,
     api_error_from_exception,
+    json_object,
     require_audio_clips,
     require_quota,
 )
@@ -280,7 +281,7 @@ def create_audio_clip_upload():
     """Create a pending audio clip row and return a presigned S3 PUT URL for direct upload."""
     user_id = g.user_id
     svc = get_services()
-    data = request.get_json(silent=True) or {}
+    data = json_object(required=False)
 
     mime_type = (data.get("mime_type") or "").strip().lower()
     if not mime_type:

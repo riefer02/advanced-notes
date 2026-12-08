@@ -14,11 +14,11 @@ import json
 import re
 from datetime import UTC, datetime
 
-from flask import Blueprint, g, jsonify, request
+from flask import Blueprint, g, jsonify
 
 from ..auth import require_auth
 from ..services.container import get_services
-from ._helpers import api_error, api_error_from_exception
+from ._helpers import api_error, api_error_from_exception, json_object
 
 bp = Blueprint("analytics", __name__)
 
@@ -84,9 +84,7 @@ def record_events():
     svc = get_services()
 
     try:
-        data = request.get_json(silent=True)
-        if not isinstance(data, dict):
-            return api_error("No data provided", 400)
+        data = json_object()
 
         raw_events = data.get("events")
         if not isinstance(raw_events, list):

@@ -14,7 +14,7 @@ from ..auth import optional_auth
 from ..config import Config
 from ..services.container import get_services
 from ..services.rate_limit import SlidingWindowLimiter
-from ._helpers import api_error
+from ._helpers import api_error, json_object
 
 logger = logging.getLogger(__name__)
 
@@ -42,7 +42,7 @@ def _client_ip() -> str:
 @optional_auth
 def report_problem():
     """Accept a short problem report and queue an admin notification."""
-    data = request.get_json(silent=True) or {}
+    data = json_object(required=False)
 
     message = str(data.get("message") or "").strip()[:2000]
     page = str(data.get("page") or request.referrer or "").strip()[:500]

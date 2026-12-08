@@ -2,11 +2,11 @@ from __future__ import annotations
 
 import re
 
-from flask import Blueprint, g, jsonify, request
+from flask import Blueprint, g, jsonify
 
 from ..auth import require_auth
 from ..services.container import get_services
-from ._helpers import api_error, api_error_from_exception
+from ._helpers import api_error, api_error_from_exception, json_object
 
 bp = Blueprint("settings", __name__)
 
@@ -35,7 +35,7 @@ def update_settings():
     svc = get_services()
 
     try:
-        data = request.get_json() or {}
+        data = json_object(required=False)
 
         languages = data.get("transcription_languages")
         if languages is not None:

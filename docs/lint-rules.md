@@ -66,7 +66,7 @@ CI runs `--severity ERROR`; `make lint-rules` surfaces both.
 | # | Rule | Enforced by |
 |---|---|---|
 | 16 | Auth on every protected route | `tests/test_auth_coverage.py` |
-| 17 | Schema validation at API boundaries | review; pydantic model per write endpoint |
+| 17 | Schema validation at API boundaries | `.semgrep.yml` `python-no-raw-json-body`; bodies parsed via `json_object()` / `parse_json(model)` |
 | 18 | No sensitive fields in logs | review |
 | 19 | No raw SQL interpolation | review (all values are bound today) |
 | 20 | No hardcoded secrets | env-only `Config` |
@@ -132,6 +132,9 @@ CI runs `--severity ERROR`; `make lint-rules` surfaces both.
 
 ## Conventions that are now code
 
+- **Request bodies**: `json_object()` for an object body, `parse_json(model)` when a
+  schema exists. Never call `request.get_json()` in a route — a valid-JSON non-object
+  body turns `.get()` into a 500 (semgrep `python-no-raw-json-body`).
 - **Time**: `utc_now()` / `utc_today()` from `app.lib.clock`. Never `datetime.utcnow()`
   or `date.today()` (ruff `DTZ`, semgrep `python-no-datetime-utcnow`). Persisted
   timestamps are naive UTC on purpose — SQLite has no timezone type and columns are

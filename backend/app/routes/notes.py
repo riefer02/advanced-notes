@@ -10,7 +10,7 @@ from ..services.folder_utils import normalize_folder_path
 from ..services.models import NoteMetadata
 from ..services.resilience import with_fallback
 from ..services.storage.notes import NOTE_VIEWS, NoteVersionConflictError
-from ._helpers import api_error, api_error_from_exception, parse_pagination
+from ._helpers import api_error, api_error_from_exception, json_object, parse_pagination
 
 logger = logging.getLogger(__name__)
 
@@ -67,7 +67,7 @@ def create_note():
     svc = get_services()
 
     try:
-        data = request.get_json(silent=True) or {}
+        data = json_object(required=False)
 
         content = str(data.get("content") or "").strip()
         if not content:
@@ -162,7 +162,7 @@ def update_note(note_id: str):
     svc = get_services()
 
     try:
-        data = request.get_json()
+        data = json_object()
 
         if not data:
             return api_error("No data provided", 400)
@@ -342,7 +342,7 @@ def pin_note(note_id: str):
     svc = get_services()
 
     try:
-        data = request.get_json(silent=True) or {}
+        data = json_object(required=False)
         pinned = bool(data.get("pinned", True))
         if not svc.storage.set_note_pinned(user_id, note_id, pinned):
             return api_error("Note not found", 404)
@@ -361,7 +361,7 @@ def archive_note(note_id: str):
     svc = get_services()
 
     try:
-        data = request.get_json(silent=True) or {}
+        data = json_object(required=False)
         archived = bool(data.get("archived", True))
         if not svc.storage.set_note_archived(user_id, note_id, archived):
             return api_error("Note not found", 404)
@@ -498,7 +498,7 @@ def rename_folder(folder_path: str):
     svc = get_services()
 
     try:
-        data = request.get_json(silent=True) or {}
+        data = json_object(required=False)
         new_path = str(data.get("new_path") or "").strip()
         if not new_path:
             return api_error("new_path is required", 400)

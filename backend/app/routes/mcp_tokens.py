@@ -12,7 +12,7 @@ from ..services.container import get_services
 from ..services.mcp import NoteScope, mcp_allowed_subjects, mcp_secret, validate_resource
 from ..services.storage.mcp import MCPAccountDeletedError, PersonalTokenLimitError
 from ..services.storage.mcp_audit import MCP_AUDIT_PAGE_MAX, InvalidAuditCursorError
-from ._helpers import api_error, api_error_from_exception
+from ._helpers import api_error, api_error_from_exception, parse_json
 
 bp = Blueprint("mcp_tokens", __name__)
 _PATH = "/integrations/tokens"
@@ -132,7 +132,7 @@ def issue_token():
                 {"Cache-Control": "no-store"},
             )
         resource, key = settings
-        data = IssueTokenRequest.model_validate(request.get_json(silent=True))
+        data = parse_json(IssueTokenRequest)
         info, secret = get_services().storage.create_mcp_token(
             user_id,
             label=data.label,

@@ -129,4 +129,23 @@ def create_app(  # noqa: C901 - app wiring; extract a factory module next
     def handle_413(error):
         return jsonify({"error": "Request body too large"}), 413
 
+    from .errors import RequestValidationError
+
+    @app.errorhandler(RequestValidationError)
+    def handle_request_validation(error: RequestValidationError):
+        payload = {"error": error.message}
+        if error.details:
+            payload["details"] = error.details
+        return jsonify(payload), 400
+
+    @app.errorhandler(415)
+    def handle_415(error):
+        return jsonify({"error": "Unsupported media type; send application/json"}), 415
+
+    @app.errorhandler(400)
+    def handle_400(error):
+        # Safety net for body parsing outside the route helpers: Flask's default
+        # 400/415 bodies are HTML, which breaks API clients.
+        return jsonify({"error": "Bad request"}), 400
+
     return app

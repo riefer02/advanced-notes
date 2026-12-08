@@ -11,7 +11,7 @@ from ..config import Config
 from ..services import s3_avatar
 from ..services.container import get_services
 from ..services.file_validation import image_matches_declared_type, normalize_mime
-from ._helpers import api_error, api_error_from_exception
+from ._helpers import api_error, api_error_from_exception, json_object
 
 bp = Blueprint("sharing", __name__)
 
@@ -107,7 +107,7 @@ def update_my_profile():
     svc = get_services()
 
     try:
-        data = request.get_json(silent=True) or {}
+        data = json_object(required=False)
         kwargs = {}
         if "display_name" in data:
             name = data["display_name"]
@@ -335,7 +335,7 @@ def send_friend_request():
     svc = get_services()
 
     try:
-        data = request.get_json(silent=True) or {}
+        data = json_object(required=False)
         target_id = data.get("user_id")
         if not target_id:
             return api_error("user_id is required")
@@ -456,7 +456,7 @@ def create_share():
     svc = get_services()
 
     try:
-        data = request.get_json(silent=True) or {}
+        data = json_object(required=False)
         shared_with_id = data.get("shared_with_id")
         resource_type = data.get("resource_type")
         permission = data.get("permission", "view")
