@@ -452,9 +452,10 @@ def remove_friend(friendship_id):
         if friendship.requester_id != user_id and friendship.addressee_id != user_id:
             return api_error("Not authorized", 403)
 
-        other_id = friendship.addressee_id if friendship.requester_id == user_id else friendship.requester_id
-        svc.storage.revoke_shares_between(user_id, other_id)
-        svc.storage.delete_friendship(friendship_id)
+        # One transaction: revoke shares and drop the friendship together, so a
+        # removed friend cannot keep access through a half-finished request.
+        if not svc.storage.remove_friend_with_revoked_shares(user_id, friendship_id):
+            return api_error("Friendship not found", 404)
         return jsonify({"deleted": True})
     except Exception as e:
         return api_error_from_exception(e)

@@ -328,6 +328,44 @@ class SharingStorageMixin:
             )
             return f is not None
 
+    def remove_friend_with_revoked_shares(self, user_id: str, friendship_id: str) -> bool:
+        """Delete a friendship and revoke the shares between the two people.
+
+        One transaction: revoking shares then losing the delete would leave a
+        removed friend still holding access (rule 12).
+        """
+        with self._session_scope() as session:
+            friendship = (
+                session.query(FriendshipORM)
+                .filter(FriendshipORM.id == friendship_id)
+                .one_or_none()
+            )
+            if not friendship:
+                return False
+            other_id = (
+                friendship.addressee_id
+                if friendship.requester_id == user_id
+                else friendship.requester_id
+            )
+            shares = (
+                session.query(ResourceShareORM)
+                .filter(
+                    or_(
+                        (ResourceShareORM.owner_id == user_id)
+                        & (ResourceShareORM.shared_with_id == other_id),
+                        (ResourceShareORM.owner_id == other_id)
+                        & (ResourceShareORM.shared_with_id == user_id),
+                    )
+                )
+                .all()
+            )
+            now = utc_now()
+            for share in shares:
+                share.status = "revoked"
+                share.updated_at = now
+            session.delete(friendship)
+            return True
+
     def delete_friendship(self, friendship_id: str) -> bool:
         with self._session_scope() as session:
             f = session.query(FriendshipORM).filter(FriendshipORM.id == friendship_id).one_or_none()
