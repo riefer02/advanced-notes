@@ -18,6 +18,7 @@ from enum import StrEnum
 from openai import OpenAI, OpenAIError
 from pydantic import BaseModel, Field
 
+from ..lib.clock import utc_today
 from .openai_provider import build_openai_client, chat_model, chat_reasoning_extra_body
 
 
@@ -103,7 +104,7 @@ class QueryPlanner:
             question=question,
             known_tags=known_tags,
             known_folders=known_folders,
-            today=today or date.today(),
+            today=today or utc_today(),
             result_limit=result_limit,
         )
 

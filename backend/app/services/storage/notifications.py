@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import random
-from datetime import datetime, timedelta
+from datetime import timedelta
 from uuid import uuid4
 
 from sqlalchemy import or_
@@ -11,6 +11,7 @@ from sqlalchemy.exc import IntegrityError
 
 from ...database import EmailEvent as EmailEventORM
 from ...database import EmailOutbox as EmailOutboxORM
+from ...lib.clock import utc_now
 
 
 class NotificationStorageMixin:
@@ -33,7 +34,7 @@ class NotificationStorageMixin:
             body=body,
             status="pending",
             attempts=0,
-            created_at=datetime.utcnow(),
+            created_at=utc_now(),
         )
         try:
             with self._session_scope() as session:
@@ -45,7 +46,7 @@ class NotificationStorageMixin:
 
     def claim_due_emails(self, limit: int = 10) -> list[dict]:
         """Atomically claim pending rows that are due for delivery."""
-        now = datetime.utcnow()
+        now = utc_now()
         claimed: list[dict] = []
 
         with self._session_scope() as session:
@@ -106,7 +107,7 @@ class NotificationStorageMixin:
             subtype=subtype,
             recipients=",".join(recipients),
             detail=detail,
-            created_at=datetime.utcnow(),
+            created_at=utc_now(),
         )
         try:
             with self._session_scope() as session:
@@ -123,7 +124,7 @@ class NotificationStorageMixin:
                 .update(
                     {
                         "status": "sent",
-                        "sent_at": datetime.utcnow(),
+                        "sent_at": utc_now(),
                         "attempts": EmailOutboxORM.attempts + 1,
                         "last_error": None,
                         "claimed_at": None,
@@ -161,7 +162,7 @@ class NotificationStorageMixin:
                 delay = min(30 * (2 ** (row.attempts - 1)), 3600)
                 delay *= random.uniform(0.5, 1.0)
                 row.status = "pending"
-                row.next_attempt_at = datetime.utcnow() + timedelta(seconds=delay)
+                row.next_attempt_at = utc_now() + timedelta(seconds=delay)
 
             session.add(row)
             return True
@@ -189,7 +190,7 @@ class NotificationStorageMixin:
         self, older_than_minutes: int = 5, limit: int = 100
     ) -> int:
         """Return rows stranded in ``sending`` by a crashed worker to pending."""
-        cutoff = datetime.utcnow() - timedelta(minutes=max(1, older_than_minutes))
+        cutoff = utc_now() - timedelta(minutes=max(1, older_than_minutes))
         with self._session_scope() as session:
             rows = (
                 session.query(EmailOutboxORM)

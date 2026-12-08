@@ -20,6 +20,7 @@ from ...database import NoteRevision as NoteRevisionORM
 from ...database import NoteTag as NoteTagORM
 from ...database import Tag as TagORM
 from ...database import Transcript as TranscriptORM
+from ...lib.clock import utc_now
 from ..folder_utils import normalize_folder_path
 from ..models import FolderNode, FolderStats, NoteMetadata, SearchResult
 from ..models import Note as NoteDTO
@@ -117,8 +118,8 @@ def _mapping_to_note(row: Mapping[str, Any]) -> NoteDTO:
         folder_path=row["folder_path"],
         folder_id=row.get("folder_id"),
         tags=_deserialize_tags(row.get("tags")),
-        created_at=_coerce_datetime(row.get("created_at")) or datetime.utcnow(),
-        updated_at=_coerce_datetime(row.get("updated_at")) or datetime.utcnow(),
+        created_at=_coerce_datetime(row.get("created_at")) or utc_now(),
+        updated_at=_coerce_datetime(row.get("updated_at")) or utc_now(),
         word_count=row.get("word_count") or 0,
         confidence=row.get("confidence"),
         transcription_duration=row.get("transcription_duration"),
@@ -323,7 +324,7 @@ class NoteStorageMixin:
         self, session: Session, user_id: str, content: str, metadata: NoteMetadata
     ) -> NoteORM:
         note_id = str(uuid4())
-        now = datetime.utcnow()
+        now = utc_now()
         db_note = NoteORM(
             id=note_id,
             user_id=user_id,
@@ -385,7 +386,7 @@ class NoteStorageMixin:
                 tags=note.tags,
                 word_count=note.word_count or 0,
                 edit_source=edit_source,
-                created_at=datetime.utcnow(),
+                created_at=utc_now(),
             )
         )
 
@@ -497,13 +498,13 @@ class NoteStorageMixin:
                 self._sync_note_tags(session, note)
 
         note.version = current + 1
-        note.updated_at = datetime.utcnow()
+        note.updated_at = utc_now()
         session.add(note)
         return True
 
     @staticmethod
     def _set_note_trashed(session: Session, user_id: str, note_id: str, *, trashed: bool) -> bool:
-        now = datetime.utcnow()
+        now = utc_now()
         query = session.query(NoteORM).filter(NoteORM.user_id == user_id, NoteORM.id == note_id)
         if trashed:
             query = query.filter(NoteORM.deleted_at.is_(None))
@@ -562,7 +563,7 @@ class NoteStorageMixin:
             )
             if not note:
                 return False
-            note.pinned_at = datetime.utcnow() if pinned else None
+            note.pinned_at = utc_now() if pinned else None
             session.add(note)
             return True
 
@@ -579,10 +580,10 @@ class NoteStorageMixin:
             )
             if not note:
                 return False
-            note.archived_at = datetime.utcnow() if archived else None
+            note.archived_at = utc_now() if archived else None
             if archived:
                 note.pinned_at = None
-            note.updated_at = datetime.utcnow()
+            note.updated_at = utc_now()
             session.add(note)
             return True
 
@@ -618,7 +619,7 @@ class NoteStorageMixin:
                     tags=_deserialize_tags(row.tags),
                     word_count=row.word_count or 0,
                     edit_source=row.edit_source or "user",
-                    created_at=_coerce_datetime(row.created_at) or datetime.utcnow(),
+                    created_at=_coerce_datetime(row.created_at) or utc_now(),
                 )
                 for row in rows
             ]
@@ -670,7 +671,7 @@ class NoteStorageMixin:
             note.word_count = revision.word_count or len(revision.content.split())
             self._sync_note_tags(session, note)
             note.version = current + 1
-            note.updated_at = datetime.utcnow()
+            note.updated_at = utc_now()
             session.add(note)
             return True
 
@@ -813,7 +814,7 @@ class NoteStorageMixin:
             if collision:
                 return -2
 
-            now = datetime.utcnow()
+            now = utc_now()
             new_paths: dict[str, str] = {}
             for folder in folders:
                 suffix = folder.path[len(old) :]
@@ -937,7 +938,7 @@ class NoteStorageMixin:
                 .filter(
                     NoteORM.user_id == user_id,
                     NoteORM.tags.isnot(None),
-                    NoteORM.updated_at >= datetime.utcnow() - timedelta(days=7),
+                    NoteORM.updated_at >= utc_now() - timedelta(days=7),
                     *_visibility_clauses(),
                 )
                 .all()
@@ -980,7 +981,7 @@ class NoteStorageMixin:
         name_norm = tag.strip().lower()
         limit = max(1, limit)
         offset = max(0, offset)
-        cutoff = datetime.utcnow() - timedelta(days=7)
+        cutoff = utc_now() - timedelta(days=7)
 
         with self._session_scope() as session:
             # A note belongs to the page when it has the normalized tag, or

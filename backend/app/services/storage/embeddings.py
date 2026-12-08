@@ -18,6 +18,7 @@ from ...database import MealEmbedding as MealEmbeddingORM
 from ...database import Note as NoteORM
 from ...database import NoteEmbedding as NoteEmbeddingORM
 from ...database import VinylEmbedding as VinylEmbeddingORM
+from ...lib.clock import utc_now
 from ..embeddings import vector_from_json
 from .engine import insert_for_session
 
@@ -42,7 +43,7 @@ class EmbeddingStorageMixin:
     def _upsert_note_embedding_in_session(
         session, user_id: str, note_id: str, embedding_model: str, content_hash: str, embedding_value: str
     ) -> None:
-        now = datetime.utcnow()
+        now = utc_now()
         values = {"content_hash": content_hash, "embedding": embedding_value, "updated_at": now}
         statement = insert_for_session(session, NoteEmbeddingORM).values(
             id=str(uuid4()), user_id=user_id, note_id=note_id,
@@ -393,7 +394,7 @@ class EmbeddingStorageMixin:
         content_hash: str,
         embedding_value: str,
     ) -> None:
-        now = datetime.utcnow()
+        now = utc_now()
         filters = [
             MealEmbeddingORM.user_id == user_id,
             MealEmbeddingORM.meal_entry_id == meal_entry_id,
@@ -438,7 +439,7 @@ class EmbeddingStorageMixin:
         content_hash: str,
         embedding_value: str,
     ) -> None:
-        now = datetime.utcnow()
+        now = utc_now()
         filters = [
             VinylEmbeddingORM.user_id == user_id,
             VinylEmbeddingORM.vinyl_record_id == vinyl_record_id,

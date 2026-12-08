@@ -1,11 +1,13 @@
 import base64
 import hashlib
 from contextlib import suppress
+from datetime import date
 
 from flask import Blueprint, g, jsonify, request
 
 from ..auth import require_auth
 from ..config import Config
+from ..lib.clock import utc_today
 from ..services import meal_vision
 from ..services.container import get_services
 from ..services.embeddings import vector_to_json, vector_to_pg_literal
@@ -52,9 +54,8 @@ def _normalize_meal_time(value) -> str | None:
 
 @bp.post("/meals")
 @require_auth
-def create_meal():
+def create_meal():  # noqa: C901 - move validation into a schema next
     """Create a meal from a typed entry (no microphone required)."""
-    from datetime import date
 
     user_id = g.user_id
     svc = get_services()
@@ -208,7 +209,7 @@ def transcribe_meal():
         return api_error_from_exception(e)
 
     try:
-        current_date = requested_date or date.today().isoformat()
+        current_date = requested_date or utc_today().isoformat()
         try:
             extraction_result = require_external(
                 lambda: svc.meal_extractor.extract(text, current_date),
@@ -333,7 +334,7 @@ def extract_meal_photo():
         return api_error("File content does not match its declared image type", 400)
 
     image_data_url = f"data:{mime};base64,{base64.b64encode(raw).decode('ascii')}"
-    current_date = date.today().isoformat()
+    current_date = utc_today().isoformat()
 
     try:
         vision = require_external(

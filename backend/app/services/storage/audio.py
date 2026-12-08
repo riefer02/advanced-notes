@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import timedelta
 from uuid import uuid4
 
 from sqlalchemy import desc, func
 
 from ...database import AudioClip as AudioClipORM
+from ...lib.clock import utc_now
 from ..models import AudioClip as AudioClipDTO
 
 
@@ -42,7 +43,7 @@ class AudioStorageMixin:
         bucket: str | None = None,
     ) -> AudioClipDTO:
         clip_id = clip_id or str(uuid4())
-        now = datetime.utcnow()
+        now = utc_now()
 
         clip = AudioClipORM(
             id=clip_id,
@@ -203,7 +204,7 @@ class AudioStorageMixin:
         older_than_minutes: int = 60,
         limit: int = 500,
     ) -> list[AudioClipDTO]:
-        cutoff = datetime.utcnow() - timedelta(minutes=max(1, older_than_minutes))
+        cutoff = utc_now() - timedelta(minutes=max(1, older_than_minutes))
         with self._session_scope() as session:
             rows = (
                 session.query(AudioClipORM)

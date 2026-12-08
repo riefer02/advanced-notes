@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime
 from uuid import uuid4
 
 from sqlalchemy import cast, desc, func, or_
@@ -12,6 +11,7 @@ from ...database import VinylEmbedding as VinylEmbeddingORM
 from ...database import VinylImage as VinylImageORM
 from ...database import VinylRecord as VinylRecordORM
 from ...database import VinylTrack as VinylTrackORM
+from ...lib.clock import utc_now
 from ..models import VinylImage as VinylImageDTO
 from ..models import VinylRecord as VinylRecordDTO
 from ..models import VinylTrack as VinylTrackDTO
@@ -98,7 +98,7 @@ class VinylStorageMixin:
         tracks: list[dict] | None = None,
     ) -> str:
         record_id = str(uuid4())
-        now = datetime.utcnow()
+        now = utc_now()
 
         db_record = VinylRecordORM(
             id=record_id,
@@ -245,7 +245,7 @@ class VinylStorageMixin:
                 result.append(_vinyl_record_to_dto(r, images=images))
             return result
 
-    def update_vinyl_record(
+    def update_vinyl_record(  # noqa: C901 - patch-merge; split fields next
         self,
         user_id: str,
         record_id: str,
@@ -304,7 +304,7 @@ class VinylStorageMixin:
             if cover_image_id is not None:
                 record.cover_image_id = cover_image_id
 
-            record.updated_at = datetime.utcnow()
+            record.updated_at = utc_now()
             session.add(record)
 
             if tracks is not None:
@@ -312,7 +312,7 @@ class VinylStorageMixin:
                     VinylTrackORM.vinyl_record_id == record_id,
                 ).delete(synchronize_session=False)
 
-                now = datetime.utcnow()
+                now = utc_now()
                 for t in tracks:
                     track_id = str(uuid4())
                     db_track = VinylTrackORM(
@@ -373,7 +373,7 @@ class VinylStorageMixin:
         storage_key: str,
     ) -> VinylImageDTO:
         image_id = image_id or str(uuid4())
-        now = datetime.utcnow()
+        now = utc_now()
 
         img = VinylImageORM(
             id=image_id,

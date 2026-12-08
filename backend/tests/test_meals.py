@@ -821,12 +821,11 @@ class TestMealCounts:
 
         import app.services.storage.meals as meals_module
 
-        class _FrozenDatetime(real_datetime):
-            @classmethod
-            def utcnow(cls):
-                return cls(2026, 3, 31, 12, 0, 0)
-
-        monkeypatch.setattr(meals_module, "datetime", _FrozenDatetime)
+        # Freeze the shared clock, not a module-level `datetime` import: the
+        # clamp must hold for whatever utc_now() returns.
+        monkeypatch.setattr(
+            meals_module, "utc_now", lambda: real_datetime(2026, 3, 31, 12, 0, 0)
+        )
 
         counts = storage.get_meal_counts("meal-counts-user", 2026, 2)
         assert counts is not None

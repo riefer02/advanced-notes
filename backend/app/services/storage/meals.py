@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import calendar
-from datetime import datetime
 from uuid import uuid4
 
 from sqlalchemy import desc, func, or_
@@ -11,6 +10,7 @@ from sqlalchemy import desc, func, or_
 from ...database import MealEmbedding as MealEmbeddingORM
 from ...database import MealEntry as MealEntryORM
 from ...database import MealItem as MealItemORM
+from ...lib.clock import utc_now
 from ..models import MealCalendarEntry, MealEntryMetadata
 from ..models import MealEntry as MealEntryDTO
 from ..models import MealItem as MealItemDTO
@@ -59,7 +59,7 @@ class MealStorageMixin:
         from datetime import time as dt_time
 
         meal_id = str(uuid4())
-        now = datetime.utcnow()
+        now = utc_now()
 
         meal_date = dt_date.fromisoformat(metadata.meal_date)
 
@@ -157,7 +157,7 @@ class MealStorageMixin:
                 updated = True
 
             if updated:
-                entry.updated_at = datetime.utcnow()
+                entry.updated_at = utc_now()
                 session.add(entry)
 
             return updated
@@ -303,7 +303,7 @@ class MealStorageMixin:
             return None
 
         item_id = str(uuid4())
-        now = datetime.utcnow()
+        now = utc_now()
 
         db_item = MealItemORM(
             id=item_id,
@@ -371,7 +371,7 @@ class MealStorageMixin:
 
         # Clamp to the last day of the requested month: the current UTC day can
         # exceed it (e.g. the 31st while viewing February).
-        today_day = min(datetime.utcnow().day, calendar.monthrange(year, month)[1])
+        today_day = min(utc_now().day, calendar.monthrange(year, month)[1])
         today = date_type(year, month, today_day)
         month_start = date_type(year, month, 1)
         if month == 12:

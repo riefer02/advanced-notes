@@ -13,7 +13,7 @@ from sqlalchemy import delete, select, tuple_
 from sqlalchemy.orm import Session
 
 from ...database import MCPWriteCounter, MCPWriteOperation, Note
-from ..mcp import utc_now
+from ...lib.clock import utc_now
 from ..models import NoteMetadata
 from .embedding_jobs import enqueue_note_embedding
 from .engine import _deserialize_tags
