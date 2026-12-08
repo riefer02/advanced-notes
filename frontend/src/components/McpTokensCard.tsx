@@ -1,10 +1,11 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { useAuth, useClerk, useReverification } from '@clerk/react'
 import { isReverificationCancelledError } from '@clerk/react/errors'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { KeyRound } from 'lucide-react'
+
 import { Button } from '@/components/ui/button'
-import { DetailCard, DetailCardHeader } from '@/components/ui/detail'
+import { DetailCard, DetailCardHeader, Disclosure } from '@/components/ui/detail'
 import {
   Dialog,
   DialogContent,
@@ -19,6 +20,7 @@ import {
   fetchMcpTokens,
   issueMcpToken,
   mcpActivityKey,
+  NOTE_PERMISSION_LABELS,
   NOTE_PERMISSIONS,
   revokeMcpToken,
   type IssueTokenInput,
@@ -37,11 +39,10 @@ function AccountMcpSettings({ userId }: { userId: string }) {
   const clerk = useClerk()
   const client = useQueryClient()
   const queryKey = ['mcp-personal-tokens', userId]
-  const { data } = useQuery({
+  const { data, isPending, isError } = useQuery({
     queryKey,
     queryFn: async () => fetchMcpTokens(await getSessionToken()),
   })
-  const showTokens = Boolean(data?.can_create || data?.tokens.length)
 
   function getSessionToken(skipCache = false) {
     return getAccountSessionToken(clerk, userId, skipCache)
@@ -54,23 +55,63 @@ function AccountMcpSettings({ userId }: { userId: string }) {
     ])
   }
 
+  if (isPending) {
+    return (
+      <TokensCardShell>
+        <p className="text-ink-subtle text-[13px]">Loading personal access tokens…</p>
+      </TokensCardShell>
+    )
+  }
+
+  if (isError) {
+    return (
+      <TokensCardShell>
+        <p className="text-destructive text-[13px]">Could not load personal access tokens.</p>
+        <Button
+          variant="outline"
+          size="sm"
+          className="mt-3"
+          onClick={() => void client.invalidateQueries({ queryKey })}
+        >
+          Try again
+        </Button>
+      </TokensCardShell>
+    )
+  }
+
+  if (!data.can_create && !data.tokens.length) {
+    return (
+      <TokensCardShell>
+        <p className="text-ink-muted text-[13px] leading-5">
+          Personal access tokens are available to enrolled accounts only.
+        </p>
+      </TokensCardShell>
+    )
+  }
+
   return (
-    <>
-      {data && showTokens && (
-        <AccountTokens
-          userId={userId}
-          data={data}
-          getSessionToken={getSessionToken}
-          refresh={refresh}
-        />
-      )}
-      <McpActivityCard
+    <div className="space-y-4">
+      <AccountTokens
         userId={userId}
+        data={data}
         getSessionToken={getSessionToken}
-        tokens={data?.tokens}
-        showWhenEmpty={showTokens}
+        refresh={refresh}
       />
-    </>
+      <McpActivityCard userId={userId} getSessionToken={getSessionToken} tokens={data.tokens} />
+    </div>
+  )
+}
+
+function TokensCardShell({ children }: { children: ReactNode }) {
+  return (
+    <DetailCard>
+      <DetailCardHeader
+        icon={KeyRound}
+        title="Personal access tokens"
+        subtitle="Connect scripts and tools to your notes."
+      />
+      <div className="border-line border-t px-4 py-4">{children}</div>
+    </DetailCard>
   )
 }
 
@@ -140,62 +181,77 @@ function AccountTokens({ userId, data, getSessionToken, refresh }: AccountTokens
         icon={KeyRound}
         title="Personal access tokens"
         subtitle="Connect scripts and tools to your notes."
+        action={
+          data.can_create && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setError('')
+                setFormOpen(true)
+              }}
+            >
+              Create token
+            </Button>
+          )
+        }
       />
       <div className="border-line space-y-3 border-t px-4 py-4">
-        {data.resource && <p className="text-ink-subtle break-all text-sm">{data.resource}</p>}
         {error && !formOpen && !secret && (
-          <p role="alert" className="text-destructive text-sm">
+          <p role="alert" className="text-destructive text-[13px]">
             {error}
           </p>
         )}
-        {data.tokens.map((token) => {
-          const expired = Date.parse(token.expires_at) <= Date.now()
-          return (
-            <div
-              key={token.id}
-              className="border-line flex flex-wrap items-center justify-between gap-2 border-b pb-3"
-            >
-              <div>
-                <p className="text-sm font-medium">
-                  {token.label} <code className="text-ink-subtle text-xs">{token.hint}</code>
-                </p>
-                <p className="text-ink-subtle text-xs">
-                  {token.revoked_at
-                    ? 'Revoked'
-                    : expired
-                      ? 'Expired'
-                      : 'Expires ' + formatUtcDate(token.expires_at)}
-                  {token.last_used_at && ' · Last used ' + formatUtcDate(token.last_used_at)}
-                </p>
-                <p className="text-ink-subtle text-xs">
-                  {token.scopes.map((scope) => NOTE_PERMISSIONS[scope]).join(', ')}
-                </p>
+
+        {data.tokens.length === 0 ? (
+          <p className="text-ink-muted text-[13px]">No tokens yet.</p>
+        ) : (
+          data.tokens.map((token) => {
+            const expired = Date.parse(token.expires_at) <= Date.now()
+            return (
+              <div
+                key={token.id}
+                className="border-line flex flex-wrap items-center justify-between gap-2 border-b pb-3 last:border-b-0 last:pb-0"
+              >
+                <div className="min-w-0">
+                  <p className="text-ink text-[13px] font-medium">
+                    {token.label}{' '}
+                    <code className="text-ink-subtle text-xs font-normal">{token.hint}</code>
+                  </p>
+                  <p className="text-ink-subtle text-xs">
+                    {token.revoked_at
+                      ? 'Revoked'
+                      : expired
+                        ? 'Expired'
+                        : 'Expires ' + formatUtcDate(token.expires_at)}
+                    {token.last_used_at && ' · Last used ' + formatUtcDate(token.last_used_at)}
+                  </p>
+                  <p className="text-ink-subtle text-xs">
+                    {token.scopes.map((scope) => NOTE_PERMISSION_LABELS[scope]).join(', ')}
+                  </p>
+                </div>
+                {!token.revoked_at && !expired && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => void handleRevoke(token.id)}
+                  >
+                    Revoke<span className="sr-only"> {token.label}</span>
+                  </Button>
+                )}
               </div>
-              {!token.revoked_at && !expired && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={busy}
-                  onClick={() => void handleRevoke(token.id)}
-                >
-                  Revoke<span className="sr-only"> {token.label}</span>
-                </Button>
-              )}
-            </div>
-          )
-        })}
-        {data.can_create && (
-          <Button
-            variant="outline"
-            onClick={() => {
-              setError('')
-              setFormOpen(true)
-            }}
-          >
-            Create token
-          </Button>
+            )
+          })
+        )}
+
+        {data.resource && (
+          <Disclosure summary="Connection URL" hint="For client setup">
+            <code className="text-ink-muted block text-xs break-all">{data.resource}</code>
+          </Disclosure>
         )}
       </div>
+
       <Dialog
         open={formOpen}
         onOpenChange={(open) => {
@@ -263,6 +319,7 @@ function AccountTokens({ userId, data, getSessionToken, refresh }: AccountTokens
           </form>
         </DialogContent>
       </Dialog>
+
       <Dialog
         open={Boolean(secret)}
         onOpenChange={(open) => {

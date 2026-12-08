@@ -59,7 +59,8 @@ it('keeps the issued credential out of the query cache and clears it on account 
     { label: 'Test script', scopes: ['notes:read'], expires_in_days: 30 },
     'fresh-clerk-session'
   )
-  await waitFor(() => expect(mock.activity).toHaveBeenCalledTimes(2))
+  // Activity stays collapsed and is not fetched until the user opens it.
+  expect(mock.activity).not.toHaveBeenCalled()
   expect(
     JSON.stringify(
       client
@@ -79,7 +80,7 @@ it('keeps the issued credential out of the query cache and clears it on account 
   expect(screen.queryByLabelText('Personal access token')).not.toBeInTheDocument()
 })
 
-it('pages through account activity, links replays, and clears the previous account', async () => {
+it('pages through account activity, links notes, and clears the previous account', async () => {
   mock.activity.mockReset()
   const original = {
     id: 'edit-original',
@@ -121,9 +122,11 @@ it('pages through account activity, links replays, and clears the previous accou
     </QueryClientProvider>
   )
   const { rerender } = render(card())
-  const originalLink = await screen.findByRole('link', { name: 'Original activity' })
-  expect(originalLink).toHaveAttribute('href', '#mcp-event-edit-original')
-  expect(screen.getAllByRole('link', { name: 'Open note' })[0]).toHaveAttribute(
+
+  // Activity is collapsed: opening it is what loads the history.
+  expect(mock.activity).not.toHaveBeenCalled()
+  fireEvent.click(await screen.findByRole('button', { name: /Activity/ }))
+  expect((await screen.findAllByRole('link', { name: /Open note/ }))[0]).toHaveAttribute(
     'href',
     '/notes?note=example-note'
   )
@@ -133,11 +136,12 @@ it('pages through account activity, links replays, and clears the previous accou
   expect(await screen.findByText('Token created')).toBeInTheDocument()
   expect(mock.activity).toHaveBeenCalledWith('fresh-clerk-session', 'older-cursor')
   fireEvent.click(screen.getByRole('button', { name: 'Latest activity' }))
-  expect(await screen.findByText(/Replayed/)).toBeInTheDocument()
+  expect(await screen.findByText(/Duplicate/)).toBeInTheDocument()
 
   mock.userId = 'bob'
   rerender(card())
-  expect(screen.queryByText(/Replayed/)).not.toBeInTheDocument()
+  expect(screen.queryByText(/Duplicate/)).not.toBeInTheDocument()
+  fireEvent.click(await screen.findByRole('button', { name: /Activity/ }))
   expect(await screen.findByText('No activity in this period.')).toBeInTheDocument()
   mock.userId = 'alice'
 })

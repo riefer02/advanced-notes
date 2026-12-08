@@ -7,6 +7,14 @@ export const NOTE_PERMISSIONS = {
   'notes:delete': 'Move notes to Trash and restore them',
 } as const
 
+/** Compact labels for token summaries. */
+export const NOTE_PERMISSION_LABELS = {
+  'notes:read': 'Read',
+  'notes:create': 'Create',
+  'notes:update': 'Edit',
+  'notes:delete': 'Delete',
+} as const
+
 export type NoteScope = keyof typeof NOTE_PERMISSIONS
 export type TokenLifetime = 7 | 30 | 90
 
