@@ -1,6 +1,5 @@
 """Start the standalone gateway, with explicit opt-in to serving MCP."""
 
-import os
 
 import uvicorn
 from starlette.applications import Starlette
@@ -9,6 +8,7 @@ from starlette.responses import JSONResponse
 from starlette.routing import Route
 from starlette.types import ASGIApp
 
+from ..config import Config
 from ..services.mcp import mcp_allowed_subjects, mcp_secret
 from .server import GatewaySettings, create_gateway
 from .verifier import PrivateClerkVerifier
@@ -23,28 +23,28 @@ async def disabled(_: Request) -> JSONResponse:
 
 
 def create_from_environment() -> ASGIApp:
-    if os.getenv("MCP_GATEWAY_ENABLED") != "1":
+    if not Config.mcp_gateway_enabled():
         return Starlette(routes=[Route("/healthz", health), Route("/readyz", disabled)])
 
     settings = GatewaySettings(
-        resource_url=os.environ["MCP_RESOURCE_URL"],
-        clerk_issuer=os.environ["MCP_CLERK_ISSUER"],
-        web_origin=os.environ["MCP_WEB_ORIGIN"],
-        allowed_origins=tuple(os.getenv("MCP_ALLOWED_ORIGINS", "").split()),
+        resource_url=Config.mcp_resource_url(),
+        clerk_issuer=Config.mcp_clerk_issuer(),
+        web_origin=Config.mcp_web_origin(),
+        allowed_origins=Config.mcp_allowed_origins(),
         allowed_subjects=mcp_allowed_subjects(),
     )
     write_key = None
-    if os.getenv("MCP_WRITES_ENABLED") == "1":
+    if Config.mcp_writes_enabled():
         write_key = mcp_secret("MCP_IDEMPOTENCY_KEY")
         if write_key is None:
             raise ValueError("MCP writes require MCP_IDEMPOTENCY_KEY.")
     return create_gateway(
         settings,
-        database_url=os.environ["MCP_DATABASE_URL"],
-        cursor_signing_key=os.environ["MCP_CURSOR_SIGNING_KEY"],
+        database_url=Config.mcp_database_url(),
+        cursor_signing_key=Config.mcp_cursor_signing_key(),
         verifier=PrivateClerkVerifier(
-            os.environ["MCP_INTERNAL_VERIFY_URL"],
-            os.environ["MCP_INTERNAL_VERIFY_SECRET"],
+            Config.mcp_internal_verify_url(),
+            Config.mcp_internal_verify_secret(),
             settings.resource_url,
         ),
         pat_digest_key=mcp_secret("MCP_TOKEN_DIGEST_KEY"),
@@ -55,8 +55,8 @@ def create_from_environment() -> ASGIApp:
 if __name__ == "__main__":
     uvicorn.run(
         create_from_environment(),
-        host=os.getenv("MCP_BIND_HOST", "127.0.0.1"),
-        port=int(os.getenv("PORT", "8000")),
-        forwarded_allow_ips=os.getenv("FORWARDED_ALLOW_IPS", "127.0.0.1"),
+        host=Config.mcp_bind_host(),
+        port=Config.mcp_port(),
+        forwarded_allow_ips=Config.forwarded_allow_ips(),
         access_log=False,
     )

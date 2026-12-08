@@ -1,6 +1,5 @@
 """Session-only management of personal MCP access tokens and audit history."""
 
-import os
 import re
 from typing import Annotated, Literal
 
@@ -8,6 +7,7 @@ from flask import Blueprint, g, jsonify, request
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from ..auth import require_auth
+from ..config import Config
 from ..errors import InvalidAuditCursorError, MCPAccountDeletedError, PersonalTokenLimitError
 from ..lib.mcp_token import MCP_AUDIT_PAGE_MAX
 from ..services.container import get_services
@@ -42,9 +42,9 @@ class AuditQuery(BaseModel):
 
 
 def _issuance_settings() -> tuple[str, str] | None:
-    if os.getenv("MCP_TOKEN_ISSUANCE_ENABLED") != "1":
+    if not Config.mcp_token_issuance_enabled():
         return None
-    resource = os.getenv("MCP_RESOURCE_URL")
+    resource = Config.mcp_resource_url()
     key = mcp_secret("MCP_TOKEN_DIGEST_KEY")
     if not resource or not key:
         return None
@@ -60,7 +60,7 @@ def _has_recent_session() -> bool:
         claims.get("v") == 2
         and isinstance(claims.get("sid"), str)
         and claims["sid"].startswith("sess_")
-        and ("azp" not in claims or origin == os.getenv("FRONTEND_URL"))
+        and ("azp" not in claims or origin == Config.frontend_url())
         and isinstance(factor_age, list)
         and bool(factor_age)
         and type(factor_age[0]) is int

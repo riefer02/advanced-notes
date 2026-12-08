@@ -5,7 +5,6 @@ These definitions power both Alembic migrations and runtime ORM queries.
 """
 
 import logging
-import os
 from collections.abc import Generator
 from contextlib import contextmanager
 
@@ -1128,17 +1127,13 @@ def get_database_url() -> str:
     Production/staging must provide DATABASE_URL. Set ALLOW_SQLITE=true only
     for an intentional, single-process deployment.
     """
-    database_url = os.getenv("DATABASE_URL")
+    database_url = Config.database_url()
 
     if database_url:
         # PostgreSQL
         return _normalize_database_url(database_url)
 
-    allow_sqlite = os.getenv("ALLOW_SQLITE", "").strip().lower() in {
-        "1",
-        "true",
-        "yes",
-    }
+    allow_sqlite = Config.allow_sqlite()
 
     if _is_production_env() and not allow_sqlite:
         raise ValueError(

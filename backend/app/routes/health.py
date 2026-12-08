@@ -1,4 +1,3 @@
-import os
 
 from flask import Blueprint, current_app, jsonify
 
@@ -89,7 +88,7 @@ def readiness():
     # Configuration is not liveness: an OpenAI/SES outage does not change this
     # flag. Live provider checks belong outside the app (external monitor).
     components["providers"] = {
-        "openai": {"configured": bool(os.getenv("OPENAI_API_KEY"))},
+        "openai": {"configured": Config.openai_configured()},
         "email": {"configured": svc.email.is_configured()},
     }
 

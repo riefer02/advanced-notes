@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import hmac
-import os
 import re
 import time
 
@@ -12,6 +11,7 @@ import requests
 from flask import Flask, jsonify, request
 from werkzeug.exceptions import RequestEntityTooLarge
 
+from .config import Config
 from .services.mcp import NOTE_SCOPES, validate_resource
 from .services.rate_limit import SlidingWindowLimiter
 
@@ -147,13 +147,13 @@ def register_private_verifier(
 
 def configure_private_verifier(app: Flask) -> None:
     """Share verifier settings between the app and the isolated staging service."""
-    if os.getenv("MCP_PRIVATE_VERIFIER_ENABLED") == "1":
+    if Config.mcp_private_verifier_enabled():
         register_private_verifier(
             app,
-            resource=os.environ["MCP_RESOURCE_URL"],
-            clerk_secret=os.environ["CLERK_SECRET_KEY"],
-            service_secret=os.environ["MCP_INTERNAL_VERIFY_SECRET"],
-            client_ids=frozenset(os.environ.get("MCP_OAUTH_CLIENT_IDS", "").split()),
+            resource=Config.mcp_resource_url(),
+            clerk_secret=Config.clerk_secret_key(),
+            service_secret=Config.mcp_internal_verify_secret(),
+            client_ids=Config.mcp_oauth_client_ids(),
         )
 
 

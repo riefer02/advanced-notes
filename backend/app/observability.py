@@ -8,10 +8,11 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import sys
 from contextlib import suppress
 from datetime import UTC, datetime
+
+from .config import Config
 
 
 class JsonFormatter(logging.Formatter):
@@ -42,14 +43,12 @@ def configure_logging() -> None:
 
 def init_sentry() -> bool:
     """Initialize Sentry when configured. Returns whether it was enabled."""
-    dsn = os.getenv("SENTRY_DSN")
+    dsn = Config.sentry_dsn()
     if not dsn:
         return False
     try:
         import sentry_sdk
         from sentry_sdk.integrations.flask import FlaskIntegration
-
-        from .config import Config
 
         sentry_sdk.init(
             dsn=dsn,

@@ -1,4 +1,3 @@
-import os
 import re
 from contextlib import suppress
 from uuid import uuid4
@@ -52,12 +51,12 @@ def create_app(  # noqa: C901 - app wiring; extract a factory module next
         )
 
     # Add production frontend URL if set
-    frontend_url = os.getenv("FRONTEND_URL")
+    frontend_url = Config.frontend_url()
     if frontend_url:
         allowed_origins.append(frontend_url)
 
     # In development, allow all origins for easier testing
-    if os.getenv("FLASK_ENV") == "development":
+    if Config.is_development():
         CORS(
             app,
             resources={r"/*": {"origins": "*"}},
@@ -92,7 +91,7 @@ def create_app(  # noqa: C901 - app wiring; extract a factory module next
 
     app.register_blueprint(api_bp, url_prefix="/api")
 
-    if os.getenv("MCP_PRIVATE_VERIFIER_ENABLED") == "1":
+    if Config.mcp_private_verifier_enabled():
         from .mcp_oauth import configure_private_verifier
 
         configure_private_verifier(app)

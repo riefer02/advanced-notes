@@ -57,9 +57,8 @@ def chat_model() -> str:
     return Config.OPENAI_MODEL
 
 
-# Models that document `reasoning_effort="none"`. GPT-6 Astra, GPT-6.1 Sol,
-# o-series, and gpt-4o* either reject "none" or don't accept the parameter.
-_NONE_REASONING_MODEL_PREFIXES = ("gpt-6-luna", "gpt-6.1-terra", "gpt-6-sol")
+# Registered in Config so the supported-model list lives in one place.
+_NONE_REASONING_MODEL_PREFIXES = Config.REASONING_NONE_MODEL_PREFIXES
 
 
 def chat_reasoning_extra_body(model: str | None = None) -> dict[str, object] | None:
@@ -82,8 +81,7 @@ def chat_reasoning_extra_body(model: str | None = None) -> dict[str, object] | N
 
 
 def embedding_model() -> str:
-    # Default is set in Config; override via OPENAI_EMBEDDING_MODEL.
-    return getattr(Config, "OPENAI_EMBEDDING_MODEL", "text-embedding-3-small")
+    return Config.OPENAI_EMBEDDING_MODEL
 
 
 def transcribe_model() -> str:
