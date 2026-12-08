@@ -7,6 +7,7 @@ from flask import Blueprint, g, jsonify, request
 
 from ..auth import require_auth
 from ..config import Config
+from ..errors import RequestValidationError
 from ..lib.clock import utc_today
 from ..services import meal_vision
 from ..services.container import get_services
@@ -53,58 +54,28 @@ def _normalize_meal_time(value) -> str | None:
     return f"{hours:02d}:{minutes:02d}"
 
 
-@bp.post("/meals")
-@require_auth
-def create_meal():  # noqa: C901 - move validation into a schema next
-    """Create a meal from a typed entry (no microphone required)."""
 
-    user_id = g.user_id
-    svc = get_services()
-
-    data = json_object()
-
-    meal_type = data.get("meal_type")
-    meal_type = meal_type.strip().lower() if isinstance(meal_type, str) else ""
-    if meal_type not in _MEAL_TYPES:
-        return api_error("'meal_type' must be breakfast, lunch, dinner, or snack", 400)
-
-    raw_date = data.get("meal_date")
-    if not isinstance(raw_date, str) or not raw_date.strip():
-        return api_error("'meal_date' must be a valid ISO date (YYYY-MM-DD)", 400)
-    try:
-        meal_date = date.fromisoformat(raw_date.strip()).isoformat()
-    except ValueError:
-        return api_error("'meal_date' must be a valid ISO date (YYYY-MM-DD)", 400)
-
-    try:
-        meal_time = _normalize_meal_time(data.get("meal_time"))
-    except (TypeError, ValueError):
-        return api_error("'meal_time' must be a valid time (HH:MM)", 400)
-
-    transcription = data.get("transcription")
-    if transcription is not None and not isinstance(transcription, str):
-        return api_error("'transcription' must be a string", 400)
-    transcription = (transcription or "").strip()
-
-    raw_items = data.get("items", [])
+def _parse_food_items(raw_items) -> list[dict]:  # noqa: ANN001
+    """Validate the typed-entry item list, preserving the original messages."""
     if raw_items is None:
         raw_items = []
     if not isinstance(raw_items, list):
-        return api_error("'items' must be a list", 400)
+        raise RequestValidationError("'items' must be a list")
 
     items: list[dict] = []
     for raw_item in raw_items:
         if not isinstance(raw_item, dict):
-            return api_error("Each food item must be an object with a 'name'", 400)
+            raise RequestValidationError("Each food item must be an object with a 'name'")
 
         name = raw_item.get("name")
         name = name.strip() if isinstance(name, str) else ""
         if not name:
-            return api_error("Each food item needs a non-empty 'name'", 400)
+            raise RequestValidationError("Each food item needs a non-empty 'name'")
 
         portion = raw_item.get("portion")
         if portion is not None and not isinstance(portion, str):
-            return api_error("Food item 'portion' must be a string", 400)
+            raise RequestValidationError("Food item 'portion' must be a string")
+
         items.append(
             {
                 "name": name,
@@ -112,9 +83,52 @@ def create_meal():  # noqa: C901 - move validation into a schema next
                 "confidence": None,
             }
         )
+    return items
 
+
+def _parse_create_meal(data: dict) -> tuple[str, str, str | None, str, list[dict]]:
+    """Validate a typed meal body; raises RequestValidationError (JSON 400)."""
+    meal_type = data.get("meal_type")
+    meal_type = meal_type.strip().lower() if isinstance(meal_type, str) else ""
+    if meal_type not in _MEAL_TYPES:
+        raise RequestValidationError("'meal_type' must be breakfast, lunch, dinner, or snack")
+
+    raw_date = data.get("meal_date")
+    if not isinstance(raw_date, str) or not raw_date.strip():
+        raise RequestValidationError("'meal_date' must be a valid ISO date (YYYY-MM-DD)")
+    try:
+        meal_date = date.fromisoformat(raw_date.strip()).isoformat()
+    except ValueError:
+        raise RequestValidationError(
+            "'meal_date' must be a valid ISO date (YYYY-MM-DD)"
+        ) from None
+
+    try:
+        meal_time = _normalize_meal_time(data.get("meal_time"))
+    except (TypeError, ValueError):
+        raise RequestValidationError("'meal_time' must be a valid time (HH:MM)") from None
+
+    transcription = data.get("transcription")
+    if transcription is not None and not isinstance(transcription, str):
+        raise RequestValidationError("'transcription' must be a string")
+    transcription = (transcription or "").strip()
+
+    items = _parse_food_items(data.get("items"))
     if not items and not transcription:
-        return api_error("Add at least one food item or a note", 400)
+        raise RequestValidationError("Add at least one food item or a note")
+
+    return meal_type, meal_date, meal_time, transcription, items
+
+
+@bp.post("/meals")
+@require_auth
+def create_meal():
+    """Create a meal from a typed entry (no microphone required)."""
+    user_id = g.user_id
+    svc = get_services()
+
+    data = json_object()
+    meal_type, meal_date, meal_time, transcription, items = _parse_create_meal(data)
 
     # If adding to a shared calendar, verify edit permission (same rule as
     # transcribe). Meals added there belong to the calendar's owner.
