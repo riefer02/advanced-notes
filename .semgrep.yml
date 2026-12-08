@@ -39,6 +39,21 @@ rules:
   # --------------------------------------------------------------------------
   # Request bodies
   # --------------------------------------------------------------------------
+  - id: python-no-direct-model-call
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Call models through `openai_provider.chat_json()`, not the SDK directly.
+      It owns the schema, reasoning override, timeout and usage accounting
+      (rules 52/53/59).
+    patterns:
+      - pattern-regex: 'completions\.(parse|create)\('
+    paths:
+      include:
+        - backend/app/**
+      exclude:
+        - backend/app/services/openai_provider.py
+
   - id: python-no-raw-json-body
     languages: [python]
     severity: ERROR

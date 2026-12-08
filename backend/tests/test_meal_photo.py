@@ -404,5 +404,5 @@ class TestMealVisionService:
 
     def test_extract_rejects_empty_provider_response(self):
         service = MealVisionService(client=_FakeOpenAIClient(None), model="test")
-        with pytest.raises(ValueError, match="empty response"):
+        with pytest.raises(ValueError, match="empty structured response"):
             service.extract("data:image/jpeg;base64,abc", "2026-02-03")

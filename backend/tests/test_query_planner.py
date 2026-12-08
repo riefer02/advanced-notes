@@ -318,7 +318,7 @@ def test_plan_raises_on_empty_response():
 
     planner = QueryPlanner(client=mock_client)
 
-    with pytest.raises(ValueError, match="OpenAI returned empty query plan"):
+    with pytest.raises(ValueError, match="empty structured response"):
         planner.plan(
             question="What is this?",
             known_tags=[],

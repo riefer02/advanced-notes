@@ -11,7 +11,7 @@ import re
 from openai import OpenAI, OpenAIError
 from pydantic import BaseModel, Field
 
-from .openai_provider import build_openai_client, chat_model, chat_reasoning_extra_body
+from .openai_provider import TokenUsage, build_openai_client, chat_json, chat_model
 from .query_planner import QueryPlan
 
 #: Inline citation spellings models produce: 【note:<id>】, [[note:<id>]], [note:<id>].
@@ -58,12 +58,8 @@ class AskAnswer(BaseModel):
     )
 
 
-class TokenUsageInfo(BaseModel):
-    """Token usage information from OpenAI API response."""
-
-    prompt_tokens: int = 0
-    completion_tokens: int = 0
-    total_tokens: int = 0
+# Backwards-compatible name; the canonical model lives in `openai_provider`.
+TokenUsageInfo = TokenUsage
 
 
 class AskResult(BaseModel):
@@ -105,43 +101,28 @@ class AskService:
     ) -> AskAnswer | AskResult:
         prompt = self._build_prompt(question=question, plan=plan, sources=sources)
         try:
-            completion = self.client.beta.chat.completions.parse(
+            completion = chat_json(
+                AskAnswer,
+                client=self.client,
                 model=self.model,
-                messages=[
-                    {
-                        "role": "system",
-                        "content": (
-                            "You are a careful personal-memory assistant. "
-                            "Answer only from the provided sources. Cite every claim "
-                            "inline with the exact SOURCE_ID, e.g. [[note:<id>]]. "
-                            "If information is missing, say so explicitly."
-                        ),
-                    },
-                    {"role": "user", "content": prompt},
-                ],
-                response_format=AskAnswer,
+                system=(
+                    "You are a careful personal-memory assistant. "
+                    "Answer only from the provided sources. Cite every claim "
+                    "inline with the exact SOURCE_ID, e.g. [[note:<id>]]. "
+                    "If information is missing, say so explicitly."
+                ),
+                user=prompt,
                 temperature=0.2,
-                extra_body=chat_reasoning_extra_body(self.model),
             )
-            result = completion.choices[0].message.parsed
-            if not result:
-                raise ValueError("OpenAI returned empty answer")
 
             if return_usage:
-                usage_info = None
-                if completion.usage:
-                    usage_info = TokenUsageInfo(
-                        prompt_tokens=completion.usage.prompt_tokens,
-                        completion_tokens=completion.usage.completion_tokens,
-                        total_tokens=completion.usage.total_tokens,
-                    )
                 return AskResult(
-                    answer=result,
-                    usage=usage_info,
-                    model=self.model,
+                    answer=completion.parsed,
+                    usage=completion.usage,
+                    model=completion.model,
                 )
 
-            return result
+            return completion.parsed
         except OpenAIError as e:
             print(f"OpenAI API error during ask answer: {e}")
             raise

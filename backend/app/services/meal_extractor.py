@@ -11,7 +11,7 @@ from openai import OpenAI, OpenAIError
 from pydantic import BaseModel, Field
 
 from ..lib.clock import utc_today
-from .openai_provider import build_openai_client, chat_model, chat_reasoning_extra_body
+from .openai_provider import build_openai_client, chat_json, chat_model
 
 
 class MealType(StrEnum):
@@ -119,31 +119,19 @@ class MealExtractorService:
         prompt = self._build_prompt(transcription, current_date)
 
         try:
-            # Call OpenAI with structured outputs
-            completion = self.client.beta.chat.completions.parse(
+            completion = chat_json(
+                MealExtractionResult,
+                client=self.client,
                 model=self.model,
-                messages=[
-                    {
-                        "role": "system",
-                        "content": "You are an expert meal tracking assistant. Analyze transcriptions and extract structured meal data."
-                    },
-                    {
-                        "role": "user",
-                        "content": prompt
-                    }
-                ],
-                response_format=MealExtractionResult,
-                temperature=0.3,  # Lower temperature for more consistent extraction
-                extra_body=chat_reasoning_extra_body(self.model),
+                system=(
+                    "You are an expert meal tracking assistant. Analyze "
+                    "transcriptions and extract structured meal data."
+                ),
+                user=prompt,
+                temperature=0.3,
             )
 
-            # Extract the parsed response
-            result = completion.choices[0].message.parsed
-
-            if not result:
-                raise ValueError("OpenAI returned empty response")
-
-            return result
+            return completion.parsed
 
         except OpenAIError as e:
             print(f"OpenAI API error: {e}")

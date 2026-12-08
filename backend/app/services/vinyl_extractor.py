@@ -10,10 +10,9 @@ from __future__ import annotations
 from openai import OpenAI, OpenAIError
 from pydantic import BaseModel, Field
 
-from .openai_provider import get_openai_client
+from .openai_provider import chat_json, get_openai_client, vision_model
 
-# Use GPT-4.1-mini for vision OCR (cheapest practical option for image analysis)
-_VINYL_MODEL = "gpt-4.1-mini"
+# Vision model lives in Config (OPENAI_VISION_MODEL).
 
 
 class ExtractedTrack(BaseModel):
@@ -90,7 +89,7 @@ class VinylExtractorService:
         model: str | None = None,
     ):
         self.client = client or get_openai_client()
-        self.model = model or _VINYL_MODEL
+        self.model = model or vision_model()
 
     def extract(self, image_urls: list[str]) -> VinylExtractionResult:
         """
@@ -113,34 +112,22 @@ class VinylExtractorService:
         content = self._build_content(image_urls)
 
         try:
-            completion = self.client.beta.chat.completions.parse(
+            completion = chat_json(
+                VinylExtractionResult,
+                client=self.client,
                 model=self.model,
-                messages=[
-                    {
-                        "role": "system",
-                        "content": (
-                            "You are an expert vinyl record cataloger. "
-                            "Analyze images of vinyl records and extract structured metadata. "
-                            "Be precise with artist names, album titles, and catalog numbers. "
-                            "If text is partially obscured or hard to read, note your uncertainty "
-                            "in the reasoning field and lower the confidence score."
-                        ),
-                    },
-                    {
-                        "role": "user",
-                        "content": content,
-                    },
-                ],
-                response_format=VinylExtractionResult,
+                system=(
+                    "You are an expert vinyl record cataloger. "
+                    "Analyze images of vinyl records and extract structured metadata. "
+                    "Be precise with artist names, album titles, and catalog numbers. "
+                    "If text is partially obscured or hard to read, note your uncertainty "
+                    "in the reasoning field and lower the confidence score."
+                ),
+                user=content,
                 temperature=0.2,
             )
 
-            result = completion.choices[0].message.parsed
-
-            if not result:
-                raise ValueError("OpenAI returned empty response")
-
-            return result
+            return completion.parsed
 
         except OpenAIError as e:
             print(f"OpenAI API error during vinyl extraction: {e}")

@@ -12,7 +12,6 @@ follows the same client/timeout conventions as ``vinyl_extractor`` and
 
 from __future__ import annotations
 
-import os
 from functools import lru_cache
 
 from openai import OpenAI, OpenAIError
@@ -20,11 +19,9 @@ from pydantic import BaseModel, Field
 
 from ..lib.clock import utc_today
 from .meal_extractor import MealType
-from .openai_provider import chat_reasoning_extra_body, get_openai_client
+from .openai_provider import chat_json, get_openai_client, vision_model
 
-# GPT-4.1-mini is the established vision model in this codebase (vinyl OCR).
-# Override with MEAL_VISION_MODEL without touching shared config.
-_DEFAULT_MEAL_VISION_MODEL = "gpt-4.1-mini"
+# Vision model lives in Config (OPENAI_VISION_MODEL, legacy MEAL_VISION_MODEL).
 
 
 class ExtractedMealPhotoItem(BaseModel):
@@ -80,9 +77,7 @@ class MealVisionService:
         model: str | None = None,
     ):
         self.client = client or get_openai_client()
-        self.model = (
-            model or os.getenv("MEAL_VISION_MODEL") or _DEFAULT_MEAL_VISION_MODEL
-        )
+        self.model = model or vision_model()
 
     def extract(
         self,
@@ -106,40 +101,25 @@ class MealVisionService:
             current_date = utc_today().isoformat()
 
         try:
-            completion = self.client.beta.chat.completions.parse(
+            completion = chat_json(
+                MealPhotoExtractionResult,
+                client=self.client,
                 model=self.model,
-                messages=[
-                    {
-                        "role": "system",
-                        "content": (
-                            "You are an expert meal tracking assistant with strong "
-                            "vision. Identify the food and drink in a photo of a meal, "
-                            "plate, menu, or receipt and return structured data. Never "
-                            "invent items that are not visible; lower confidence when "
-                            "the photo is unclear."
-                        ),
-                    },
-                    {
-                        "role": "user",
-                        "content": [
-                            {"type": "text", "text": self._build_prompt(current_date)},
-                            {
-                                "type": "image_url",
-                                "image_url": {"url": image_data_url},
-                            },
-                        ],
-                    },
+                system=(
+                    "You are an expert meal tracking assistant with strong "
+                    "vision. Identify the food and drink in a photo of a meal, "
+                    "plate, menu, or receipt and return structured data. Never "
+                    "invent items that are not visible; lower confidence when "
+                    "the photo is unclear."
+                ),
+                user=[
+                    {"type": "text", "text": self._build_prompt(current_date)},
+                    {"type": "image_url", "image_url": {"url": image_data_url}},
                 ],
-                response_format=MealPhotoExtractionResult,
                 temperature=0.2,
-                extra_body=chat_reasoning_extra_body(self.model),
             )
 
-            result = completion.choices[0].message.parsed
-            if not result:
-                raise ValueError("OpenAI returned empty response")
-
-            return result
+            return completion.parsed
 
         except OpenAIError as e:
             print(f"OpenAI API error during meal photo extraction: {e}")

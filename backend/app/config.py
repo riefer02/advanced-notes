@@ -139,6 +139,14 @@ class Config:
         "OPENAI_EMBEDDING_MODEL", "text-embedding-3-small"
     )
 
+    # Vision extraction (meal photos, vinyl covers). MEAL_VISION_MODEL is the
+    # historical name and still wins when set.
+    OPENAI_VISION_MODEL: str = (
+        os.getenv("MEAL_VISION_MODEL")
+        or os.getenv("OPENAI_VISION_MODEL")
+        or "gpt-4.1-mini"
+    )
+
     # Transcription settings
     # gpt-transcribe replaces the gpt-4o-*-transcribe family, which shuts down
     # on 2027-02-26. It has no dated snapshot, so the alias is the only option.

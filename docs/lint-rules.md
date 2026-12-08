@@ -121,17 +121,22 @@ CI runs `--severity ERROR`; `make lint-rules` surfaces both.
 
 | # | Rule | Enforced by |
 |---|---|---|
-| 52 | No LLM calls outside the model gateway | `services/openai_provider.py` is the only `OpenAI(` site |
-| 53 | Structured output schemas | every `parse()` path declares a pydantic model |
+| 52 | No LLM calls outside the model gateway | `.semgrep.yml` `python-no-direct-model-call`; `chat_json()` is the only call path |
+| 53 | Structured output schemas | `chat_json(response_model=...)` requires a pydantic model |
 | 54 | Token budgets on model calls | review; `max_tokens` not set today |
 | 55 | Execution limits on recursive agents | n/a (no recursive path) |
 | 56 | Permission checks for destructive MCP tools | read/write tool split + `required_scope` |
 | 57 | Versioned prompt identifiers | planned (`services/prompts.py`, `name@vN`) |
-| 58 | No hardcoded model names outside the registry | `.semgrep.yml` `python-no-hardcoded-model-name` (WARNING) |
-| 59 | Cost and latency instrumentation | `usage_tracking` (latency pending) |
+| 58 | No hardcoded model names outside the registry | `.semgrep.yml` `python-no-hardcoded-model-name` (WARNING); `Config` + `chat_model()`/`vision_model()` |
+| 59 | Cost and latency instrumentation | `ChatJsonResult.latency_ms` + `TokenUsage`; persisting latency pending |
 
 ## Conventions that are now code
 
+- **Model calls**: `chat_json(response_model, system=..., user=...)` from
+  `openai_provider`. It owns the schema, reasoning override, timeout, usage and
+  latency, so services cannot drift. Never call `beta.chat.completions.parse`
+  directly (semgrep `python-no-direct-model-call`). Model names come from `Config`
+  via `chat_model()` / `vision_model()`.
 - **Request bodies**: `json_object()` for an object body, `parse_json(model)` when a
   schema exists. Never call `request.get_json()` in a route — a valid-JSON non-object
   body turns `.get()` into a 500 (semgrep `python-no-raw-json-body`).
