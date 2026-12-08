@@ -24,7 +24,7 @@ import {
 import { formatDateTime, pluralize } from '../lib/format'
 import { copyText, downloadText, noteFilename, noteToMarkdown } from '../lib/note-export'
 import { clearNoteEditDraft, loadNoteEditDraft, saveNoteEditDraft } from './noteEditDraft'
-import SuggestedTodos from './SuggestedTodos'
+import { SuggestedTodos } from './SuggestedTodos'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -66,7 +66,7 @@ function inputToTags(value: string): string[] {
     })
 }
 
-export default function NoteDetail({
+export function NoteDetail({
   note,
   view = 'active',
   onDelete,

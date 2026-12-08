@@ -60,7 +60,7 @@ function collectFolderPaths(node: FolderNode | undefined, acc: string[] = []): s
   return acc
 }
 
-export default function NoteComposer({ onCreated }: NoteComposerProps) {
+export function NoteComposer({ onCreated }: NoteComposerProps) {
   const { userId } = useAuth()
   // Scope drafts per account: notes are user-isolated, and a shared browser
   // must not surface one user's draft to another.

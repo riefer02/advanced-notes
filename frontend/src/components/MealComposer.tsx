@@ -66,7 +66,7 @@ interface MealComposerProps {
   photoMode?: boolean
 }
 
-export default function MealComposer({
+export function MealComposer({
   onMealCreated,
   calendarOwner,
   initialDate,

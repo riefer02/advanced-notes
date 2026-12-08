@@ -1,8 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import AudioUploader from '../components/AudioUploader'
-import NoteComposer from '../components/NoteComposer'
-import NotesPanel from '../components/NotesPanel'
+import { AudioUploader } from '../components/AudioUploader'
+import { NoteComposer } from '../components/NoteComposer'
+import { NotesPanel } from '../components/NotesPanel'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
 type CaptureMode = 'record' | 'write'

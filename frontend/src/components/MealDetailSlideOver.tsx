@@ -7,7 +7,7 @@ import {
   useUpdateMealItem,
   useDeleteMealItem,
 } from '../hooks/useMeals'
-import SlideOver from './ui/SlideOver'
+import { SlideOver } from './ui/SlideOver'
 import type { MealType, MealItem } from '../lib/api'
 import { Cookie, Moon, Pencil, Sun, Sunrise, Trash2 } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -43,7 +43,7 @@ const MEAL_TYPE_ICONS: Record<MealType, typeof Sun> = {
   snack: Cookie,
 }
 
-export default function MealDetailSlideOver({
+export function MealDetailSlideOver({
   isOpen,
   onClose,
   mealId,

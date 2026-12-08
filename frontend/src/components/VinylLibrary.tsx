@@ -30,7 +30,7 @@ const SORT_OPTIONS = [
   { value: 'release_year', label: 'Year' },
 ]
 
-export default function VinylLibrary({ onSelectRecord, onAddRecord, owner }: VinylLibraryProps) {
+export function VinylLibrary({ onSelectRecord, onAddRecord, owner }: VinylLibraryProps) {
   const isSharedView = !!owner
   const [search, setSearch] = useState('')
   const [genre, setGenre] = useState<string | undefined>()

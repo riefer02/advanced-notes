@@ -9,7 +9,7 @@ interface SharedContentBannerProps {
   canEdit?: boolean
 }
 
-export default function SharedContentBanner({
+export function SharedContentBanner({
   ownerId,
   backTo,
   backLabel,

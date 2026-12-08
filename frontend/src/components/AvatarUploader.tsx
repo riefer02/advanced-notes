@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 import { useUploadAvatar, useDeleteAvatar } from '../hooks/useProfile'
 import { compressImage } from '../lib/image-compression'
-import UserAvatar from './UserAvatar'
+import { UserAvatar } from './UserAvatar'
 import { Button } from '@/components/ui/button'
 
 interface AvatarUploaderProps {
@@ -9,7 +9,7 @@ interface AvatarUploaderProps {
   displayName: string
 }
 
-export default function AvatarUploader({ avatarUrl, displayName }: AvatarUploaderProps) {
+export function AvatarUploader({ avatarUrl, displayName }: AvatarUploaderProps) {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const uploadAvatar = useUploadAvatar()
   const deleteAvatar = useDeleteAvatar()

@@ -54,7 +54,7 @@ function unlockBodyScroll() {
   if (openDrawerCount === 0) document.body.style.overflow = ''
 }
 
-export default function SlideOver({
+export function SlideOver({
   isOpen,
   onClose,
   title,

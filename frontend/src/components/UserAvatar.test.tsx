@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import UserAvatar from './UserAvatar'
+import { UserAvatar } from './UserAvatar'
 
 describe('UserAvatar', () => {
   it('renders image when avatarUrl is provided', () => {

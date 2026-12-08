@@ -8,7 +8,7 @@ interface FolderTreeProps {
   onSelectFolder: (path: string | null) => void
 }
 
-export default function FolderTree({ selectedFolder, onSelectFolder }: FolderTreeProps) {
+export function FolderTree({ selectedFolder, onSelectFolder }: FolderTreeProps) {
   const { data: root, isLoading, error } = useFolderTree()
   const [expandedFolders, setExpandedFolders] = useState<Set<string>>(new Set())
 

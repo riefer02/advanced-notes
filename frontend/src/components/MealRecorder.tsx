@@ -46,7 +46,7 @@ interface MealRecorderProps {
   calendarOwner?: string
 }
 
-export default function MealRecorder({ onMealCreated, calendarOwner }: MealRecorderProps) {
+export function MealRecorder({ onMealCreated, calendarOwner }: MealRecorderProps) {
   const [lastResult, setLastResult] = useState<MealTranscriptionResponse | null>(null)
   const [mealDate, setMealDate] = useState(todayIso)
 
