@@ -67,7 +67,7 @@ CI runs `--severity ERROR`; `make lint-rules` surfaces both.
 |---|---|---|
 | 16 | Auth on every protected route | `tests/test_auth_coverage.py` |
 | 17 | Schema validation at API boundaries | `.semgrep.yml` `python-no-raw-json-body`; bodies parsed via `json_object()` / `parse_json(model)` |
-| 18 | No sensitive fields in logs | review |
+| 18 | No sensitive fields in logs | review; recipient addresses replaced by outbox id + count |
 | 19 | No raw SQL interpolation | review (all values are bound today) |
 | 20 | No hardcoded secrets | env-only `Config` |
 | 21 | No env access outside `config.py` | `.semgrep.yml` `python-no-env-outside-config` (WARNING) |

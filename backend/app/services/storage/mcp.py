@@ -269,5 +269,7 @@ class MCPTokenStorageMixin:
                         .values(last_used_at=now)
                     )
             except SQLAlchemyError:
-                pass
+                # Token validation already succeeded; a failed timestamp update
+                # must not reject the request, but it should be diagnosable.
+                logger.warning("Failed to update MCP token last_used_at", exc_info=True)
         return subject, info

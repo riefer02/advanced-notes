@@ -399,6 +399,7 @@ class EmailService:
                     to_address=item["to_address"],
                     subject=item["subject"],
                     body=item["body"],
+                    outbox_id=item["id"],
                 )
                 self.storage.mark_email_sent(item["id"])
                 sent += 1
@@ -408,9 +409,18 @@ class EmailService:
 
         return sent
 
-    def _deliver(self, *, to_address: str, subject: str, body: str) -> None:
+    def _deliver(
+        self,
+        *,
+        to_address: str,
+        subject: str,
+        body: str,
+        outbox_id: str | None = None,
+    ) -> None:
         """Send one email synchronously; raises so the outbox can retry."""
-        if not self._send_email(to_address=to_address, subject=subject, body=body):
+        if not self._send_email(
+            to_address=to_address, subject=subject, body=body, outbox_id=outbox_id
+        ):
             raise RuntimeError("SES delivery failed")
 
     def _send_email(
@@ -418,6 +428,7 @@ class EmailService:
         to_address: str | None,
         subject: str,
         body: str,
+        outbox_id: str | None = None,
     ) -> bool:
         recipients = [
             address.strip() for address in (to_address or "").split(",") if address.strip()
@@ -463,7 +474,14 @@ class EmailService:
                 },
                 **send_kwargs,
             )
-            logger.info("Email sent to %s: %s", ", ".join(recipients), subject)
+            # Never log recipient addresses: they are personal data. The outbox
+            # id is enough to trace a delivery.
+            logger.info(
+                "Email sent (outbox=%s, recipients=%d, subject=%r)",
+                outbox_id,
+                len(recipients),
+                subject,
+            )
             return True
 
         except ClientError as e:
