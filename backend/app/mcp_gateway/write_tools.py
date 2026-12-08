@@ -87,10 +87,27 @@ class RestoredNote(WriteResult):
     restored: bool
 
 
-def write_tools(  # noqa: C901 - tool table; one tool per function next
-    storage: NoteStorage, web_origin: str, fingerprint_key: str, workers: CapacityLimiter
-) -> list[StrictTool]:
+class _WriteExecutor:
+    """Runs one write and shapes the MCP result.
+
+    Split out of `write_tools` so the tool table stays a table (C901) and the
+    error taxonomy for writes lives in one place.
+    """
+
+    def __init__(
+        self,
+        storage: NoteStorage,
+        web_origin: str,
+        fingerprint_key: str,
+        workers: CapacityLimiter,
+    ) -> None:
+        self._storage = storage
+        self._web_origin = web_origin
+        self._fingerprint_key = fingerprint_key
+        self._workers = workers
+
     async def execute(
+        self,
         action: WriteAction,
         idempotency_key: str | None,
         *,
@@ -103,11 +120,11 @@ def write_tools(  # noqa: C901 - tool table; one tool per function next
         try:
             receipt = await to_thread.run_sync(
                 partial(
-                    storage.write_mcp_note,
+                    self._storage.write_mcp_note,
                     token.subject,
                     action,
                     idempotency_key=idempotency_key,
-                    fingerprint_key=fingerprint_key,
+                    fingerprint_key=self._fingerprint_key,
                     token_id=token_id,
                     oauth_client_id=token.client_id if token_id is None else None,
                     request_id=mcp_request_id.get(),
@@ -115,7 +132,7 @@ def write_tools(  # noqa: C901 - tool table; one tool per function next
                     expected_version=expected_version,
                     patch=patch,
                 ),
-                limiter=workers,
+                limiter=self._workers,
             )
         except NoteVersionConflictError as exc:
             return tool_error(
@@ -130,10 +147,13 @@ def write_tools(  # noqa: C901 - tool table; one tool per function next
         except (SQLAlchemyError, UnicodeError):
             return tool_error("retryable", "Notes are temporarily unavailable.")
 
+        return self._shaped(action, receipt)
+
+    def _shaped(self, action: WriteAction, receipt) -> CallToolResult:  # noqa: ANN001
         common = WriteResult(
             id=receipt.id,
             version=receipt.version,
-            url=note_url(web_origin, receipt.id),
+            url=note_url(self._web_origin, receipt.id),
             replayed=receipt.replayed,
         ).model_dump()
         if action == "create":
@@ -150,6 +170,12 @@ def write_tools(  # noqa: C901 - tool table; one tool per function next
             RestoredNote(**common, updated_at=receipt.updated_at, restored=receipt.changed)
         )
 
+
+def write_tools(
+    storage: NoteStorage, web_origin: str, fingerprint_key: str, workers: CapacityLimiter
+) -> list[StrictTool]:
+    executor = _WriteExecutor(storage, web_origin, fingerprint_key, workers)
+
     async def create_note(
         content: Content,
         idempotency_key: IdempotencyKey,
@@ -162,7 +188,7 @@ def write_tools(  # noqa: C901 - tool table; one tool per function next
         first_line = next(
             (line.strip() for line in content.splitlines() if line.strip()), "Untitled note"
         )
-        return await execute(
+        return await executor.execute(
             "create",
             idempotency_key,
             patch={
@@ -198,7 +224,7 @@ def write_tools(  # noqa: C901 - tool table; one tool per function next
             patch["tags"] = list(dict.fromkeys(tags))
         if not patch:
             return tool_error("validation_error", "Supply at least one field to update.")
-        return await execute(
+        return await executor.execute(
             "update",
             idempotency_key,
             patch=patch,
@@ -212,7 +238,7 @@ def write_tools(  # noqa: C901 - tool table; one tool per function next
         idempotency_key: IdempotencyKey | None = None,
     ) -> Annotated[CallToolResult, TrashedNote]:
         """Move a note to Trash. Supply a retry key for delayed retries. Requires notes:delete."""
-        return await execute(
+        return await executor.execute(
             "delete", idempotency_key, note_id=note_id, expected_version=expected_version
         )
 
@@ -221,7 +247,7 @@ def write_tools(  # noqa: C901 - tool table; one tool per function next
         idempotency_key: IdempotencyKey | None = None,
     ) -> Annotated[CallToolResult, RestoredNote]:
         """Restore a trashed note. Supply a retry key for delayed retries. Requires notes:delete."""
-        return await execute("restore", idempotency_key, note_id=note_id)
+        return await executor.execute("restore", idempotency_key, note_id=note_id)
 
     return [
         scoped_tool(
