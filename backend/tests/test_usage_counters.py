@@ -229,3 +229,37 @@ def test_transcription_deposit_requires_a_minute_of_headroom(tmp_path):
     assert blocked.used == 1.0
     # The rejected deposit is given back.
     assert service.get_current_usage("user-a").transcription_minutes_used == 1.0
+
+
+def test_record_usage_persists_latency(tmp_path):
+    service, storage = _service(tmp_path)
+
+    service.record_usage(
+        user_id="user-a",
+        service_type="chat",
+        model="gpt-6-luna",
+        prompt_tokens=10,
+        completion_tokens=5,
+        latency_ms=842.5,
+    )
+
+    with storage._session_scope() as session:
+        row = session.query(TokenUsage).filter_by(user_id="user-a").one()
+        assert row.latency_ms == 842.5
+        assert row.total_tokens == 15
+
+
+def test_record_usage_without_latency_is_null(tmp_path):
+    service, storage = _service(tmp_path)
+
+    service.record_usage(
+        user_id="user-b",
+        service_type="chat",
+        model="gpt-6-luna",
+        prompt_tokens=1,
+        completion_tokens=1,
+    )
+
+    with storage._session_scope() as session:
+        row = session.query(TokenUsage).filter_by(user_id="user-b").one()
+        assert row.latency_ms is None

@@ -236,6 +236,7 @@ def ask_notes():
                 prompt_tokens=ask_result.usage.prompt_tokens,
                 completion_tokens=ask_result.usage.completion_tokens,
                 total_tokens=ask_result.usage.total_tokens,
+                latency_ms=ask_result.latency_ms,
                 endpoint="/api/ask",
                 count_toward_quota=False,
             )

@@ -115,6 +115,7 @@ class UsageRecord(BaseModel):
     completion_tokens: int | None = None
     total_tokens: int | None = None
     audio_duration_seconds: float | None = None
+    latency_ms: float | None = None
     endpoint: str | None = None
     estimated_cost_usd: float | None = None
     created_at: datetime
@@ -213,6 +214,7 @@ class UsageTrackingService:
         total_tokens: int | None = None,
         audio_seconds: float | None = None,
         endpoint: str | None = None,
+        latency_ms: float | None = None,
         *,
         count_toward_quota: bool = True,
     ) -> str:
@@ -228,6 +230,7 @@ class UsageTrackingService:
             total_tokens: Total tokens (if not calculated from prompt + total)
             audio_seconds: Duration of audio (for transcription)
             endpoint: The API endpoint that was called
+            latency_ms: Provider round-trip time, when the caller measured it
             count_toward_quota: When the caller already reserved this call with
                 ``reserve_ai_call`` (charge-first), pass False so the counter is
                 not incremented a second time. Cost is still accumulated.
@@ -264,6 +267,7 @@ class UsageTrackingService:
                 completion_tokens=completion_tokens,
                 total_tokens=total_tokens or ((prompt_tokens or 0) + (completion_tokens or 0)),
                 audio_duration_seconds=audio_seconds,
+                latency_ms=latency_ms,
                 endpoint=endpoint,
                 estimated_cost_usd=estimated_cost,
             )
@@ -747,6 +751,7 @@ class UsageTrackingService:
                     completion_tokens=r.completion_tokens,
                     total_tokens=r.total_tokens,
                     audio_duration_seconds=r.audio_duration_seconds,
+                    latency_ms=r.latency_ms,
                     endpoint=r.endpoint,
                     estimated_cost_usd=r.estimated_cost_usd,
                     created_at=r.created_at,

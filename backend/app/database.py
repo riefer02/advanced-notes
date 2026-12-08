@@ -626,6 +626,9 @@ class TokenUsage(Base):
     # Audio-specific (for transcription)
     audio_duration_seconds = Column(Float, nullable=True)
 
+    # Provider round-trip time; null for rows recorded before this existed.
+    latency_ms = Column(Float, nullable=True)
+
     # Request context
     endpoint = Column(String(100), nullable=True)
 
