@@ -19,7 +19,7 @@ from openai import OpenAI, OpenAIError
 from pydantic import BaseModel, Field
 
 from ..lib.clock import utc_today
-from .openai_provider import build_openai_client, chat_model, chat_reasoning_extra_body
+from .openai_provider import build_openai_client, chat_json, chat_model
 
 
 class AskIntent(StrEnum):
@@ -109,27 +109,18 @@ class QueryPlanner:
         )
 
         try:
-            completion = self.client.beta.chat.completions.parse(
+            plan = chat_json(
+                QueryPlan,
+                client=self.client,
                 model=self.model,
-                messages=[
-                    {
-                        "role": "system",
-                        "content": (
-                            "You are an expert search query planner for a personal notes app. "
-                            "Your job is to translate the user's question into a structured plan "
-                            "for filtering and retrieving relevant notes."
-                        ),
-                    },
-                    {"role": "user", "content": prompt},
-                ],
-                response_format=QueryPlan,
+                system=(
+                    "You are an expert search query planner for a personal notes app. "
+                    "Your job is to translate the user's question into a structured plan "
+                    "for filtering and retrieving relevant notes."
+                ),
+                user=prompt,
                 temperature=0.2,
-                extra_body=chat_reasoning_extra_body(self.model),
-            )
-
-            plan = completion.choices[0].message.parsed
-            if not plan:
-                raise ValueError("OpenAI returned empty query plan")
+            ).parsed
 
             # Enforce server-side limit override (UI may clamp too)
             plan.result_limit = max(1, min(int(result_limit), 50))

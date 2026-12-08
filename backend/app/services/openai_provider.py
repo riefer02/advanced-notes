@@ -8,9 +8,13 @@ default timeout is 10 minutes, which can pin sync gunicorn workers.
 
 from __future__ import annotations
 
+import time
+from dataclasses import dataclass
 from functools import lru_cache
+from typing import Any, Generic, TypeVar
 
 from openai import OpenAI
+from pydantic import BaseModel
 
 from app.config import Config
 
@@ -82,3 +86,88 @@ def embedding_model() -> str:
 
 def transcribe_model() -> str:
     return Config.TRANSCRIBE_MODEL
+
+
+def vision_model() -> str:
+    """Model for image extraction; registry-owned so call sites stay literal-free."""
+    return Config.OPENAI_VISION_MODEL
+
+
+class TokenUsage(BaseModel):
+    """Token counts from a completion; zero-filled when the API omits them."""
+
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    total_tokens: int = 0
+
+    @classmethod
+    def from_completion(cls, completion: Any) -> TokenUsage | None:
+        usage = getattr(completion, "usage", None)
+        if usage is None:
+            return None
+        return cls(
+            prompt_tokens=usage.prompt_tokens or 0,
+            completion_tokens=usage.completion_tokens or 0,
+            total_tokens=usage.total_tokens or 0,
+        )
+
+
+class ModelResponseError(ValueError):
+    """The model returned no parsed object for a structured-output request."""
+
+
+_TModel = TypeVar("_TModel", bound=BaseModel)
+
+
+@dataclass(frozen=True)
+class ChatJsonResult(Generic[_TModel]):
+    """Parsed structured output plus the metadata every caller needs."""
+
+    parsed: _TModel
+    usage: TokenUsage | None
+    model: str
+    latency_ms: float
+
+
+def chat_json(
+    response_model: type[_TModel],
+    *,
+    system: str,
+    user: str | list[dict[str, Any]],
+    client: OpenAI | None = None,
+    model: str | None = None,
+    temperature: float = 0.3,
+) -> ChatJsonResult[_TModel]:
+    """Run one structured-output chat call and normalize the result.
+
+    The single choke point for model calls: messages, reasoning override,
+    response schema, usage extraction and latency all live here, so callers
+    cannot drift (rule 52/53/58/59). `user` accepts a content-part list for
+    vision requests.
+    """
+    resolved_model = model or chat_model()
+    messages: list[dict[str, Any]] = [
+        {"role": "system", "content": system},
+        {"role": "user", "content": user},
+    ]
+
+    started = time.perf_counter()
+    completion = (client or get_openai_client()).beta.chat.completions.parse(
+        model=resolved_model,
+        messages=messages,
+        response_format=response_model,
+        temperature=temperature,
+        extra_body=chat_reasoning_extra_body(resolved_model),
+    )
+    latency_ms = (time.perf_counter() - started) * 1000
+
+    parsed = completion.choices[0].message.parsed
+    if parsed is None:
+        raise ModelResponseError("OpenAI returned an empty structured response")
+
+    return ChatJsonResult(
+        parsed=parsed,
+        usage=TokenUsage.from_completion(completion),
+        model=resolved_model,
+        latency_ms=latency_ms,
+    )

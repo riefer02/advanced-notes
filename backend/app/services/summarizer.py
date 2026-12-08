@@ -8,7 +8,7 @@ This module provides an abstraction layer for generating digests from multiple n
 from openai import OpenAI, OpenAIError
 from pydantic import BaseModel, Field
 
-from .openai_provider import build_openai_client, chat_model, chat_reasoning_extra_body
+from .openai_provider import TokenUsage, build_openai_client, chat_json, chat_model
 
 
 class DigestResult(BaseModel):
@@ -25,11 +25,8 @@ class DigestResult(BaseModel):
     )
 
 
-class TokenUsageInfo(BaseModel):
-    """Token usage information from OpenAI API response."""
-    prompt_tokens: int = 0
-    completion_tokens: int = 0
-    total_tokens: int = 0
+# Backwards-compatible name; the canonical model lives in `openai_provider`.
+TokenUsageInfo = TokenUsage
 
 
 class SummarizationResult(BaseModel):
@@ -81,43 +78,26 @@ class AISummarizerService:
         prompt = self._build_prompt(notes_content)
 
         try:
-            completion = self.client.beta.chat.completions.parse(
+            completion = chat_json(
+                DigestResult,
+                client=self.client,
                 model=self.model,
-                messages=[
-                    {
-                        "role": "system",
-                        "content": "You are an expert executive assistant. Synthesize multiple notes into a clear, actionable digest."
-                    },
-                    {
-                        "role": "user",
-                        "content": prompt
-                    }
-                ],
-                response_format=DigestResult,
+                system=(
+                    "You are an expert executive assistant. Synthesize multiple "
+                    "notes into a clear, actionable digest."
+                ),
+                user=prompt,
                 temperature=0.3,
-                extra_body=chat_reasoning_extra_body(self.model),
             )
 
-            result = completion.choices[0].message.parsed
-
-            if not result:
-                raise ValueError("OpenAI returned empty response")
-
             if return_usage:
-                usage_info = None
-                if completion.usage:
-                    usage_info = TokenUsageInfo(
-                        prompt_tokens=completion.usage.prompt_tokens,
-                        completion_tokens=completion.usage.completion_tokens,
-                        total_tokens=completion.usage.total_tokens,
-                    )
                 return SummarizationResult(
-                    digest=result,
-                    usage=usage_info,
-                    model=self.model,
+                    digest=completion.parsed,
+                    usage=completion.usage,
+                    model=completion.model,
                 )
 
-            return result
+            return completion.parsed
 
         except OpenAIError as e:
             print(f"OpenAI API error: {e}")
