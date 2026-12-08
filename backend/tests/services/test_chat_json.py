@@ -7,7 +7,9 @@ from types import SimpleNamespace
 import pytest
 from pydantic import BaseModel
 
+from app.services import prompts
 from app.services.openai_provider import ModelResponseError, TokenUsage, chat_json
+from app.services.prompts import get_prompt
 
 
 class Answer(BaseModel):
@@ -44,7 +46,7 @@ def test_returns_parsed_output_and_usage():
         Answer,
         client=_client(recorder),
         model="test-model",
-        system="be brief",
+        prompt_id=prompts.SUMMARIZER_SYSTEM,
         user="hello",
         temperature=0.2,
     )
@@ -62,7 +64,7 @@ def test_builds_system_and_user_messages():
         Answer,
         client=_client(recorder),
         model="test-model",
-        system="be brief",
+        prompt_id=prompts.SUMMARIZER_SYSTEM,
         user="hello",
         temperature=0.1,
     )
@@ -71,7 +73,7 @@ def test_builds_system_and_user_messages():
     assert recorder.kwargs["response_format"] is Answer
     assert recorder.kwargs["temperature"] == 0.1
     assert recorder.kwargs["messages"] == [
-        {"role": "system", "content": "be brief"},
+        {"role": "system", "content": get_prompt(prompts.SUMMARIZER_SYSTEM)},
         {"role": "user", "content": "hello"},
     ]
 
@@ -87,7 +89,7 @@ def test_multimodal_content_is_passed_through():
         Answer,
         client=_client(recorder),
         model="test-model",
-        system="look",
+        prompt_id=prompts.MEAL_VISION_SYSTEM,
         user=content,
     )
 
@@ -102,7 +104,7 @@ def test_empty_parsed_response_raises():
             Answer,
             client=_client(recorder),
             model="test-model",
-            system="be brief",
+            prompt_id=prompts.SUMMARIZER_SYSTEM,
             user="hello",
         )
 
@@ -114,8 +116,44 @@ def test_missing_usage_is_none():
         Answer,
         client=_client(recorder),
         model="test-model",
-        system="be brief",
+        prompt_id=prompts.SUMMARIZER_SYSTEM,
         user="hello",
     )
 
     assert result.usage is None
+
+
+def test_registry_ids_are_versioned():
+    from app.services.prompts import registered_prompts
+
+    for prompt_id in registered_prompts():
+        assert "@v" in prompt_id, f"{prompt_id} is missing a version suffix"
+
+
+def test_unknown_prompt_id_raises():
+    from app.services.prompts import UnknownPromptError, get_prompt
+
+    with pytest.raises(UnknownPromptError):
+        get_prompt("summarizer.system@v999")
+
+
+def test_chat_json_rejects_unregistered_prompt():
+    recorder = _Recorder(Answer(text="hi"))
+
+    with pytest.raises(KeyError):
+        chat_json(
+            Answer,
+            client=_client(recorder),
+            model="test-model",
+            prompt_id="not.registered@v1",
+            user="hello",
+        )
+    assert recorder.kwargs is None, "the model must not be called with an unknown prompt"
+
+
+def test_hint_prompt_formats_tags():
+    from app.services.prompts import TRANSCRIPTION_HINT, get_prompt
+
+    assert get_prompt(TRANSCRIPTION_HINT, tags="work, travel") == (
+        "Personal notes tagged with: work, travel."
+    )

@@ -8,6 +8,7 @@ This module provides an abstraction layer for generating digests from multiple n
 from openai import OpenAI, OpenAIError
 from pydantic import BaseModel, Field
 
+from . import prompts
 from .openai_provider import TokenUsage, build_openai_client, chat_json, chat_model
 
 
@@ -83,10 +84,7 @@ class AISummarizerService:
                 DigestResult,
                 client=self.client,
                 model=self.model,
-                system=(
-                    "You are an expert executive assistant. Synthesize multiple "
-                    "notes into a clear, actionable digest."
-                ),
+                prompt_id=prompts.SUMMARIZER_SYSTEM,
                 user=prompt,
                 temperature=0.3,
             )

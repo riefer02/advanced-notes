@@ -19,6 +19,7 @@ from openai import OpenAI, OpenAIError
 from pydantic import BaseModel, Field
 
 from ..lib.clock import utc_today
+from . import prompts
 from .openai_provider import build_openai_client, chat_json, chat_model
 
 
@@ -113,11 +114,7 @@ class QueryPlanner:
                 QueryPlan,
                 client=self.client,
                 model=self.model,
-                system=(
-                    "You are an expert search query planner for a personal notes app. "
-                    "Your job is to translate the user's question into a structured plan "
-                    "for filtering and retrieving relevant notes."
-                ),
+                prompt_id=prompts.QUERY_PLANNER_SYSTEM,
                 user=prompt,
                 temperature=0.2,
             ).parsed

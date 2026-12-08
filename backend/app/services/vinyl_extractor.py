@@ -12,6 +12,7 @@ import logging
 from openai import OpenAI, OpenAIError
 from pydantic import BaseModel, Field
 
+from . import prompts
 from .openai_provider import ChatJsonResult, chat_json, get_openai_client, vision_model
 
 # Vision model lives in Config (OPENAI_VISION_MODEL).
@@ -123,13 +124,7 @@ class VinylExtractorService:
                 VinylExtractionResult,
                 client=self.client,
                 model=self.model,
-                system=(
-                    "You are an expert vinyl record cataloger. "
-                    "Analyze images of vinyl records and extract structured metadata. "
-                    "Be precise with artist names, album titles, and catalog numbers. "
-                    "If text is partially obscured or hard to read, note your uncertainty "
-                    "in the reasoning field and lower the confidence score."
-                ),
+                prompt_id=prompts.VINYL_EXTRACTOR_SYSTEM,
                 user=content,
                 temperature=0.2,
             )

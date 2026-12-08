@@ -10,6 +10,7 @@ from enum import StrEnum
 from openai import OpenAI, OpenAIError
 from pydantic import BaseModel, Field
 
+from . import prompts
 from .openai_provider import TokenUsage, build_openai_client, chat_json, chat_model
 
 
@@ -145,10 +146,7 @@ class AICategorizationService:
                 CategorySuggestion,
                 client=self.client,
                 model=self.model,
-                system=(
-                    "You are an expert note organization assistant. Analyze "
-                    "transcriptions and suggest optimal folder structures."
-                ),
+                prompt_id=prompts.CATEGORIZER_SYSTEM,
                 user=prompt,
                 temperature=0.3,
             )
