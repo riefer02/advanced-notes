@@ -172,7 +172,7 @@ export function NoteComposer({ onCreated }: NoteComposerProps) {
   const canSave = content.trim().length > 0 && !createNote.isPending
 
   return (
-    <form
+    <form /* eslint-disable-line jsx-a11y/no-noninteractive-element-interactions -- Cmd/Ctrl+Enter submits from any field; keyboard users also have the native submit button, so this listener is an accelerator, not the only path */
       onSubmit={handleSubmit}
       onKeyDown={(event) => {
         if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {

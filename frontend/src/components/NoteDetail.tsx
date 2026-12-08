@@ -440,7 +440,12 @@ export function NoteDetail({
 
           {audioUrl && (
             <DetailSection label="Source audio">
-              <audio controls preload="none" src={audioUrl} className="h-9 w-full">
+              <audio /* eslint-disable-line jsx-a11y/media-has-caption -- user recordings have no caption track; a generator would be a lie */
+                controls
+                preload="none"
+                src={audioUrl}
+                className="h-9 w-full"
+              >
                 Your browser does not support audio playback.
               </audio>
             </DetailSection>

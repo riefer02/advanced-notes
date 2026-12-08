@@ -226,7 +226,7 @@ export function MealComposer({
   }
 
   return (
-    <form
+    <form /* eslint-disable-line jsx-a11y/no-noninteractive-element-interactions -- Cmd/Ctrl+Enter submits from any field; keyboard users also have the native submit button, so this listener is an accelerator, not the only path */
       onSubmit={handleSubmit}
       onKeyDown={(event) => {
         if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
@@ -313,7 +313,7 @@ export function MealComposer({
           <div className="border-line bg-surface-sunken relative mt-3 overflow-hidden rounded-lg border">
             <img
               src={photoPreview}
-              alt="Selected meal photo preview"
+              alt="Selected meal preview"
               className="h-36 w-full object-cover sm:h-44"
             />
             {extractPhoto.isPending && (

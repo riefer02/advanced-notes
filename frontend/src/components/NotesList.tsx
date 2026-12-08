@@ -290,7 +290,6 @@ function NoteItem({ note, isSelected, onClick, onTagClick }: NoteItemProps) {
 
   return (
     <div
-      onClick={onClick}
       className={`group relative cursor-pointer rounded-xl border p-3 transition-[border-color,box-shadow,background-color] duration-150 ${
         isSelected
           ? 'border-brand/40 bg-brand-soft/50 ring-brand/15 ring-1'
@@ -301,10 +300,7 @@ function NoteItem({ note, isSelected, onClick, onTagClick }: NoteItemProps) {
       <div className="flex items-start justify-between gap-3">
         <button
           type="button"
-          onClick={(event) => {
-            event.stopPropagation()
-            onClick()
-          }}
+          onClick={onClick}
           className="focus-visible:ring-ring min-w-0 flex-1 rounded-md text-left focus-visible:ring-2 focus-visible:outline-none"
           aria-label={`Open note: ${note.title}`}
         >

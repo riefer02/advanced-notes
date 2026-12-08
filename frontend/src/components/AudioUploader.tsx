@@ -127,7 +127,9 @@ export function AudioUploader({ recordButtonRef, onNoteCreated }: AudioUploaderP
     <div className="space-y-4">
       {/* Record or upload audio */}
       <div className="space-y-2">
-        <label className="block text-sm font-medium text-ink">Record or upload audio</label>
+        <label htmlFor="audio-capture-input" className="block text-sm font-medium text-ink">
+          Record or upload audio
+        </label>
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-3">
             {!isRecording ? (
@@ -159,6 +161,7 @@ export function AudioUploader({ recordButtonRef, onNoteCreated }: AudioUploaderP
             )}
 
             <input
+              id="audio-capture-input"
               ref={fileInputRef}
               type="file"
               accept="audio/*"

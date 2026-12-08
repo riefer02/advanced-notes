@@ -95,7 +95,7 @@ export function TagCloud({ selectedTag, onSelectTag }: TagCloudProps) {
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search tags…"
               autoComplete="off"
-              autoFocus
+              autoFocus /* eslint-disable-line jsx-a11y/no-autofocus -- the user just opened this edit/create affordance; focusing it is the intent */
               className="pl-8"
             />
           </div>

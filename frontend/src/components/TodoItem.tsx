@@ -146,7 +146,7 @@ export function TodoItem({ todo, showNoteLink = true }: TodoItemProps) {
               onChange={(e) => setDraftTitle(e.target.value)}
               onKeyDown={handleEditKeyDown}
               aria-label="Todo title"
-              autoFocus
+              autoFocus /* eslint-disable-line jsx-a11y/no-autofocus -- the user just opened this edit/create affordance; focusing it is the intent */
             />
             <Textarea
               value={draftDescription}

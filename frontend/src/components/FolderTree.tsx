@@ -94,8 +94,8 @@ export function FolderTree({ selectedFolder, onSelectFolder }: FolderTreeProps) 
         </svg>
         Folders
       </h3>
-      <nav role="tree" aria-label="Folder navigation">
-        <ul className="space-y-1">
+      <nav aria-label="Folder navigation">
+        <ul role="tree" className="space-y-1">
           {root.subfolders.map((folder) => (
             <FolderTreeNode
               key={folder.path}
@@ -150,7 +150,12 @@ function FolderTreeNode({
   }
 
   return (
-    <li role="treeitem" aria-expanded={hasChildren ? isExpanded : undefined} aria-level={level + 1}>
+    <li
+      role="treeitem"
+      aria-expanded={hasChildren ? isExpanded : undefined}
+      aria-selected={isSelected}
+      aria-level={level + 1}
+    >
       <div className="flex items-center gap-1">
         {hasChildren && (
           <button

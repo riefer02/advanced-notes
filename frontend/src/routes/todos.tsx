@@ -139,7 +139,7 @@ function TodosPage() {
               onKeyDown={handleTitleKeyDown}
               placeholder="What needs to be done?"
               aria-label="Todo title"
-              autoFocus
+              autoFocus /* eslint-disable-line jsx-a11y/no-autofocus -- the user just opened this edit/create affordance; focusing it is the intent */
             />
             <Textarea
               value={newTodoDescription}
