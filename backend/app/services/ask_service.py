@@ -68,6 +68,7 @@ class AskResult(BaseModel):
     answer: AskAnswer
     usage: TokenUsageInfo | None = None
     model: str = ""
+    latency_ms: float | None = None
 
 
 class RetrievedSource(BaseModel):
@@ -120,6 +121,7 @@ class AskService:
                     answer=completion.parsed,
                     usage=completion.usage,
                     model=completion.model,
+                    latency_ms=completion.latency_ms,
                 )
 
             return completion.parsed
