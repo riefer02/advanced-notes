@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import datetime, timedelta
 from uuid import uuid4
 
@@ -15,6 +16,8 @@ from ...database import ProblemReport as ProblemReportORM
 from ...database import ServiceHeartbeat as ServiceHeartbeatORM
 from ...lib.clock import utc_now
 from .engine import _coerce_datetime
+
+logger = logging.getLogger(__name__)
 
 
 class OpsStorageMixin:
@@ -138,8 +141,8 @@ class OpsStorageMixin:
             return
         except IntegrityError:
             # Several workers may start at once; the loser of the insert race
-            # updates the existing row instead of failing its loop.
-            pass
+            # updates the existing row below instead of failing its loop.
+            logger.debug("Heartbeat insert raced; updating the existing row")
 
         with self._session_scope() as session:
             session.query(ServiceHeartbeatORM).filter(

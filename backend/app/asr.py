@@ -141,8 +141,11 @@ def transcribe_bytes(
         base_type = content_type.split(";")[0].strip().lower()
         extension = mime_to_ext.get(base_type, ".webm")
 
-    print(
-        f"Transcribing audio: size={len(audio_bytes)} bytes, type={content_type}, extension={extension}"
+    logger.info(
+        "Transcribing audio: size=%s bytes, type=%s, extension=%s",
+        len(audio_bytes),
+        content_type,
+        extension,
     )
 
     # OpenAI API requires a file object with a filename

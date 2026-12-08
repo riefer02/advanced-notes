@@ -5,11 +5,15 @@ This module provides an abstraction layer for generating digests from multiple n
 """
 
 
+import logging
+
 from openai import OpenAI, OpenAIError
 from pydantic import BaseModel, Field
 
 from . import prompts
 from .openai_provider import TokenUsage, build_openai_client, chat_json, chat_model
+
+logger = logging.getLogger(__name__)
 
 
 class DigestResult(BaseModel):
@@ -100,10 +104,10 @@ class AISummarizerService:
             return completion.parsed
 
         except OpenAIError as e:
-            print(f"OpenAI API error: {e}")
+            logger.warning("OpenAI API error during summarization: %s", e)
             raise
-        except Exception as e:
-            print(f"Unexpected error during summarization: {e}")
+        except Exception:
+            logger.exception("Unexpected error during summarization")
             raise
 
     def _build_prompt(self, notes_content: list[str]) -> str:

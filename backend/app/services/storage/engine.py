@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Generator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -73,12 +73,11 @@ def _ensure_sqlite_schema(engine: Engine) -> str:
     cache_key = str(engine.url)
     cached_table = _SQLITE_SCHEMA_CACHE.get(cache_key)
     if cached_table:
-        with engine.begin() as conn:
-            try:
-                conn.exec_driver_sql(f"SELECT 1 FROM {cached_table} LIMIT 1")
-                return cached_table
-            except Exception:
-                pass
+        # The cached FTS table may have been dropped; fall through and rebuild
+        # the schema in that case.
+        with suppress(Exception), engine.begin() as conn:
+            conn.exec_driver_sql(f"SELECT 1 FROM {cached_table} LIMIT 1")
+            return cached_table
 
     Base.metadata.create_all(bind=engine)
 

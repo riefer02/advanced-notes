@@ -10,6 +10,7 @@ import json
 import logging
 import os
 import sys
+from contextlib import suppress
 from datetime import UTC, datetime
 
 
@@ -65,9 +66,8 @@ def init_sentry() -> bool:
 
 def capture_exception(exc: BaseException) -> None:
     """Report a background-thread exception when Sentry is active."""
-    try:
+    # Reporting must never raise.
+    with suppress(Exception):
         import sentry_sdk
 
         sentry_sdk.capture_exception(exc)
-    except Exception:  # noqa: BLE001 - reporting must never raise
-        pass

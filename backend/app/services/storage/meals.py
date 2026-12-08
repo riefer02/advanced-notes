@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import calendar
+import logging
 from uuid import uuid4
 
 from sqlalchemy import desc, func, or_
@@ -14,6 +15,8 @@ from ...lib.clock import utc_now
 from ...models import MealCalendarEntry, MealEntryMetadata
 from ...models import MealEntry as MealEntryDTO
 from ...models import MealItem as MealItemDTO
+
+logger = logging.getLogger(__name__)
 
 
 def _meal_item_to_dto(item: MealItemORM) -> MealItemDTO:
@@ -69,7 +72,9 @@ class MealStorageMixin:
                 parts = metadata.meal_time.split(":")
                 meal_time = dt_time(int(parts[0]), int(parts[1]))
             except (ValueError, IndexError):
-                pass
+                # An unparseable optional time is dropped, not fatal: the meal
+                # still saves with its date.
+                logger.debug("Ignoring unparseable meal_time %r", metadata.meal_time)
 
         db_meal = MealEntryORM(
             id=meal_id,
@@ -151,7 +156,7 @@ class MealStorageMixin:
                     entry.meal_time = dt_time(int(parts[0]), int(parts[1]))
                     updated = True
                 except (ValueError, IndexError):
-                    pass
+                    logger.debug("Ignoring unparseable meal_time %r", meal_time)
             if transcription is not None:
                 entry.transcription = transcription
                 updated = True
