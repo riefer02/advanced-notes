@@ -17,6 +17,55 @@ from ...models import VinylRecord as VinylRecordDTO
 from ...models import VinylTrack as VinylTrackDTO
 from .engine import _deserialize_tags, _serialize_tags
 
+# Scalar fields a patch may set; `genre` is persisted as a serialized list.
+_VINYL_SCALAR_FIELDS: dict[str, object] = {
+    "artist": None,
+    "album_title": None,
+    "release_year": None,
+    "genre": _serialize_tags,
+    "label": None,
+    "catalog_number": None,
+    "format": None,
+    "pressing_country": None,
+    "color": None,
+    "condition": None,
+    "notes": None,
+    "extraction_status": None,
+    "extraction_confidence": None,
+    "cover_image_id": None,
+}
+
+
+def _apply_scalar_patch(record, patch: dict) -> None:  # noqa: ANN001
+    """Apply the non-None entries of a patch; None means "leave unchanged"."""
+    for field, serialize in _VINYL_SCALAR_FIELDS.items():
+        value = patch.get(field)
+        if value is None:
+            continue
+        setattr(record, field, serialize(value) if serialize else value)
+
+
+def _replace_tracks(session, user_id: str, record_id: str, tracks: list[dict]) -> None:  # noqa: ANN001
+    """Replace the tracklist in the caller's transaction."""
+    session.query(VinylTrackORM).filter(
+        VinylTrackORM.vinyl_record_id == record_id,
+    ).delete(synchronize_session=False)
+
+    now = utc_now()
+    for track in tracks:
+        session.add(
+            VinylTrackORM(
+                id=str(uuid4()),
+                user_id=user_id,
+                vinyl_record_id=record_id,
+                side=track.get("side"),
+                position=track.get("position"),
+                title=track.get("title", ""),
+                duration=track.get("duration"),
+                created_at=now,
+            )
+        )
+
 
 def _vinyl_image_to_dto(img: VinylImageORM) -> VinylImageDTO:
     return VinylImageDTO(
@@ -245,7 +294,7 @@ class VinylStorageMixin:
                 result.append(_vinyl_record_to_dto(r, images=images))
             return result
 
-    def update_vinyl_record(  # noqa: C901 - patch-merge; split fields next
+    def update_vinyl_record(
         self,
         user_id: str,
         record_id: str,
@@ -266,6 +315,7 @@ class VinylStorageMixin:
         cover_image_id: str | None = None,
         tracks: list[dict] | None = None,
     ) -> bool:
+        """Patch a record; every argument is optional and None means unchanged."""
         with self._session_scope() as session:
             record = (
                 session.query(VinylRecordORM)
@@ -275,57 +325,31 @@ class VinylStorageMixin:
             if not record:
                 return False
 
-            if artist is not None:
-                record.artist = artist
-            if album_title is not None:
-                record.album_title = album_title
-            if release_year is not None:
-                record.release_year = release_year
-            if genre is not None:
-                record.genre = _serialize_tags(genre)
-            if label is not None:
-                record.label = label
-            if catalog_number is not None:
-                record.catalog_number = catalog_number
-            if format is not None:
-                record.format = format
-            if pressing_country is not None:
-                record.pressing_country = pressing_country
-            if color is not None:
-                record.color = color
-            if condition is not None:
-                record.condition = condition
-            if notes is not None:
-                record.notes = notes
-            if extraction_status is not None:
-                record.extraction_status = extraction_status
-            if extraction_confidence is not None:
-                record.extraction_confidence = extraction_confidence
-            if cover_image_id is not None:
-                record.cover_image_id = cover_image_id
+            _apply_scalar_patch(
+                record,
+                {
+                    "artist": artist,
+                    "album_title": album_title,
+                    "release_year": release_year,
+                    "genre": genre,
+                    "label": label,
+                    "catalog_number": catalog_number,
+                    "format": format,
+                    "pressing_country": pressing_country,
+                    "color": color,
+                    "condition": condition,
+                    "notes": notes,
+                    "extraction_status": extraction_status,
+                    "extraction_confidence": extraction_confidence,
+                    "cover_image_id": cover_image_id,
+                },
+            )
 
             record.updated_at = utc_now()
             session.add(record)
 
             if tracks is not None:
-                session.query(VinylTrackORM).filter(
-                    VinylTrackORM.vinyl_record_id == record_id,
-                ).delete(synchronize_session=False)
-
-                now = utc_now()
-                for t in tracks:
-                    track_id = str(uuid4())
-                    db_track = VinylTrackORM(
-                        id=track_id,
-                        user_id=user_id,
-                        vinyl_record_id=record_id,
-                        side=t.get("side"),
-                        position=t.get("position"),
-                        title=t.get("title", ""),
-                        duration=t.get("duration"),
-                        created_at=now,
-                    )
-                    session.add(db_track)
+                _replace_tracks(session, user_id, record_id, tracks)
 
             return True
 
