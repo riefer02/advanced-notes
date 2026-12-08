@@ -185,7 +185,7 @@ export default function SlideOver({
             <div className="border-line flex items-center justify-between gap-4 border-b px-5 py-3.5">
               <h2
                 id={titleId}
-                className="text-ink min-w-0 text-[15px] leading-6 font-semibold tracking-[-0.015em]"
+                className="text-ink min-w-0 text-15 leading-6 font-semibold tracking-snug"
               >
                 {title}
               </h2>

@@ -71,7 +71,7 @@ export function DeleteAccountDialog({ open, onOpenChange, onDeleted }: DeleteAcc
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent showCloseButton={!deleting} className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="text-[17px] tracking-tightish">Delete account?</DialogTitle>
+          <DialogTitle className="text-17 tracking-tightish">Delete account?</DialogTitle>
           <DialogDescription className="text-ink-muted text-13 leading-5">
             This permanently deletes your notes, audio, todos, meals, vinyl records, shares,
             profile, and usage history. It cannot be undone.

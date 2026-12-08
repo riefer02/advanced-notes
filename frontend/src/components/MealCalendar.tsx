@@ -93,7 +93,7 @@ export default function MealCalendar({
           <ChevronLeft className="size-4" />
         </Button>
         <div className="flex items-center gap-2">
-          <h2 className="text-ink text-[15px] font-semibold tracking-[-0.015em]">
+          <h2 className="text-ink text-15 font-semibold tracking-snug">
             {MONTH_NAMES[month - 1]} {year}
           </h2>
           {onToday && (
@@ -125,7 +125,7 @@ export default function MealCalendar({
         {DAY_NAMES.map((day) => (
           <div
             key={day}
-            className="text-ink-subtle py-2 text-center text-3xs font-medium tracking-[0.08em] uppercase"
+            className="text-ink-subtle py-2 text-center text-3xs font-medium tracking-caps uppercase"
           >
             {day}
           </div>

@@ -69,7 +69,7 @@ export default function TagCloud({ selectedTag, onSelectTag }: TagCloudProps) {
       <Dialog open={isOpen} onOpenChange={handleOpenChange}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle className="text-[17px] tracking-tightish">Filter by tag</DialogTitle>
+            <DialogTitle className="text-17 tracking-tightish">Filter by tag</DialogTitle>
             <DialogDescription className="text-ink-muted text-13 leading-5">
               Pick a tag to narrow the list. Selected:{' '}
               {selectedTag ? (

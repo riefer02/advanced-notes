@@ -34,7 +34,7 @@ export function AppHeader({
           <Menu className="size-4.5" aria-hidden="true" />
         </button>
 
-        <span className="text-ink text-13 leading-5 font-semibold tracking-[-0.01em]">
+        <span className="text-ink text-13 leading-5 font-semibold tracking-close">
           {activeItem?.label ?? 'Chisos'}
         </span>
       </div>

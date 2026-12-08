@@ -91,14 +91,14 @@ function LandingPage() {
 
             <div className="border-line bg-surface/70 mx-auto mt-10 max-w-2xl rounded-xl border p-4 text-left shadow-sm">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-ink-subtle text-2xs font-medium tracking-[0.08em] uppercase">
+                <p className="text-ink-subtle text-2xs font-medium tracking-caps uppercase">
                   You ask
                 </p>
                 <span className="border-line text-ink-subtle rounded-full border px-2 py-0.5 text-3xs">
                   Example
                 </span>
               </div>
-              <p className="text-ink mt-1 text-[15px] font-medium">
+              <p className="text-ink mt-1 text-15 font-medium">
                 “What did I cook with chicken in February?”
               </p>
               <div className="border-line bg-surface-muted/50 mt-3 rounded-lg border p-3">
@@ -126,7 +126,7 @@ function LandingPage() {
         <section className="bg-surface border-line border-y py-20">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="text-center mb-16">
-              <h3 className="text-ink text-3xl font-bold tracking-[-0.025em]">Feed it your life</h3>
+              <h3 className="text-ink text-3xl font-bold tracking-tight">Feed it your life</h3>
               <p className="text-ink-muted mx-auto mt-3 max-w-xl">
                 Notes, meals, records, and tasks stop being separate apps. They become evidence you
                 can ask questions about.
@@ -273,9 +273,7 @@ function LandingPage() {
         <section id="how" className="py-20">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="text-center mb-16">
-              <h3 className="text-ink text-3xl font-bold tracking-[-0.025em]">
-                One memory, analyzed
-              </h3>
+              <h3 className="text-ink text-3xl font-bold tracking-tight">One memory, analyzed</h3>
               <p className="text-ink-muted mt-3">Capture → ask → verify.</p>
             </div>
 
@@ -318,7 +316,7 @@ function LandingPage() {
         {/* CTA */}
         <section className="brand-gradient py-16">
           <div className="max-w-3xl mx-auto px-4 text-center">
-            <h3 className="mb-4 text-3xl font-bold tracking-[-0.025em] text-white">
+            <h3 className="mb-4 text-3xl font-bold tracking-tight text-white">
               Ready to ask your first question?
             </h3>
             <p className="mb-8 text-white/90">Start with one thought. No credit card required.</p>
@@ -389,7 +387,7 @@ function FeatureCard({
       >
         {icon}
       </div>
-      <h4 className="text-ink mb-1.5 text-base font-semibold tracking-[-0.015em]">{title}</h4>
+      <h4 className="text-ink mb-1.5 text-base font-semibold tracking-snug">{title}</h4>
       <p className="text-ink-muted text-sm leading-relaxed">{description}</p>
     </div>
   )

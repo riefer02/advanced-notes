@@ -66,7 +66,7 @@ export function McpActivityCard({ userId, getSessionToken, tokens }: McpActivity
           <History className="size-3.5" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="text-ink block text-13 leading-5 font-semibold tracking-[-0.01em]">
+          <span className="text-ink block text-13 leading-5 font-semibold tracking-close">
             Activity
           </span>
           <span className="text-ink-subtle mt-0.5 block text-xs leading-4">

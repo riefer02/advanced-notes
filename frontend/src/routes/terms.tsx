@@ -10,13 +10,13 @@ function TermsPage() {
       <Link to="/" className="text-ink-subtle hover:text-ink text-sm">
         ← Chisos
       </Link>
-      <h1 className="text-ink mt-6 text-3xl font-bold tracking-[-0.025em]">Terms</h1>
+      <h1 className="text-ink mt-6 text-3xl font-bold tracking-tight">Terms</h1>
       <p className="text-ink-subtle mt-2 text-sm">
         Last updated November 30, 2026. This is a personal project, not a commercial service
         contract.
       </p>
 
-      <div className="text-ink-muted mt-8 space-y-6 text-[14px] leading-7">
+      <div className="text-ink-muted mt-8 space-y-6 text-sm leading-7">
         <section>
           <h2 className="text-ink text-base font-semibold">The service</h2>
           <p className="mt-2">
