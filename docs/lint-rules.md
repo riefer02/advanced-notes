@@ -48,20 +48,20 @@ never add a blocking rule with debt.
 | 4 | No cycles between features | `import/no-cycle` (frontend) + `import-linter` layers (backend) |
 | 5 | No cross-layer imports (`routes → services → storage`) | `make lint-arch` — layers + two forbidden contracts |
 | 6 | No ad-hoc external clients outside `services/` | review |
-| 7 | Complexity and file-size limits | ruff `C90` (15), file budget planned |
+| 7 | Complexity and file-size limits | ruff `C90` at 15, **no suppressed violations**; file budget still manual |
 | 8 | Versioned durable workflow names | n/a until a workflow registry exists |
 
 ### Data and performance
 
 | # | Rule | Enforced by |
 |---|---|---|
-| 9 | No database queries in loops | review; semgrep rule planned |
+| 9 | No database queries in loops | review; the known N+1s are batched (`get_meal_entry_for_users`) |
 | 10 | No `SELECT *` in raw SQL | `.semgrep.yml` `python-no-select-star` |
 | 11 | Pagination on collection endpoints | `parse_pagination()` + `limit`/`offset`/`has_more`; friends, requests, shares covered |
-| 12 | Transactions for multi-step writes | `storage._session_scope`; route-level review |
+| 12 | Transactions for multi-step writes | `_session_scope`; destructive paths are single-transaction (`purge_note_with_audio`, `remove_friend_with_revoked_shares`) |
 | 13 | No unbounded concurrency | review (`CapacityLimiter` where async) |
 | 14 | Timeouts on external calls | review; all current call sites comply |
-| 15 | No sync filesystem work in handlers | review |
+| 15 | No sync filesystem work in handlers | `services/export_service.py` owns the tmp-file/ZIP lifecycle; routes never touch disk |
 
 ### Security and privacy
 
@@ -125,7 +125,7 @@ never add a blocking rule with debt.
 |---|---|---|
 | 52 | No LLM calls outside the model gateway | `.semgrep.yml` `python-no-direct-model-call`; `chat_json()` is the only call path |
 | 53 | Structured output schemas | `chat_json(response_model=...)` requires a pydantic model |
-| 54 | Token budgets on model calls | review; `max_tokens` not set today |
+| 54 | Token budgets on model calls | **open** — needs per-endpoint limits (see below) |
 | 55 | Execution limits on recursive agents | n/a (no recursive path) |
 | 56 | Permission checks for destructive MCP tools | read/write tool split + `required_scope` |
 | 57 | Versioned prompt identifiers | `services/prompts.py` registry; `chat_json(prompt_id=...)` + semgrep `python-no-inline-system-prompt` |
@@ -154,3 +154,13 @@ never add a blocking rule with debt.
 - **Design tokens**: `text-13`, `text-2xs`, `text-3xs`, `tracking-tightish` and the
   semantic color tokens in `index.css`. Arbitrary `text-[13px]` is a token that has
   not been added yet.
+
+## Open items (need a product decision, not a lint rule)
+
+- **Rule 54 — `max_tokens`.** `chat_json()` does not send a completion limit, so a
+  runaway response is bounded only by the provider default and the request budget.
+  Limits belong per endpoint (short categorization vs. long digests), so they are a
+  deliberate choice rather than a global constant.
+- **Account deletion (`purge_user_data`).** Highest-consequence path in the repo;
+  reviewed manually rather than mechanically. Any change there should come with a
+  test that asserts every child table is emptied for exactly one user.
