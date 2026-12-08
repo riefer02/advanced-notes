@@ -150,14 +150,43 @@ class _RequestGuard:
         finally:
             mcp_request_id.reset(request_context)
 
-    async def _dispatch(  # noqa: C901 - ASGI fan-out; split by transport next
-        self, scope: Scope, receive: Receive, send: Send
-    ) -> None:
+    async def _dispatch(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """Authenticate, validate the envelope, then hand off to the MCP app.
+
+        Each step is its own method so the branch that rejects a request is
+        obvious on its own (rule 7).
+        """
         request = Request(scope, receive)
+
+        verified, challenge = await self._authenticate(request, send)
+        if verified is None:
+            return
+        if not await self._accept_post(request, send):
+            return
+
+        body = await self._read_body(request, send)
+        if body is None:
+            return
+
+        message = _parse_json_message(body)
+        if isinstance(message, list):
+            await _failure(400, "batch_not_supported")(request.scope, request.receive, send)
+            return
+        if not await self._authorize_tool_call(request, message, verified, challenge, send):
+            return
+
+        await self._run_app(request, body, verified, send)
+
+    async def _authenticate(
+        self, request: Request, send: Send
+    ) -> tuple[AccessToken | None, str]:
+        """Resolve and validate the bearer token; `(None, challenge)` on failure."""
+        challenge = f'Bearer resource_metadata="{self.metadata_url}"'
         authorization = request.headers.getlist("authorization")
         if len(authorization) > 1 or request.scope["query_string"]:
             await _failure(400, "invalid_request")(request.scope, request.receive, send)
-            return
+            return None, challenge
+
         match = _BEARER.fullmatch(authorization[0]) if authorization else None
         verified = None
         if match:
@@ -167,74 +196,101 @@ class _RequestGuard:
                 await _failure(503, "authentication_unavailable")(
                     request.scope, request.receive, send
                 )
-                return
-        challenge = f'Bearer resource_metadata="{self.metadata_url}"'
-        if (
-            verified is None
-            or not verified.subject
-            or (
-                self.settings.allowed_subjects is not None
-                and verified.subject not in self.settings.allowed_subjects
-            )
-            or verified.resource != self.settings.resource_url
-            or (verified.expires_at is not None and verified.expires_at <= time.time())
-            or (match is not None and verified.token != match[1])
-        ):
+                return None, challenge
+
+        if not self._token_is_acceptable(verified, match):
             if authorization:
                 challenge += ', error="invalid_token"'
             await _failure(401, "unauthorized", {"WWW-Authenticate": challenge})(
                 request.scope, request.receive, send
             )
-            return
+            return None, challenge
 
+        return verified, challenge
+
+    def _token_is_acceptable(self, verified: AccessToken | None, match: re.Match | None) -> bool:
+        """Subject, resource, expiry and token binding must all check out."""
+        if verified is None or not verified.subject:
+            return False
+        if (
+            self.settings.allowed_subjects is not None
+            and verified.subject not in self.settings.allowed_subjects
+        ):
+            return False
+        if verified.resource != self.settings.resource_url:
+            return False
+        if verified.expires_at is not None and verified.expires_at <= time.time():
+            return False
+        return not (match is not None and verified.token != match[1])
+
+    async def _accept_post(self, request: Request, send: Send) -> bool:
+        """The MCP endpoint is POST + JSON only; anything else is rejected early."""
         if request.method != "POST":
             await _failure(405, "method_not_allowed", {"Allow": "POST"})(
                 request.scope, request.receive, send
             )
-            return
+            return False
+
         content_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
         content_encoding = request.headers.get("content-encoding", "identity").lower()
         if content_type != "application/json" or content_encoding != "identity":
             await _failure(415, "unsupported_media_type")(request.scope, request.receive, send)
-            return
+            return False
+        return True
+
+    async def _read_body(self, request: Request, send: Send) -> bytes | None:
+        """Buffer the body up to the configured cap; None means "stop here"."""
         body = bytearray()
         try:
             async for chunk in request.stream():
                 if len(body) + len(chunk) > self.settings.max_body_bytes:
                     await _failure(413, "body_too_large")(request.scope, request.receive, send)
-                    return
+                    return None
                 body.extend(chunk)
         except ClientDisconnect:
-            return
-        try:
-            message = json.loads(body)
-        except (ValueError, RecursionError):
-            # Let the SDK form the protocol error for malformed JSON.
-            message = None
-        if isinstance(message, list):
-            await _failure(400, "batch_not_supported")(request.scope, request.receive, send)
-            return
-        if isinstance(message, dict) and message.get("method") == "tools/call":
-            params = message.get("params")
-            tool = params.get("name") if isinstance(params, dict) else None
-            required_scope = self.tool_scopes.get(tool) if isinstance(tool, str) else None
-            if required_scope is not None and required_scope not in verified.scopes:
-                await _failure(
-                    403,
-                    "insufficient_scope",
-                    {
-                        "WWW-Authenticate": f'{challenge}, error="insufficient_scope", scope="{required_scope}"'
-                    },
-                )(request.scope, request.receive, send)
-                return
+            return None
+        return bytes(body)
 
+    async def _authorize_tool_call(
+        self,
+        request: Request,
+        message: object,
+        verified: AccessToken,
+        challenge: str,
+        send: Send,
+    ) -> bool:
+        """A `tools/call` needs the scope its tool declares; others pass through."""
+        if not (isinstance(message, dict) and message.get("method") == "tools/call"):
+            return True
+
+        params = message.get("params")
+        tool = params.get("name") if isinstance(params, dict) else None
+        required_scope = self.tool_scopes.get(tool) if isinstance(tool, str) else None
+        if required_scope is None or required_scope in verified.scopes:
+            return True
+
+        await _failure(
+            403,
+            "insufficient_scope",
+            {
+                "WWW-Authenticate": (
+                    f'{challenge}, error="insufficient_scope", scope="{required_scope}"'
+                )
+            },
+        )(request.scope, request.receive, send)
+        return False
+
+    async def _run_app(
+        self, request: Request, body: bytes, verified: AccessToken, send: Send
+    ) -> None:
+        """Replay the buffered body to the SDK with the token in context."""
         first_message = True
 
         async def replay() -> Message:
             nonlocal first_message
             if first_message:
                 first_message = False
-                return {"type": "http.request", "body": bytes(body), "more_body": False}
+                return {"type": "http.request", "body": body, "more_body": False}
             return await request.receive()
 
         context = self.verified_request.current.set(verified)
@@ -242,6 +298,15 @@ class _RequestGuard:
             await self.app(request.scope, replay, send)
         finally:
             self.verified_request.current.reset(context)
+
+
+def _parse_json_message(body: bytes) -> object:
+    """Decode a JSON body; malformed input becomes None (the SDK answers)."""
+    try:
+        return json.loads(body)
+    except (ValueError, RecursionError):
+        # Let the SDK form the protocol error for malformed JSON.
+        return None
 
 
 def _failure(status: int, error: str, headers: dict[str, str] | None = None) -> JSONResponse:
