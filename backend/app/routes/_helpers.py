@@ -21,8 +21,9 @@ from sqlalchemy.exc import SQLAlchemyError
 from ..asr import transcribe_bytes
 from ..config import Config
 from ..errors import RequestValidationError
-from ..services import s3_audio
+from ..services import prompts, s3_audio
 from ..services.container import get_services
+from ..services.prompts import get_prompt
 from ..services.rate_limit import InFlightLimiter
 from ..services.resilience import ExternalServiceError
 
@@ -530,7 +531,7 @@ def _transcribe_audio_clip(
 
     prompt = None
     if keywords:
-        prompt = "Personal notes tagged with: " + ", ".join(keywords[:12]) + "."
+        prompt = get_prompt(prompts.TRANSCRIPTION_HINT, tags=", ".join(keywords[:12]))
 
     try:
         text, meta = transcribe_bytes(

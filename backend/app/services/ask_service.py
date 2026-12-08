@@ -11,6 +11,7 @@ import re
 from openai import OpenAI, OpenAIError
 from pydantic import BaseModel, Field
 
+from . import prompts
 from .openai_provider import TokenUsage, build_openai_client, chat_json, chat_model
 from .query_planner import QueryPlan
 
@@ -106,12 +107,7 @@ class AskService:
                 AskAnswer,
                 client=self.client,
                 model=self.model,
-                system=(
-                    "You are a careful personal-memory assistant. "
-                    "Answer only from the provided sources. Cite every claim "
-                    "inline with the exact SOURCE_ID, e.g. [[note:<id>]]. "
-                    "If information is missing, say so explicitly."
-                ),
+                prompt_id=prompts.ASK_SYSTEM,
                 user=prompt,
                 temperature=0.2,
             )
