@@ -72,3 +72,22 @@ def test_library_query_searches_all_domains(client, app):
         assert response.status_code == 200
         items = response.get_json()["items"]
         assert any(item["kind"] == expected_kind for item in items), needle
+
+
+def test_library_service_orders_items_and_reports_has_more(app):
+    from app.services.library_service import LibraryService
+
+    storage = app.extensions["services"].storage
+    _seed(storage)
+    service = LibraryService(storage)
+
+    feed = service.feed("u1", limit=10)
+    timestamps = [item["timestamp"] for item in feed.items]
+    assert timestamps == sorted(timestamps, reverse=True)
+    assert feed.has_more is False
+    assert feed.limit == 10
+
+    one_kind = service.feed("u1", limit=1, kind="note")
+    assert [item["kind"] for item in one_kind.items] == ["note"]
+    assert one_kind.has_more is True
+    assert one_kind.counts == {"note": 1, "meal": 0, "vinyl": 0, "todo": 0}
