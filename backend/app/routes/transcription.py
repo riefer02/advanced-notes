@@ -7,11 +7,9 @@ from flask import Blueprint, g, jsonify, request
 from ..auth import require_auth
 from ..config import Config
 from ..services import s3_audio
-from ..services.ai_categorizer import CategoryAction, CategorySuggestion
+from ..services.capture_service import CaptureService
 from ..services.container import get_services
-from ..services.folder_utils import extract_folder_paths
-from ..services.models import NoteMetadata
-from ..services.resilience import RequestBudget, require_external, with_fallback
+from ..services.resilience import RequestBudget, require_external
 from ._helpers import (
     _AudioTranscriptionError,
     _maybe_send_cost_alert,
@@ -26,24 +24,6 @@ from ._helpers import (
 logger = logging.getLogger(__name__)
 
 bp = Blueprint("transcription", __name__)
-
-
-def _fallback_category() -> CategorySuggestion:
-    """Degraded categorization used when the AI provider is unavailable."""
-    from datetime import UTC, datetime
-
-    stamp = datetime.now(UTC).strftime("%Y-%m-%d-%H%M%S")
-    return CategorySuggestion(
-        action=CategoryAction.CREATE_FOLDER,
-        title="Voice note",
-        summary="Categorization unavailable; saved to inbox.",
-        folder_path="inbox",
-        filename=f"note-{stamp}.md",
-        tags=[],
-        confidence=0.0,
-        reasoning="Categorization unavailable; saved to inbox",
-        todos=[],
-    )
 
 
 @bp.post("/summarize")
@@ -117,127 +97,35 @@ def transcribe():
     except Exception as e:
         return api_error_from_exception(e)
 
+    capture = CaptureService(
+        svc.storage,
+        svc.categorizer,
+        svc.embeddings,
+        svc.usage_tracking,
+        budget=budget,
+        endpoint=request.path,
+        on_usage=lambda: _maybe_send_cost_alert(svc),
+    )
+
     note_id: str | None = None
     try:
-        cat_result = None
-        if budget.remaining() > 20:
-            cat_quota = svc.usage_tracking.reserve_ai_call(user_id, "categorization")
-            if not cat_quota.allowed:
-                # Categorization is optional: save the note with the fallback
-                # folder instead of failing the whole capture.
-                logger.info("Categorization skipped: AI-call quota exhausted")
-            else:
-                folder_tree = svc.storage.get_folder_tree(user_id)
-                existing_folders = extract_folder_paths(folder_tree)
-                cat_result = with_fallback(
-                    lambda: svc.categorizer.categorize(
-                        text, existing_folders, return_usage=True
-                    ),
-                    fallback=None,
-                    service="categorizer",
-                )
-                if cat_result is None:
-                    svc.usage_tracking.refund_ai_call(user_id, "categorization")
-        else:
-            # Out of budget: still save the note with a safe fallback category.
-            logger.warning(
-                "Skipping categorization; request budget exhausted "
-                "(%.1fs remaining)",
-                budget.remaining(),
-            )
+        categorization_result = capture.categorize(user_id, text)
 
-        if cat_result is None:
-            categorization_result = _fallback_category()
-        else:
-            categorization_result = cat_result.suggestion
-            if cat_result.usage:
-                svc.usage_tracking.record_usage(
-                    user_id=user_id,
-                    service_type="categorization",
-                    model=cat_result.model,
-                    prompt_tokens=cat_result.usage.prompt_tokens,
-                    completion_tokens=cat_result.usage.completion_tokens,
-                    total_tokens=cat_result.usage.total_tokens,
-                    latency_ms=cat_result.latency_ms,
-                    endpoint="/api/transcribe",
-                    count_toward_quota=False,
-                )
-                _maybe_send_cost_alert(svc)
-
-        generated_title = (getattr(categorization_result, "title", "") or "").strip()
-        title = generated_title or (
-            categorization_result.filename.replace(".md", "").replace("-", " ").title()
-        )
-        generated_summary = (getattr(categorization_result, "summary", "") or "").strip()
-
-        note_metadata = NoteMetadata(
-            title=title[:500],
-            summary=generated_summary[:1000] or None,
-            folder_path=categorization_result.folder_path,
-            tags=categorization_result.tags,
-            confidence=categorization_result.confidence,
-            transcription_duration=meta.get("duration"),
-            model_version=meta.get("model"),
-            language=meta.get("language"),
-        )
-
-        note_id = svc.storage.save_note(
+        note_id = capture.save_note(
             user_id=user_id,
-            content=text,
-            metadata=note_metadata,
-            link_audio_clip_id=audio_clip_id,
-            transcript={
-                "text": text,
-                "language": meta.get("language"),
-                "model": meta.get("model"),
-                "duration_seconds": meta.get("duration"),
-                "confidence": categorization_result.confidence,
-            },
+            text=text,
+            meta=meta,
+            categorization=categorization_result,
+            audio_clip_id=audio_clip_id,
         )
 
-        # Embeddings are an enhancement: never fail a saved note over them.
-        if budget.remaining() > 15:
-            with_fallback(
-                lambda: svc.embeddings.upsert_for_note(
-                    storage=svc.storage,
-                    user_id=user_id,
-                    note_id=note_id,
-                    title=note_metadata.title,
-                    content=text,
-                    tags=note_metadata.tags,
-                    summary=note_metadata.summary,
-                    usage_tracking=svc.usage_tracking,
-                    endpoint=request.path,
-                ),
-                fallback=None,
-                service="embeddings",
-            )
-        else:
-            logger.warning(
-                "Skipping embeddings; request budget exhausted (%.1fs remaining)",
-                budget.remaining(),
-            )
-
-        created_todos = []
-        try:
-            extracted_todos = getattr(categorization_result, "todos", []) or []
-            if extracted_todos:
-                user_settings = svc.storage.get_user_settings(user_id)
-                todo_status = "accepted" if user_settings.auto_accept_todos else "suggested"
-
-                for extracted in extracted_todos:
-                    todo = svc.storage.create_todo(
-                        user_id=user_id,
-                        title=extracted.title,
-                        note_id=note_id,
-                        description=extracted.description,
-                        status=todo_status,
-                        confidence=extracted.confidence,
-                        extraction_context=text[:500] if text else None,
-                    )
-                    created_todos.append(todo.model_dump())
-        except Exception as e:
-            print(f"Todo creation failed for note {note_id}: {e}")
+        created_todos = capture.enrich(
+            user_id=user_id,
+            note_id=note_id,
+            text=text,
+            meta=meta,
+            categorization=categorization_result,
+        )
 
         return jsonify(
             {
