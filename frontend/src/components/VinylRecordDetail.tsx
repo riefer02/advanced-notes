@@ -250,8 +250,15 @@ function EditRecordForm({
       </div>
 
       <div>
-        <label className="text-ink-muted mb-1 block text-xs font-medium">Notes</label>
-        <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} />
+        <label htmlFor="vinyl-notes" className="text-ink-muted mb-1 block text-xs font-medium">
+          Notes
+        </label>
+        <Textarea
+          id="vinyl-notes"
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          rows={3}
+        />
       </div>
 
       <div className="border-line flex items-center justify-end gap-2 border-t pt-4">

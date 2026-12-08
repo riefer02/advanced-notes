@@ -75,10 +75,20 @@ export default function VinylImageUploader({
     <div className="space-y-3">
       {/* Drop zone */}
       <div
+        role="button"
+        tabIndex={isDisabled ? -1 : 0}
+        aria-label="Choose or drop images to upload"
         onDrop={handleDrop}
         onDragOver={handleDragOver}
         onDragLeave={() => setIsDragOver(false)}
         onClick={() => !isDisabled && fileInputRef.current?.click()}
+        onKeyDown={(event) => {
+          if (isDisabled) return
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault()
+            fileInputRef.current?.click()
+          }
+        }}
         className={`
           relative border-2 border-dashed rounded-lg p-6 text-center cursor-pointer transition-colors
           ${isDragOver ? 'border-brand bg-brand-soft' : 'border-line-strong hover:border-line-strong'}
@@ -162,7 +172,7 @@ export default function VinylImageUploader({
             >
               <img
                 src={img.preview}
-                alt={`Photo ${i + 1}`}
+                alt={`Record cover ${i + 1}`}
                 className="w-full h-full object-cover"
               />
               {!disabled && (

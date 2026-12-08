@@ -96,7 +96,7 @@ CI runs `--severity ERROR`; `make lint-rules` surfaces both.
 | 34 | No hardcoded colors/spacing/type | tokens (`index.css` `@theme`) |
 | 35 | No raw form controls where a DS component exists | review |
 | 36 | No hardcoded `z-index` | review; scoped to app code, not `components/ui/**` |
-| 37 | Accessible labels on interactive elements | review; `eslint-plugin-jsx-a11y` planned |
+| 37 | Accessible labels on interactive elements | `eslint-plugin-jsx-a11y` recommended rules |
 | 38 | No duplicated inline SVG icons | `lucide-react`; local rule planned |
 | 39 | Loading, empty and error states | `QueryStateRenderer` |
 
@@ -104,7 +104,7 @@ CI runs `--severity ERROR`; `make lint-rules` surfaces both.
 
 | # | Rule | Enforced by |
 |---|---|---|
-| 40 | No `any` / unjustified assertions | `tseslint` recommended (no explicit `any` today) |
+| 40 | No `any` / unjustified assertions | `tseslint` recommended + `consistent-type-assertions` (no object-literal `as`) |
 | 41 | No `ts-ignore` / bare `type: ignore` | `.semgrep.yml` `ts-no-ts-ignore` |
 | 42 | No lint-disable without a reason | `reportUnusedDisableDirectives` + review |
 | 43 | Skipped tests reference an issue | `.semgrep.yml` `skipped-test-needs-issue-reference` (WARNING) |
