@@ -31,8 +31,10 @@ Run everything with `make lint && make lint-rules && make test-backend && make t
 
 ### Severity
 
-`.semgrep.yml` uses `ERROR` for rules that must pass and `WARNING` for known debt.
-CI runs `--severity ERROR`; `make lint-rules` surfaces both.
+Every `.semgrep.yml` rule is `ERROR` and CI blocks on all of them; the debt that
+kept four of them at `WARNING` has been fixed. If a new rule starts with
+existing violations, land it at `WARNING`, fix the sites, then promote it —
+never add a blocking rule with debt.
 
 ## Rules
 
