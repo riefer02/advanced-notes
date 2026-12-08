@@ -55,7 +55,7 @@ CI runs `--severity ERROR`; `make lint-rules` surfaces both.
 |---|---|---|
 | 9 | No database queries in loops | review; semgrep rule planned |
 | 10 | No `SELECT *` in raw SQL | `.semgrep.yml` `python-no-select-star` |
-| 11 | Pagination on collection endpoints | review; use `_helpers.parse_pagination` |
+| 11 | Pagination on collection endpoints | `parse_pagination()` + `limit`/`offset`/`has_more`; friends, requests, shares covered |
 | 12 | Transactions for multi-step writes | `storage._session_scope`; route-level review |
 | 13 | No unbounded concurrency | review (`CapacityLimiter` where async) |
 | 14 | Timeouts on external calls | review; all current call sites comply |
