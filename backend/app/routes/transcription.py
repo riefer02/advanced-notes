@@ -2,7 +2,7 @@ import logging
 from contextlib import suppress
 from uuid import uuid4
 
-from flask import Blueprint, g, jsonify
+from flask import Blueprint, g, jsonify, request
 
 from ..auth import require_auth
 from ..config import Config
@@ -206,6 +206,8 @@ def transcribe():
                     content=text,
                     tags=note_metadata.tags,
                     summary=note_metadata.summary,
+                    usage_tracking=svc.usage_tracking,
+                    endpoint=request.path,
                 ),
                 fallback=None,
                 service="embeddings",

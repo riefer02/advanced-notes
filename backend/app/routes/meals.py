@@ -269,7 +269,23 @@ def transcribe_meal():
         # Generate embedding for meal (best-effort).
         def _refresh_meal_embedding() -> None:
             content_for_embedding = f"{extraction_result.meal_type.value}: {text}"
-            vec = svc.embeddings.embed_query(content_for_embedding)
+            embedding_call = svc.embeddings.embed_query_with_usage(content_for_embedding)
+            vec = embedding_call.vector
+            with suppress(Exception):
+                svc.usage_tracking.record_usage(
+                    user_id=target_user_id,
+                    service_type="embedding",
+                    model=embedding_call.model,
+                    prompt_tokens=(
+                        embedding_call.usage.prompt_tokens if embedding_call.usage else None
+                    ),
+                    total_tokens=(
+                        embedding_call.usage.total_tokens if embedding_call.usage else None
+                    ),
+                    latency_ms=embedding_call.latency_ms,
+                    endpoint="/api/meals/transcribe",
+                    count_toward_quota=False,
+                )
             content_hash = hashlib.sha256(content_for_embedding.encode()).hexdigest()
             embedding_value = (
                 vector_to_pg_literal(vec)

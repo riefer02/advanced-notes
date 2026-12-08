@@ -10,6 +10,7 @@ from app.services import s3_audio as _s3_audio
 from app.services.container import Services
 from app.services.models import NoteMetadata
 from app.services.storage import NoteStorage
+from tests.fake_embeddings import EmbeddingUsageFake
 from tests.helpers import UsageReportingFake
 
 
@@ -32,7 +33,7 @@ class _FakeSummarizer:
     def summarize(self, notes_content):  # noqa: ANN001 - test fake
         raise AssertionError("summarizer should not be called in these tests")
 
-class _FakeEmbeddings:
+class _FakeEmbeddings(EmbeddingUsageFake):
     model = "test-embedding-model"
 
     def embed_text(self, text):

@@ -11,6 +11,7 @@ from app import create_app
 from app.services.container import Services
 from app.services.storage import NoteStorage
 from app.services.vinyl_extractor import ExtractedTrack, VinylExtractionResult
+from tests.fake_embeddings import EmbeddingUsageFake
 from tests.helpers import UsageReportingFake
 
 # ============================================================================
@@ -38,7 +39,7 @@ class _FakeSummarizer:
         raise AssertionError("summarizer should not be called in vinyl tests")
 
 
-class _FakeEmbeddings:
+class _FakeEmbeddings(EmbeddingUsageFake):
     model = "test-embedding-model"
 
     def embed_text(self, text):

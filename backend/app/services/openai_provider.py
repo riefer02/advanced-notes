@@ -107,10 +107,11 @@ class TokenUsage(BaseModel):
         usage = getattr(completion, "usage", None)
         if usage is None:
             return None
+        # Embeddings report prompt/total only; chat adds completion.
         return cls(
-            prompt_tokens=usage.prompt_tokens or 0,
-            completion_tokens=usage.completion_tokens or 0,
-            total_tokens=usage.total_tokens or 0,
+            prompt_tokens=getattr(usage, "prompt_tokens", 0) or 0,
+            completion_tokens=getattr(usage, "completion_tokens", 0) or 0,
+            total_tokens=getattr(usage, "total_tokens", 0) or 0,
         )
 
 

@@ -263,3 +263,53 @@ def test_record_usage_without_latency_is_null(tmp_path):
     with storage._session_scope() as session:
         row = session.query(TokenUsage).filter_by(user_id="user-b").one()
         assert row.latency_ms is None
+
+
+class _EmbeddingResponse:
+    class _Usage:
+        prompt_tokens = 12
+        total_tokens = 12
+
+    def __init__(self):
+        from types import SimpleNamespace
+
+        self.data = [SimpleNamespace(embedding=[0.1, 0.2, 0.3])]
+        self.usage = self._Usage()
+
+
+class _EmbeddingClient:
+    class _Embeddings:
+        def create(self, **kwargs):
+            return _EmbeddingResponse()
+
+    def __init__(self):
+        self.embeddings = self._Embeddings()
+
+
+def test_note_embedding_records_usage(tmp_path):
+    from app.services.embeddings import EmbeddingsService
+
+    service, storage = _service(tmp_path)
+    embeddings = EmbeddingsService(client=_EmbeddingClient(), model="text-embedding-3-small")
+
+    ok = embeddings.upsert_for_note(
+        storage,
+        "user-embed",
+        "note-1",
+        title="Title",
+        content="Body",
+        tags=["t"],
+        usage_tracking=service,
+        endpoint="/api/notes",
+    )
+
+    assert ok is True
+    with storage._session_scope() as session:
+        row = (
+            session.query(TokenUsage)
+            .filter_by(user_id="user-embed", service_type="embedding")
+            .one()
+        )
+    assert row.total_tokens == 12
+    assert row.latency_ms is not None
+    assert row.estimated_cost_usd >= 0
