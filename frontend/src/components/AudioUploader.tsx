@@ -14,7 +14,7 @@ interface AudioUploaderProps {
   onNoteCreated?: (noteId: string) => void
 }
 
-export default function AudioUploader({ recordButtonRef, onNoteCreated }: AudioUploaderProps) {
+export function AudioUploader({ recordButtonRef, onNoteCreated }: AudioUploaderProps) {
   const { userId } = useAuth()
   const { isOnline, enqueueAudio, persistence } = useOfflineQueue(userId)
   const [lastResult, setLastResult] = useState<TranscriptionResponse | null>(null)

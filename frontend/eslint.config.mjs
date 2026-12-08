@@ -20,6 +20,21 @@ export default defineConfig(
     },
   },
   {
+    // One way to export a module keeps search and refactors predictable, and a
+    // named export cannot drift from its filename (rule 47). Route modules are
+    // the exception: TanStack Router owns their shape.
+    files: ['src/components/**/*.{ts,tsx}', 'src/routes/**/*.tsx'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'ExportDefaultDeclaration',
+          message: 'Use a named export; only route modules may default-export.',
+        },
+      ],
+    },
+  },
+  {
     // The entry point mounts the app, and TanStack Router owns refresh for route modules.
     files: ['src/main.tsx', 'src/routes/**/*.tsx', 'src/components/layout/AppShell.tsx'],
     rules: { 'react-refresh/only-export-components': 'off' },

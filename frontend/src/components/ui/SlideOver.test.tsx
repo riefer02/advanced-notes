@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 
-import SlideOver from './SlideOver'
+import { SlideOver } from './SlideOver'
 
 describe('SlideOver', () => {
   it('does not steal Tab from an open confirmation dialog', () => {

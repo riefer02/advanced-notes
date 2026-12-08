@@ -25,7 +25,7 @@ import {
 
 type ShareResourceType = 'vinyl_library' | 'meal_calendar'
 
-export default function ShareManager({
+export function ShareManager({
   currentUserId,
   resource,
 }: {

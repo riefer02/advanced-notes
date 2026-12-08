@@ -1,9 +1,9 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useUser } from '@clerk/react'
 import { useEffect, useState } from 'react'
-import FriendsList from '../components/FriendsList'
-import FriendSearch from '../components/FriendSearch'
-import ShareManager from '../components/ShareManager'
+import { FriendsList } from '../components/FriendsList'
+import { FriendSearch } from '../components/FriendSearch'
+import { ShareManager } from '../components/ShareManager'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { PageHeader } from '@/components/ui/page-header'
 

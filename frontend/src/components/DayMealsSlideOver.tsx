@@ -10,7 +10,7 @@ import {
   Sunrise,
   UtensilsCrossed,
 } from 'lucide-react'
-import SlideOver from './ui/SlideOver'
+import { SlideOver } from './ui/SlideOver'
 import { Button } from '@/components/ui/button'
 import type { MealType } from '../lib/api'
 
@@ -47,7 +47,7 @@ const MEAL_TYPE_COLORS: Record<MealType, { bg: string; border: string; text: str
   snack: { bg: 'bg-domain-vinyl/10', border: 'border-domain-vinyl/25', text: 'text-domain-vinyl' },
 }
 
-export default function DayMealsSlideOver({
+export function DayMealsSlideOver({
   isOpen,
   onClose,
   date,

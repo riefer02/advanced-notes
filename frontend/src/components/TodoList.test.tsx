@@ -1,11 +1,11 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import TodoList from './TodoList'
+import { TodoList } from './TodoList'
 import type { Todo } from '../lib/api'
 
 // Mock the TodoItem component since it uses hooks
 vi.mock('./TodoItem', () => ({
-  default: ({ todo }: { todo: Todo }) => (
+  TodoItem: ({ todo }: { todo: Todo }) => (
     <div data-testid={`todo-item-${todo.id}`}>
       <span data-testid="todo-title">{todo.title}</span>
       <span data-testid="todo-status">{todo.status}</span>

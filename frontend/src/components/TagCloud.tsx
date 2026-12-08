@@ -21,7 +21,7 @@ interface TagCloudProps {
  * Compact tag filter: one button that opens a searchable dialog instead of
  * always rendering every tag as a horizontal wall.
  */
-export default function TagCloud({ selectedTag, onSelectTag }: TagCloudProps) {
+export function TagCloud({ selectedTag, onSelectTag }: TagCloudProps) {
   const { data: tags, isLoading, error } = useTags()
   const [isOpen, setIsOpen] = useState(false)
   const [query, setQuery] = useState('')

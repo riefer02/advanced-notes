@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import SlideOver from './ui/SlideOver'
-import VinylImageUploader, { type ImageFile } from './VinylImageUploader'
+import { SlideOver } from './ui/SlideOver'
+import { VinylImageUploader, type ImageFile } from './VinylImageUploader'
 import {
   useCreateVinylRecord,
   useExtractVinylFromPhotos,
@@ -26,7 +26,7 @@ interface VinylAddFormProps {
   onCreated?: (recordId: string) => void
 }
 
-export default function VinylAddForm({ isOpen, onClose, onCreated }: VinylAddFormProps) {
+export function VinylAddForm({ isOpen, onClose, onCreated }: VinylAddFormProps) {
   const createMutation = useCreateVinylRecord()
   const updateMutation = useUpdateVinylRecord()
   const extractMutation = useExtractVinylFromPhotos()

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import AvatarUploader from './AvatarUploader'
+import { AvatarUploader } from './AvatarUploader'
 
 // Default hook mocks — overridden per-test as needed
 const mockUploadAvatar = {

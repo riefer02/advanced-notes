@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { UserRound } from 'lucide-react'
 
-import AvatarUploader from '../AvatarUploader'
-import UsernameInput from '../UsernameInput'
+import { AvatarUploader } from '../AvatarUploader'
+import { UsernameInput } from '../UsernameInput'
 import { Button } from '@/components/ui/button'
 import { DetailCard, DetailCardHeader } from '@/components/ui/detail'
 import { Input } from '@/components/ui/input'

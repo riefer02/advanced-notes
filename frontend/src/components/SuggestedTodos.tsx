@@ -12,7 +12,7 @@ interface SuggestedTodosProps {
   noteId: string
 }
 
-export default function SuggestedTodos({ noteId }: SuggestedTodosProps) {
+export function SuggestedTodos({ noteId }: SuggestedTodosProps) {
   const { data, isLoading } = useTodosForNote(noteId)
   const acceptTodo = useAcceptTodo()
   const dismissTodo = useDismissTodo()

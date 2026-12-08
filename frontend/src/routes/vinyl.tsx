@@ -1,9 +1,9 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState, useCallback, useEffect } from 'react'
-import VinylLibrary from '../components/VinylLibrary'
-import VinylRecordDetail from '../components/VinylRecordDetail'
-import VinylAddForm from '../components/VinylAddForm'
-import SharedContentBanner from '../components/SharedContentBanner'
+import { VinylLibrary } from '../components/VinylLibrary'
+import { VinylRecordDetail } from '../components/VinylRecordDetail'
+import { VinylAddForm } from '../components/VinylAddForm'
+import { SharedContentBanner } from '../components/SharedContentBanner'
 
 interface VinylSearch {
   owner?: string

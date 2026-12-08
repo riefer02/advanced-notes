@@ -28,7 +28,7 @@ interface NotesListProps {
   onCreateNote?: (mode: 'record' | 'write') => void
 }
 
-export default function NotesList({
+export function NotesList({
   folder,
   searchQuery,
   tag,

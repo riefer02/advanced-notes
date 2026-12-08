@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Disc3, Pencil, Trash2 } from 'lucide-react'
-import SlideOver from './ui/SlideOver'
+import { SlideOver } from './ui/SlideOver'
 import { useVinylRecord, useUpdateVinylRecord, useDeleteVinylRecord } from '../hooks/useVinyl'
 import type { VinylRecord } from '../lib/api'
 import { Button } from '@/components/ui/button'
@@ -16,7 +16,7 @@ interface VinylRecordDetailProps {
   owner?: string
 }
 
-export default function VinylRecordDetail({
+export function VinylRecordDetail({
   isOpen,
   onClose,
   recordId,
