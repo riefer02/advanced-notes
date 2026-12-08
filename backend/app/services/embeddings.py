@@ -10,10 +10,23 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import time
+from contextlib import suppress
+from dataclasses import dataclass
 
 from openai import OpenAI
 
-from .openai_provider import build_openai_client, embedding_model
+from .openai_provider import TokenUsage, build_openai_client, embedding_model
+
+
+@dataclass(frozen=True)
+class EmbeddingResult:
+    """One embedding call: vector plus what it cost and how long it took."""
+
+    vector: list[float]
+    usage: TokenUsage | None
+    model: str
+    latency_ms: float
 
 
 def build_note_embedding_text(
@@ -103,10 +116,22 @@ class EmbeddingsService:
         Raises:
             OpenAIError: If the API call fails.
         """
+        return self.embed_text_with_usage(text).vector
+
+    def embed_text_with_usage(self, text: str) -> EmbeddingResult:
+        """Embed text and report tokens/latency for usage accounting."""
         if not text or not text.strip():
-            return []
+            return EmbeddingResult(vector=[], usage=None, model=self.model, latency_ms=0.0)
+
+        started = time.perf_counter()
         resp = self.client.embeddings.create(model=self.model, input=text)
-        return list(resp.data[0].embedding)
+        latency_ms = (time.perf_counter() - started) * 1000
+        return EmbeddingResult(
+            vector=list(resp.data[0].embedding),
+            usage=TokenUsage.from_completion(resp),
+            model=self.model,
+            latency_ms=latency_ms,
+        )
 
     def embed_query(self, question: str) -> list[float]:
         """
@@ -120,6 +145,10 @@ class EmbeddingsService:
         """
         return self.embed_text(question)
 
+    def embed_query_with_usage(self, question: str) -> EmbeddingResult:
+        """Embed a query and report tokens/latency for usage accounting."""
+        return self.embed_text_with_usage(question)
+
     def upsert_for_note(
         self,
         storage,  # NoteStorage - avoid circular import
@@ -129,6 +158,8 @@ class EmbeddingsService:
         content: str,
         tags: list[str] | None = None,
         summary: str | None = None,
+        usage_tracking=None,  # UsageTrackingService - avoid circular import
+        endpoint: str | None = None,
     ) -> bool:
         """
         Generate and upsert embedding for a note.
@@ -166,7 +197,22 @@ class EmbeddingsService:
             if existing and existing.get("content_hash") == h:
                 return True
 
-            vec = self.embed_text(embedding_text)
+            call = self.embed_text_with_usage(embedding_text)
+            vec = call.vector
+
+            if usage_tracking is not None:
+                # Usage accounting must never break note saving.
+                with suppress(Exception):
+                    usage_tracking.record_usage(
+                        user_id=user_id,
+                        service_type="embedding",
+                        model=call.model,
+                        prompt_tokens=call.usage.prompt_tokens if call.usage else None,
+                        total_tokens=call.usage.total_tokens if call.usage else None,
+                        latency_ms=call.latency_ms,
+                        endpoint=endpoint,
+                        count_toward_quota=False,
+                    )
 
             if not vec:
                 return False
