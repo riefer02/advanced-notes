@@ -66,7 +66,7 @@ function FeedbackPage() {
         <div className="bg-positive-soft text-positive mx-auto grid size-14 place-items-center rounded-full">
           <CheckCircle2 className="size-7" />
         </div>
-        <h1 className="text-ink mt-4 text-[22px] leading-7 font-semibold tracking-tightish">
+        <h1 className="text-ink mt-4 text-22 leading-7 font-semibold tracking-tightish">
           Thanks for the feedback
         </h1>
         <p className="text-ink-muted mt-2 text-13 leading-5">

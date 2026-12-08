@@ -400,7 +400,7 @@ function SummariesPage() {
                 <ReactMarkdown>{parsedDigest.summary}</ReactMarkdown>
               </div>
             ) : (
-              <div className="text-ink text-[15px] leading-7 whitespace-pre-wrap">
+              <div className="text-ink text-15 leading-7 whitespace-pre-wrap">
                 {digestFallbackText(selectedDigest.content)}
               </div>
             )}

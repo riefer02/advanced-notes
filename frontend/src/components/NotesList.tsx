@@ -306,7 +306,7 @@ function NoteItem({ note, isSelected, onClick, onTagClick }: NoteItemProps) {
         >
           <span className="flex items-center gap-1.5">
             <span
-              className={`truncate text-13 leading-5 font-semibold tracking-[-0.01em] ${
+              className={`truncate text-13 leading-5 font-semibold tracking-close ${
                 isSelected ? 'text-brand' : 'text-ink'
               }`}
             >

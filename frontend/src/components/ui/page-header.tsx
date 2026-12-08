@@ -25,9 +25,7 @@ export function PageHeader({
     <div className={cn('flex flex-wrap items-end justify-between gap-x-4 gap-y-3', className)}>
       <div className="min-w-0">
         {eyebrow && <div className="section-label mb-1.5">{eyebrow}</div>}
-        <h1 className="text-ink text-[22px] leading-7 font-semibold tracking-[-0.022em]">
-          {title}
-        </h1>
+        <h1 className="text-ink text-22 leading-7 font-semibold tracking-[-0.022em]">{title}</h1>
         {description && (
           <p className="text-ink-muted mt-1 max-w-2xl text-13 leading-5">{description}</p>
         )}

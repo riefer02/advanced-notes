@@ -184,7 +184,7 @@ export function NoteComposer({ onCreated }: NoteComposerProps) {
     >
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-ink text-[15px] font-semibold tracking-[-0.015em]">Write a note</h2>
+          <h2 className="text-ink text-15 font-semibold tracking-snug">Write a note</h2>
           <p className="text-sm text-ink-muted">
             {isOnline
               ? 'Type it yourself. It lands in your notes immediately — no audio needed.'

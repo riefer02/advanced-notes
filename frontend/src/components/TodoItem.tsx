@@ -172,7 +172,7 @@ export function TodoItem({ todo, showNoteLink = true }: TodoItemProps) {
           </div>
         ) : (
           <>
-            <div className="min-w-[10rem] flex-1">
+            <div className="min-w-40 flex-1">
               <p
                 className={`text-13 leading-5 ${
                   isCompleted ? 'text-ink-subtle line-through' : 'text-ink'

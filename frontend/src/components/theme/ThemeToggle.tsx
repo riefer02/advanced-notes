@@ -35,7 +35,7 @@ export function ThemeToggle() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-40">
-        <DropdownMenuLabel className="text-ink-subtle text-2xs font-medium tracking-[0.08em] uppercase">
+        <DropdownMenuLabel className="text-ink-subtle text-2xs font-medium tracking-caps uppercase">
           Appearance
         </DropdownMenuLabel>
         <DropdownMenuSeparator />

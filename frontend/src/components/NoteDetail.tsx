@@ -246,7 +246,7 @@ export function NoteDetail({
     <div className="space-y-5 pb-2">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <h2 className="text-ink text-[17px] leading-6 font-semibold tracking-tightish break-words">
+          <h2 className="text-ink text-17 leading-6 font-semibold tracking-tightish break-words">
             {current.title}
           </h2>
           <div className="mt-1.5 flex flex-wrap items-center gap-2">
@@ -452,7 +452,7 @@ export function NoteDetail({
           )}
 
           <div className="border-line border-t pt-4">
-            <div className="max-w-[70ch] text-[15px] leading-7 whitespace-pre-wrap text-ink/90">
+            <div className="max-w-[70ch] text-15 leading-7 whitespace-pre-wrap text-ink/90">
               {current.content}
             </div>
           </div>

@@ -40,7 +40,7 @@ export function DetailCardHeader({
         </span>
       )}
       <div className="min-w-0 flex-1">
-        <h3 className="text-ink text-13 leading-5 font-semibold tracking-[-0.01em]">{title}</h3>
+        <h3 className="text-ink text-13 leading-5 font-semibold tracking-close">{title}</h3>
         {subtitle && <p className="text-ink-subtle mt-0.5 text-xs leading-4">{subtitle}</p>}
       </div>
       {action && <div className="shrink-0">{action}</div>}

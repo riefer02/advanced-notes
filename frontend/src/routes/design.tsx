@@ -72,19 +72,19 @@ function DesignSystemPage() {
           <DetailCard className="space-y-4 p-5">
             <div>
               <p className="section-label mb-1">Display · 22 / semibold / -0.022em</p>
-              <p className="text-ink text-[22px] leading-7 font-semibold tracking-[-0.022em]">
+              <p className="text-ink text-22 leading-7 font-semibold tracking-[-0.022em]">
                 Your life, quietly organized
               </p>
             </div>
             <div>
               <p className="section-label mb-1">Title · 17 / semibold</p>
-              <p className="text-ink text-[17px] leading-6 font-semibold tracking-tightish">
+              <p className="text-ink text-17 leading-6 font-semibold tracking-tightish">
                 Weekly standup notes
               </p>
             </div>
             <div>
               <p className="section-label mb-1">Body · 15 / 1.75</p>
-              <p className="text-ink/90 max-w-[60ch] text-[15px] leading-7">
+              <p className="text-ink/90 max-w-[60ch] text-15 leading-7">
                 The record plays through the kitchen while coffee finishes. Notes from the morning
                 are already tagged, sorted, and filed away.
               </p>
@@ -145,7 +145,7 @@ function DesignSystemPage() {
             />
             <div className="border-line bg-surface shadow-card space-y-4 rounded-xl border p-4">
               <div>
-                <h3 className="text-ink text-[17px] leading-6 font-semibold tracking-tightish">
+                <h3 className="text-ink text-17 leading-6 font-semibold tracking-tightish">
                   Weekly standup notes
                 </h3>
                 <div className="mt-1.5 flex flex-wrap items-center gap-2">
@@ -175,7 +175,7 @@ function DesignSystemPage() {
                 ))}
               </div>
               <div className="border-line border-t pt-3">
-                <p className="text-ink/90 text-[15px] leading-7">
+                <p className="text-ink/90 text-15 leading-7">
                   Sparse is not empty. The note is the loudest thing on screen; everything around it
                   whispers.
                 </p>
@@ -194,7 +194,7 @@ function DesignSystemPage() {
                   <Disc3 className="size-8" />
                 </div>
                 <div className="min-w-0 pt-0.5">
-                  <h3 className="text-ink text-[17px] leading-6 font-semibold tracking-tightish">
+                  <h3 className="text-ink text-17 leading-6 font-semibold tracking-tightish">
                     Kind of Blue
                   </h3>
                   <p className="text-ink-muted mt-0.5 text-13">Miles Davis</p>
@@ -445,7 +445,7 @@ function Palette() {
 function SectionHeading({ title, hint }: { title: string; hint?: string }) {
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-2">
-      <h2 className="text-ink text-[15px] font-semibold tracking-[-0.015em]">{title}</h2>
+      <h2 className="text-ink text-15 font-semibold tracking-snug">{title}</h2>
       {hint && <p className="text-ink-subtle text-xs">{hint}</p>}
     </div>
   )

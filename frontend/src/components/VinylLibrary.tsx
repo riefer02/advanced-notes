@@ -265,7 +265,7 @@ function RecordCard({ record, onClick }: { record: VinylRecord; onClick: () => v
 
       {/* Info */}
       <div className="px-2.5 py-2">
-        <p className="text-ink truncate text-13 leading-5 font-medium tracking-[-0.01em]">
+        <p className="text-ink truncate text-13 leading-5 font-medium tracking-close">
           {record.album_title}
         </p>
         <p className="text-ink-subtle mt-0.5 flex items-center gap-1.5 truncate text-2xs leading-4">

@@ -92,7 +92,7 @@ CI runs `--severity ERROR`; `make lint-rules` surfaces both.
 
 | # | Rule | Enforced by |
 |---|---|---|
-| 33 | No arbitrary Tailwind values | tokens + review; local eslint rule planned |
+| 33 | No arbitrary Tailwind values | design tokens in `index.css`; remaining one-offs are `%`/`calc`/`ch`/viewport caps |
 | 34 | No hardcoded colors/spacing/type | tokens (`index.css` `@theme`) |
 | 35 | No raw form controls where a DS component exists | review |
 | 36 | No hardcoded `z-index` | review; scoped to app code, not `components/ui/**` |

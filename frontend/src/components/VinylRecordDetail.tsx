@@ -58,7 +58,7 @@ export function VinylRecordDetail({
               )}
             </div>
             <div className="min-w-0 flex-1 pt-0.5">
-              <h2 className="text-ink text-[17px] leading-6 font-semibold tracking-tightish break-words">
+              <h2 className="text-ink text-17 leading-6 font-semibold tracking-tightish break-words">
                 {record.album_title}
               </h2>
               <p className="text-ink-muted mt-0.5 text-13 leading-5">{record.artist}</p>

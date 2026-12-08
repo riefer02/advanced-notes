@@ -46,7 +46,7 @@ export function DesktopSidebar({
     <aside className="border-line bg-surface hidden lg:flex lg:w-60 lg:flex-col lg:border-r">
       <div className="border-line flex h-14 items-center border-b px-4">
         <div className="flex items-center gap-2">
-          <span className="text-ink text-[15px] font-semibold tracking-tightish">Chisos</span>
+          <span className="text-ink text-15 font-semibold tracking-tightish">Chisos</span>
         </div>
       </div>
       <nav className="p-2.5" aria-label="Primary">
@@ -176,7 +176,7 @@ export function MobileDrawer({
           }`}
         >
           <div className="border-line flex h-14 items-center justify-between border-b px-4">
-            <span className="text-ink text-[15px] font-semibold tracking-[-0.015em]">Menu</span>
+            <span className="text-ink text-15 font-semibold tracking-snug">Menu</span>
             <button
               type="button"
               onClick={onClose}
