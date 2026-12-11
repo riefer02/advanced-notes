@@ -120,7 +120,11 @@ class NoteEmbeddingJobStorageMixin:
             return "retry_scheduled"
 
     def get_note_embedding_backlog(self) -> dict:
-        """Queue depth and the age of the oldest due job, for health probes."""
+        """Queue depth and the age of the oldest due job.
+
+        ``pending`` includes retries scheduled for the future; the age only
+        tracks work that is due now, so a normal backoff does not look stale.
+        """
         now = utc_now()
         with self._session_scope() as session:
             pending = int(

@@ -547,8 +547,11 @@ GET https://<backend-domain>/api/health/mcp
 It returns `200` while the private embedding worker heartbeat, the embedding
 queue, and the revocation-audit backlog are within bounds, and `503` otherwise.
 Add it to the external uptime monitor with the same alerting policy as
-`/api/health/ready`. The public gateway's `/readyz` remains a separate check for
-the gateway process and database schema.
+`/api/health/ready`. Only enable this probe where the private embedding worker
+runs; without it, the missing heartbeat keeps the probe at `503`. The public
+gateway's `/readyz` remains a separate check for the gateway process and
+database schema; the per-subject request budgets are per process, so multiple
+replicas still need an edge limit.
 
 Thresholds are environment variables on the API service:
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from app.database import NoteEmbeddingJob
+from app.database import MCPPersonalToken, NoteEmbeddingJob
 from app.lib.clock import utc_now
 from app.models import NoteMetadata
 
@@ -99,3 +99,34 @@ def test_mcp_health_flags_exhausted_embedding_jobs(app, client, monkeypatch):
     body = response.get_json()
     assert body["components"]["embedding_backlog"]["status"] == "failed"
     assert body["components"]["embedding_backlog"]["exhausted"] == 1
+
+
+def test_mcp_health_flags_stale_revocation_backlog(app, client, monkeypatch):
+    monkeypatch.setenv("MCP_RESOURCE_URL", "https://mcp.example.test/mcp")
+    storage = _storage(app)
+    storage.upsert_heartbeat("note-embedding-worker")
+    info, _ = storage.create_mcp_token(
+        "user-1",
+        label="stale revocation",
+        scopes=["notes:read"],
+        expires_in_days=7,
+        resource="https://mcp.example.test/mcp",
+        digest_key="k" * 32,
+    )
+    with storage.engine.begin() as connection:
+        connection.execute(
+            MCPPersonalToken.__table__.update()
+            .where(MCPPersonalToken.id == info.id)
+            .values(
+                revoked_at=utc_now() - timedelta(seconds=1200),
+                revocation_audit_pending=True,
+            )
+        )
+
+    response = client.get("/api/health/mcp")
+
+    assert response.status_code == 503
+    body = response.get_json()
+    assert body["components"]["revocations"]["status"] == "stale"
+    assert body["components"]["revocations"]["pending"] == 1
+    assert body["components"]["revocations"]["oldest_pending_age_seconds"] >= 1190
