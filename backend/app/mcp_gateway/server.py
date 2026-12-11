@@ -26,6 +26,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from ..services.mcp import validate_resource
 from ..services.storage import NoteStorage
 from .auth import GatewayVerifier, VerifierUnavailableError, mcp_request_id
+from .ratelimit import SubjectRateLimiter
 from .tools import read_tools
 from .write_tools import write_tools
 
@@ -43,6 +44,8 @@ class GatewaySettings:
     allowed_origins: tuple[str, ...] = ()
     max_body_bytes: int = _MAX_BODY_BYTES
     allowed_subjects: frozenset[str] | None = None
+    requests_per_second: float = 8.0
+    requests_per_burst: int = 16
 
     def __post_init__(self) -> None:
         validate_resource(self.resource_url)
@@ -63,6 +66,10 @@ class GatewaySettings:
                 raise ValueError("Use canonical HTTPS URLs, or HTTP on loopback for development.")
         if self.max_body_bytes < 1:
             raise ValueError("The MCP body limit must be positive.")
+        if self.requests_per_second <= 0:
+            raise ValueError("The MCP request rate must be positive.")
+        if self.requests_per_burst < 1:
+            raise ValueError("The MCP request burst must be at least one.")
 
 
 class _RequestTokenVerifier:
@@ -86,6 +93,7 @@ class _RequestGuard:
         verified_request: _RequestTokenVerifier,
         storage: NoteStorage,
         tool_scopes: dict[str, str],
+        rate_limiter: SubjectRateLimiter,
     ) -> None:
         self.app = app
         self.cors = CORSMiddleware(
@@ -101,6 +109,7 @@ class _RequestGuard:
         self.verified_request = verified_request
         self.storage = storage
         self.tool_scopes = tool_scopes
+        self.rate_limiter = rate_limiter
         self.metadata_url = settings.resource_url.removesuffix(_MCP_PATH) + _METADATA_PATH
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
@@ -160,6 +169,16 @@ class _RequestGuard:
 
         verified, challenge = await self._authenticate(request, send)
         if verified is None:
+            return
+        if not self.rate_limiter.allow(verified.subject):
+            await _failure(
+                429,
+                "rate_limited",
+                {
+                    "Retry-After": str(self.rate_limiter.retry_after(verified.subject)),
+                    "Cache-Control": "no-store",
+                },
+            )(request.scope, request.receive, send)
             return
         if not await self._accept_post(request, send):
             return
@@ -386,4 +405,8 @@ def create_gateway(
         transport_security=security,
     )
     transport.router.redirect_slashes = False
-    return _RequestGuard(transport, settings, security, external_verifier, verified_request, storage, tool_scopes)
+    rate_limiter = SubjectRateLimiter(settings.requests_per_second, settings.requests_per_burst)
+    return _RequestGuard(
+        transport, settings, security, external_verifier, verified_request, storage, tool_scopes,
+        rate_limiter,
+    )

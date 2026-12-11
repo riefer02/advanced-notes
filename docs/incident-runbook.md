@@ -13,6 +13,7 @@ an upstream provider problem, or one broken feature?**
 | Signal | Likely meaning | First check |
 |---|---|---|
 | External uptime monitor fires | Total outage, bad deploy, or DB down | Railway deploy status + `/api/health/ready` |
+| MCP health monitor fires | Embedding worker stale, queue aging, or revocation backlog | `/api/health/mcp`, then the private worker logs |
 | Sentry alert (if `SENTRY_DSN` is set) | A specific exception is spiking | Sentry issue → release → `/admin` |
 | Daily ops digest | Errors, failed emails, or new reports | `/admin` |
 | User emails / feedback | Feature-level breakage | `/admin/reports` + `/admin/ops/events` |
@@ -37,6 +38,16 @@ The email channel is set to auto-subscribe newly created checks. If a deploy mak
 readiness flap, check Railway's deploy status first; readiness fails on `503` from
 the database, stale outbox, or a stale email-worker heartbeat.
 
+Add one more check while the MCP pilot is live:
+
+| Monitor | URL | Frequency | Alerts |
+|---|---|---|---|
+| Chisos MCP worker health | `https://api.chisos.xyz/api/health/mcp` (status 200) | 1 min | Email to admin on fail + recover |
+
+It fails on a stale `note-embedding-worker` heartbeat, an aging or exhausted
+embedding queue, or a revocation-audit backlog above its count/age threshold.
+The private worker writes that heartbeat every minute.
+
 ---
 
 ## 2. Five-minute triage
@@ -47,9 +58,13 @@ the database, stale outbox, or a stale email-worker heartbeat.
    - Outbox `failed` or oldest pending age?
    - Top errors in the last hour?
 2. **Open `/api/health/ready`** directly (no auth) and compare.
-3. **Railway:** is the latest deploy healthy? Did `migrate.py` fail?
-4. **Sentry** (once enabled): is the error new, or a known fingerprint that just got louder?
-5. **Users:** check `/admin/reports` and feedback for a matching description.
+3. **If the MCP probe fired, open `/api/health/mcp`.** A `missing` or `stale`
+   `embedding_worker` means the private worker stopped writing its heartbeat;
+   check its Railway logs. A `stale` backlog means jobs are not draining. A
+   `stale` revocation backlog means audit reconciliation is behind.
+4. **Railway:** is the latest deploy healthy? Did `migrate.py` fail?
+5. **Sentry** (once enabled): is the error new, or a known fingerprint that just got louder?
+6. **Users:** check `/admin/reports` and feedback for a matching description.
 
 Do not start changing code until you can name which component is down.
 

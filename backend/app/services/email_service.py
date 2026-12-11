@@ -27,6 +27,15 @@ logger = logging.getLogger(__name__)
 _ERROR_BUCKET_SECONDS = 600
 
 
+def _age_seconds(value: datetime | None, now: datetime) -> int | None:
+    """Heartbeat/backlog age, tolerant of naive SQLite timestamps."""
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=UTC)
+    return max(0, int((now - value).total_seconds()))
+
+
 class EmailService:
     """Enqueue admin notifications and deliver them via AWS SES."""
 
@@ -294,6 +303,31 @@ class EmailService:
         reports = self.storage.count_problem_reports_since(since)
         email_events = self.storage.count_email_events_since(since)
         worker_seen = self.storage.get_heartbeat("email-outbox")
+        embedding_seen = self.storage.get_heartbeat("note-embedding-worker")
+        embedding_backlog = self.storage.get_note_embedding_backlog()
+        pending_revocations, oldest_revocation = self.storage.get_mcp_revocation_backlog()
+
+        embedding_worker_age = _age_seconds(embedding_seen, now)
+        embedding_stale = (
+            embedding_worker_age is not None
+            and embedding_worker_age > Config.OPS_MCP_EMBEDDING_WORKER_STALE_SECONDS
+        )
+        embedding_backlog_age = embedding_backlog.get("oldest_pending_age_seconds")
+        embedding_backlog_stale = bool(
+            embedding_backlog.get("exhausted", 0)
+            or (
+                embedding_backlog_age is not None
+                and embedding_backlog_age > Config.OPS_MCP_EMBEDDING_BACKLOG_SECONDS
+            )
+        )
+        revocation_age = _age_seconds(oldest_revocation, now)
+        revocation_stale = bool(
+            pending_revocations > Config.OPS_MCP_REVOCATION_BACKLOG_COUNT
+            or (
+                revocation_age is not None
+                and revocation_age > Config.OPS_MCP_REVOCATION_BACKLOG_SECONDS
+            )
+        )
 
         counts = outbox.get("counts", {})
         significant = bool(
@@ -302,9 +336,20 @@ class EmailService:
             or counts.get("pending", 0)
             or reports
             or email_events
+            or embedding_stale
+            or embedding_backlog_stale
+            or revocation_stale
         )
         if not significant:
             return False
+
+        embedding_age_text = (
+            f"{embedding_worker_age}s ago" if embedding_worker_age is not None else "missing"
+        )
+        backlog_age_text = (
+            f"{embedding_backlog_age}s" if embedding_backlog_age is not None else "none"
+        )
+        revocation_age_text = f"{revocation_age}s" if revocation_age is not None else "none"
 
         lines = [
             "Chisos daily operations digest",
@@ -337,6 +382,13 @@ class EmailService:
                 f"Problem reports (24h): {reports}",
                 f"Email worker heartbeat: "
                 f"{worker_seen.isoformat() if worker_seen else 'missing'}",
+                "",
+                f"MCP embedding worker heartbeat: {embedding_age_text}",
+                "MCP embedding backlog: "
+                f"{embedding_backlog.get('pending', 0)} pending, "
+                f"{embedding_backlog.get('exhausted', 0)} exhausted, "
+                f"oldest due {backlog_age_text}",
+                f"MCP revocation backlog: {pending_revocations} pending, oldest {revocation_age_text}",
             ]
         )
 

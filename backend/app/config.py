@@ -209,6 +209,18 @@ class Config:
     OPS_DIGEST_HOUR_UTC: int = int(os.getenv("OPS_DIGEST_HOUR_UTC", "9"))
     OPS_WORKER_STALE_SECONDS: int = int(os.getenv("OPS_WORKER_STALE_SECONDS", "120"))
     OPS_OUTBOX_STALE_SECONDS: int = int(os.getenv("OPS_OUTBOX_STALE_SECONDS", "900"))
+    OPS_MCP_EMBEDDING_WORKER_STALE_SECONDS: int = int(
+        os.getenv("OPS_MCP_EMBEDDING_WORKER_STALE_SECONDS", "180")
+    )
+    OPS_MCP_EMBEDDING_BACKLOG_SECONDS: int = int(
+        os.getenv("OPS_MCP_EMBEDDING_BACKLOG_SECONDS", "300")
+    )
+    OPS_MCP_REVOCATION_BACKLOG_COUNT: int = int(
+        os.getenv("OPS_MCP_REVOCATION_BACKLOG_COUNT", "50")
+    )
+    OPS_MCP_REVOCATION_BACKLOG_SECONDS: int = int(
+        os.getenv("OPS_MCP_REVOCATION_BACKLOG_SECONDS", "900")
+    )
 
     @classmethod
     def admin_emails(cls) -> list[str]:
@@ -409,8 +421,21 @@ class Config:
         return cls._flag("MCP_WRITES_ENABLED")
 
     @classmethod
+    def mcp_requests_per_second(cls) -> float:
+        return float(os.getenv("MCP_REQUESTS_PER_SECOND", "8"))
+
+    @classmethod
+    def mcp_requests_per_burst(cls) -> int:
+        return int(os.getenv("MCP_REQUESTS_PER_BURST", "16"))
+
+    @classmethod
     def mcp_resource_url(cls) -> str:
         return os.environ["MCP_RESOURCE_URL"]
+
+    @classmethod
+    def mcp_configured(cls) -> bool:
+        """True when this deployment serves or issues MCP credentials."""
+        return bool(os.getenv("MCP_RESOURCE_URL"))
 
     @classmethod
     def mcp_clerk_issuer(cls) -> str:

@@ -767,6 +767,46 @@ heartbeat.
 }
 ```
 
+### GET `/health/mcp`
+
+Readiness check for the hosted MCP pilot, intended for an external uptime
+monitor. It reports the private embedding worker heartbeat, the embedding
+queue depth and age, and the pending revocation-audit backlog. Counts and ages
+only; no note text, credentials, or user identifiers. Returns `enabled: false`
+and `200` when the deployment does not configure `MCP_RESOURCE_URL`.
+
+**Response:** `200 OK` when healthy, `503 Service Unavailable` when degraded.
+```json
+{
+  "status": "ok",
+  "enabled": true,
+  "environment": "production",
+  "release": "abc1234",
+  "components": {
+    "embedding_worker": {
+      "status": "ok",
+      "heartbeat_age_seconds": 12,
+      "stale_after_seconds": 180
+    },
+    "embedding_backlog": {
+      "status": "ok",
+      "pending": 0,
+      "exhausted": 0,
+      "oldest_pending_at": null,
+      "oldest_pending_age_seconds": null,
+      "stale_after_seconds": 300
+    },
+    "revocations": {
+      "status": "ok",
+      "pending": 0,
+      "oldest_pending_age_seconds": null,
+      "max_pending": 50,
+      "stale_after_seconds": 900
+    }
+  }
+}
+```
+
 ---
 
 ## Error Responses

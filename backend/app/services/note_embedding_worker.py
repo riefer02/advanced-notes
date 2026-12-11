@@ -82,6 +82,10 @@ def main() -> None:
             now = time.monotonic()
             if now >= next_cleanup:
                 next_cleanup = now + 60
+                try:
+                    storage.upsert_heartbeat("note-embedding-worker")
+                except SQLAlchemyError:
+                    logger.warning("Embedding worker heartbeat is temporarily unavailable.")
                 for task, run in maintenance:
                     try:
                         run()
