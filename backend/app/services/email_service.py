@@ -308,6 +308,7 @@ class EmailService:
         pending_revocations, oldest_revocation = self.storage.get_mcp_revocation_backlog()
 
         embedding_worker_age = _age_seconds(embedding_seen, now)
+        embedding_missing = Config.mcp_configured() and embedding_seen is None
         embedding_stale = (
             embedding_worker_age is not None
             and embedding_worker_age > Config.OPS_MCP_EMBEDDING_WORKER_STALE_SECONDS
@@ -336,6 +337,7 @@ class EmailService:
             or counts.get("pending", 0)
             or reports
             or email_events
+            or embedding_missing
             or embedding_stale
             or embedding_backlog_stale
             or revocation_stale

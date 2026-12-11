@@ -130,3 +130,23 @@ def test_mcp_health_flags_stale_revocation_backlog(app, client, monkeypatch):
     assert body["components"]["revocations"]["status"] == "stale"
     assert body["components"]["revocations"]["pending"] == 1
     assert body["components"]["revocations"]["oldest_pending_age_seconds"] >= 1190
+
+
+def test_mcp_health_names_the_failing_signal(app, client, monkeypatch):
+    monkeypatch.setenv("MCP_RESOURCE_URL", "https://mcp.example.test/mcp")
+    storage = _storage(app)
+    storage.upsert_heartbeat("note-embedding-worker")
+
+    def unavailable():
+        raise RuntimeError("queue unavailable")
+
+    monkeypatch.setattr(storage, "get_note_embedding_backlog", unavailable)
+
+    response = client.get("/api/health/mcp")
+
+    assert response.status_code == 503
+    body = response.get_json()
+    assert body["components"]["embedding_backlog"]["status"] == "unknown"
+    assert body["components"]["embedding_backlog"]["pending"] is None
+    assert body["components"]["embedding_worker"]["status"] == "ok"
+    assert body["components"]["revocations"]["status"] == "ok"

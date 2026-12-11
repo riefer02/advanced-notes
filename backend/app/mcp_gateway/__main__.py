@@ -34,6 +34,8 @@ def create_from_environment() -> ASGIApp:
         allowed_subjects=mcp_allowed_subjects(),
         requests_per_second=Config.mcp_requests_per_second(),
         requests_per_burst=Config.mcp_requests_per_burst(),
+        global_requests_per_second=Config.mcp_global_requests_per_second(),
+        global_requests_per_burst=Config.mcp_global_requests_per_burst(),
     )
     write_key = None
     if Config.mcp_writes_enabled():

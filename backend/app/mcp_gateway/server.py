@@ -26,7 +26,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from ..services.mcp import validate_resource
 from ..services.storage import NoteStorage
 from .auth import GatewayVerifier, VerifierUnavailableError, mcp_request_id
-from .ratelimit import SubjectRateLimiter
+from .ratelimit import GlobalRateLimiter, SubjectRateLimiter
 from .tools import read_tools
 from .write_tools import write_tools
 
@@ -46,6 +46,8 @@ class GatewaySettings:
     allowed_subjects: frozenset[str] | None = None
     requests_per_second: float = 8.0
     requests_per_burst: int = 16
+    global_requests_per_second: float = 20.0
+    global_requests_per_burst: int = 40
 
     def __post_init__(self) -> None:
         validate_resource(self.resource_url)
@@ -70,6 +72,10 @@ class GatewaySettings:
             raise ValueError("The MCP request rate must be positive.")
         if self.requests_per_burst < 1:
             raise ValueError("The MCP request burst must be at least one.")
+        if self.global_requests_per_second <= 0:
+            raise ValueError("The MCP global rate must be positive.")
+        if self.global_requests_per_burst < 1:
+            raise ValueError("The MCP global burst must be at least one.")
 
 
 class _RequestTokenVerifier:
@@ -94,6 +100,7 @@ class _RequestGuard:
         storage: NoteStorage,
         tool_scopes: dict[str, str],
         rate_limiter: SubjectRateLimiter,
+        global_limiter: GlobalRateLimiter,
     ) -> None:
         self.app = app
         self.cors = CORSMiddleware(
@@ -110,6 +117,7 @@ class _RequestGuard:
         self.storage = storage
         self.tool_scopes = tool_scopes
         self.rate_limiter = rate_limiter
+        self.global_limiter = global_limiter
         self.metadata_url = settings.resource_url.removesuffix(_MCP_PATH) + _METADATA_PATH
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
@@ -167,18 +175,17 @@ class _RequestGuard:
         """
         request = Request(scope, receive)
 
+        if not self.global_limiter.allow():
+            await self._reject_rate_limited(request, send, self.global_limiter.retry_after())
+            return
+
         verified, challenge = await self._authenticate(request, send)
         if verified is None:
             return
         if not self.rate_limiter.allow(verified.subject):
-            await _failure(
-                429,
-                "rate_limited",
-                {
-                    "Retry-After": str(self.rate_limiter.retry_after(verified.subject)),
-                    "Cache-Control": "no-store",
-                },
-            )(request.scope, request.receive, send)
+            await self._reject_rate_limited(
+                request, send, self.rate_limiter.retry_after(verified.subject)
+            )
             return
         if not await self._accept_post(request, send):
             return
@@ -195,6 +202,13 @@ class _RequestGuard:
             return
 
         await self._run_app(request, body, verified, send)
+
+    async def _reject_rate_limited(self, request: Request, send: Send, retry_after: int) -> None:
+        await _failure(
+            429,
+            "rate_limited",
+            {"Retry-After": str(retry_after), "Cache-Control": "no-store"},
+        )(request.scope, request.receive, send)
 
     async def _authenticate(
         self, request: Request, send: Send
@@ -406,7 +420,10 @@ def create_gateway(
     )
     transport.router.redirect_slashes = False
     rate_limiter = SubjectRateLimiter(settings.requests_per_second, settings.requests_per_burst)
+    global_limiter = GlobalRateLimiter(
+        settings.global_requests_per_second, settings.global_requests_per_burst
+    )
     return _RequestGuard(
         transport, settings, security, external_verifier, verified_request, storage, tool_scopes,
-        rate_limiter,
+        rate_limiter, global_limiter,
     )

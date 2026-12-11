@@ -296,8 +296,11 @@ The pilot configuration exposes read tools until writes are enabled.
    `/readyz` and smoke-test the tools with the restricted role. OAuth
    clients need each applicable scope explicitly granted in Clerk.
    Per-account request limits default to `MCP_REQUESTS_PER_SECOND=8` with a
-   burst of `MCP_REQUESTS_PER_BURST=16` per verified subject. The standalone
-   pilot wrapper keeps its separate process-wide pre-authentication budget.
+   burst of `MCP_REQUESTS_PER_BURST=16` per verified subject. A process-wide
+   pre-authentication budget (`MCP_GLOBAL_REQUESTS_PER_SECOND=20`,
+   `MCP_GLOBAL_REQUESTS_PER_BURST=40`) covers unauthenticated traffic, and
+   the standalone pilot wrapper adds its own tighter budget. Both are per
+   process; multiple replicas still need an edge limit.
 5. Deploy `mcp-web-api` from the same artifact and generate a Railway HTTP
    domain on port 8080. Check `/api/health/ready`, then enable
    `MCP_TOKEN_ISSUANCE_ENABLED=1`. Run the frontend locally on

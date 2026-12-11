@@ -206,6 +206,20 @@ def test_rate_limit_is_per_subject(gateway):
     assert rpc(gateway, "tools/list", token="bob").status_code == 200
 
 
+@pytest.mark.parametrize(
+    "gateway",
+    [{"global_requests_per_second": 0.01, "global_requests_per_burst": 1}],
+    indirect=True,
+)
+def test_global_rate_limit_covers_unauthenticated(gateway):
+    """The process-wide bucket protects traffic that never reaches a subject."""
+    assert rpc(gateway, "tools/list", token=None).status_code == 401
+
+    limited = rpc(gateway, "tools/list", token=None)
+    assert limited.status_code == 429
+    assert limited.json() == {"error": "rate_limited"}
+
+
 @pytest.mark.parametrize("version", [MODERN, LEGACY])
 def test_discovery_and_owned_read(gateway, version):
     _, _, verifier, (first, _, _, _, _) = gateway

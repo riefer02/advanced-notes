@@ -22,19 +22,23 @@ def _age_seconds(value) -> int | None:  # noqa: ANN001 - storage returns naive U
 def _mcp_components(storage) -> tuple[bool, dict]:  # noqa: ANN001
     """Queue and revocation health for the hosted MCP pilot.
 
-    These signals describe the private worker and audit bookkeeping, never note
-    content. Missing signals fail closed so a silent worker still alerts.
+    Each signal fails independently so the response names the broken component
+    instead of collapsing every storage error into one bucket. Values are
+    counts and ages only, never note content or identifiers.
     """
     healthy = True
     components: dict = {}
 
-    worker_age = _age_seconds(storage.get_heartbeat(_EMBEDDING_WORKER))
-    if worker_age is None:
-        worker_status = "missing"
-    elif worker_age > Config.OPS_MCP_EMBEDDING_WORKER_STALE_SECONDS:
-        worker_status = "stale"
-    else:
-        worker_status = "ok"
+    try:
+        worker_age = _age_seconds(storage.get_heartbeat(_EMBEDDING_WORKER))
+        if worker_age is None:
+            worker_status = "missing"
+        elif worker_age > Config.OPS_MCP_EMBEDDING_WORKER_STALE_SECONDS:
+            worker_status = "stale"
+        else:
+            worker_status = "ok"
+    except Exception:  # noqa: BLE001 - one broken signal must not hide the rest
+        worker_age, worker_status = None, "unknown"
     healthy = healthy and worker_status == "ok"
     components["embedding_worker"] = {
         "status": worker_status,
@@ -42,14 +46,23 @@ def _mcp_components(storage) -> tuple[bool, dict]:  # noqa: ANN001
         "stale_after_seconds": Config.OPS_MCP_EMBEDDING_WORKER_STALE_SECONDS,
     }
 
-    backlog = storage.get_note_embedding_backlog()
-    oldest_age = backlog.get("oldest_pending_age_seconds")
-    if backlog.get("exhausted", 0) > 0:
-        backlog_status = "failed"
-    elif oldest_age is not None and oldest_age > Config.OPS_MCP_EMBEDDING_BACKLOG_SECONDS:
-        backlog_status = "stale"
-    else:
-        backlog_status = "ok"
+    try:
+        backlog = storage.get_note_embedding_backlog()
+        oldest_age = backlog.get("oldest_pending_age_seconds")
+        if backlog.get("exhausted", 0) > 0:
+            backlog_status = "failed"
+        elif oldest_age is not None and oldest_age > Config.OPS_MCP_EMBEDDING_BACKLOG_SECONDS:
+            backlog_status = "stale"
+        else:
+            backlog_status = "ok"
+    except Exception:  # noqa: BLE001
+        backlog = {
+            "pending": None,
+            "exhausted": None,
+            "oldest_pending_at": None,
+            "oldest_pending_age_seconds": None,
+        }
+        backlog_status = "unknown"
     healthy = healthy and backlog_status == "ok"
     components["embedding_backlog"] = {
         "status": backlog_status,
@@ -57,14 +70,17 @@ def _mcp_components(storage) -> tuple[bool, dict]:  # noqa: ANN001
         **backlog,
     }
 
-    pending, oldest = storage.get_mcp_revocation_backlog()
-    revocation_age = _age_seconds(oldest)
-    over_count = pending > Config.OPS_MCP_REVOCATION_BACKLOG_COUNT
-    over_age = (
-        revocation_age is not None
-        and revocation_age > Config.OPS_MCP_REVOCATION_BACKLOG_SECONDS
-    )
-    revocation_status = "stale" if over_count or over_age else "ok"
+    try:
+        pending, oldest = storage.get_mcp_revocation_backlog()
+        revocation_age = _age_seconds(oldest)
+        over_count = pending > Config.OPS_MCP_REVOCATION_BACKLOG_COUNT
+        over_age = (
+            revocation_age is not None
+            and revocation_age > Config.OPS_MCP_REVOCATION_BACKLOG_SECONDS
+        )
+        revocation_status = "stale" if over_count or over_age else "ok"
+    except Exception:  # noqa: BLE001
+        pending, revocation_age, revocation_status = None, None, "unknown"
     healthy = healthy and revocation_status == "ok"
     components["revocations"] = {
         "status": revocation_status,
@@ -107,20 +123,21 @@ def mcp_readiness():
         )
 
     try:
-        if not svc.storage.ping():
-            raise RuntimeError("database unavailable")
-        healthy, components = _mcp_components(svc.storage)
+        db_ok = bool(svc.storage.ping())
     except Exception:  # noqa: BLE001 - a probe must never raise
+        db_ok = False
+    if not db_ok:
         return (
             jsonify(
                 {
                     "status": "unavailable",
                     "enabled": True,
-                    "components": {"database": {"status": "unknown"}},
+                    "components": {"database": {"status": "down"}},
                 }
             ),
             503,
         )
+    healthy, components = _mcp_components(svc.storage)
 
     return (
         jsonify(

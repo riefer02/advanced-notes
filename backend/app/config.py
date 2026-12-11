@@ -429,6 +429,14 @@ class Config:
         return int(os.getenv("MCP_REQUESTS_PER_BURST", "16"))
 
     @classmethod
+    def mcp_global_requests_per_second(cls) -> float:
+        return float(os.getenv("MCP_GLOBAL_REQUESTS_PER_SECOND", "20"))
+
+    @classmethod
+    def mcp_global_requests_per_burst(cls) -> int:
+        return int(os.getenv("MCP_GLOBAL_REQUESTS_PER_BURST", "40"))
+
+    @classmethod
     def mcp_resource_url(cls) -> str:
         return os.environ["MCP_RESOURCE_URL"]
 
