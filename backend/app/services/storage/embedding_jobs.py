@@ -5,13 +5,13 @@ from datetime import datetime, timedelta
 from typing import Literal
 from uuid import uuid4
 
-from sqlalchemy import select, tuple_, update
+from sqlalchemy import func, select, tuple_, update
 from sqlalchemy.orm import Session
 
 from ...database import Note, NoteEmbeddingJob
 from ...lib.clock import utc_now
 from ...lib.note_text import build_note_embedding_text, content_hash
-from .engine import _deserialize_tags, insert_for_session
+from .engine import _coerce_datetime, _deserialize_tags, insert_for_session
 from .mcp import lock_mcp_account
 
 _LEASE = timedelta(minutes=2)
@@ -118,3 +118,44 @@ class NoteEmbeddingJobStorageMixin:
                 return "exhausted"
             job.available_at = now + timedelta(seconds=2**job.attempts * 5)
             return "retry_scheduled"
+
+    def get_note_embedding_backlog(self) -> dict:
+        """Queue depth and the age of the oldest due job.
+
+        ``pending`` includes retries scheduled for the future; the age only
+        tracks work that is due now, so a normal backoff does not look stale.
+        """
+        now = utc_now()
+        with self._session_scope() as session:
+            pending = int(
+                session.query(func.count())
+                .select_from(NoteEmbeddingJob)
+                .filter(NoteEmbeddingJob.failed_at.is_(None))
+                .scalar()
+                or 0
+            )
+            exhausted = int(
+                session.query(func.count())
+                .select_from(NoteEmbeddingJob)
+                .filter(NoteEmbeddingJob.failed_at.is_not(None))
+                .scalar()
+                or 0
+            )
+            oldest = (
+                session.query(func.min(NoteEmbeddingJob.available_at))
+                .filter(
+                    NoteEmbeddingJob.failed_at.is_(None),
+                    NoteEmbeddingJob.available_at <= now,
+                )
+                .scalar()
+            )
+        oldest_dt = _coerce_datetime(oldest)
+        oldest_age = None
+        if oldest_dt is not None:
+            oldest_age = max(0, int((now - oldest_dt).total_seconds()))
+        return {
+            "pending": pending,
+            "exhausted": exhausted,
+            "oldest_pending_at": oldest_dt.isoformat() if oldest_dt else None,
+            "oldest_pending_age_seconds": oldest_age,
+        }

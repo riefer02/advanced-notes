@@ -75,8 +75,9 @@ def database(tmp_path):
 
 
 @pytest.fixture
-def gateway(database):
+def gateway(database, request):
     storage, database_url, alice, bob = database
+    overrides = getattr(request, "param", None) or {}
 
     def save(user_id, title, content="body"):
         return storage.save_note(
@@ -108,6 +109,7 @@ def gateway(database):
                 "https://chisos.example.test",
                 allowed_origins=(ORIGIN,),
                 max_body_bytes=2048,
+                **overrides,
             ),
             database_url=database_url,
             cursor_signing_key="test-only-cursor-signing-key".ljust(32, "-"),
@@ -184,6 +186,38 @@ def call(gateway, name, arguments=None, **kwargs):
 def structured(response):
     assert response.status_code == 200, response.text
     return response.json()["result"]["structuredContent"]
+
+
+@pytest.mark.parametrize(
+    "gateway",
+    [{"requests_per_second": 0.01, "requests_per_burst": 1}],
+    indirect=True,
+)
+def test_rate_limit_is_per_subject(gateway):
+    """A burst is spent per account, and a second account keeps its own budget."""
+    assert rpc(gateway, "tools/list", token="alice").status_code == 200
+
+    limited = rpc(gateway, "tools/list", token="alice")
+    assert limited.status_code == 429
+    assert limited.headers["Retry-After"].isdigit()
+    assert limited.headers["Cache-Control"] == "no-store"
+    assert limited.json() == {"error": "rate_limited"}
+
+    assert rpc(gateway, "tools/list", token="bob").status_code == 200
+
+
+@pytest.mark.parametrize(
+    "gateway",
+    [{"global_requests_per_second": 0.01, "global_requests_per_burst": 1}],
+    indirect=True,
+)
+def test_global_rate_limit_covers_unauthenticated(gateway):
+    """The process-wide bucket protects traffic that never reaches a subject."""
+    assert rpc(gateway, "tools/list", token=None).status_code == 401
+
+    limited = rpc(gateway, "tools/list", token=None)
+    assert limited.status_code == 429
+    assert limited.json() == {"error": "rate_limited"}
 
 
 @pytest.mark.parametrize("version", [MODERN, LEGACY])

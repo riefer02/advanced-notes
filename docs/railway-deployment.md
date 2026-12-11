@@ -295,6 +295,12 @@ The pilot configuration exposes read tools until writes are enabled.
    replicas and deployments for the full seven-day replay window. Verify
    `/readyz` and smoke-test the tools with the restricted role. OAuth
    clients need each applicable scope explicitly granted in Clerk.
+   Per-account request limits default to `MCP_REQUESTS_PER_SECOND=8` with a
+   burst of `MCP_REQUESTS_PER_BURST=16` per verified subject. A process-wide
+   pre-authentication budget (`MCP_GLOBAL_REQUESTS_PER_SECOND=20`,
+   `MCP_GLOBAL_REQUESTS_PER_BURST=40`) covers unauthenticated traffic, and
+   the standalone pilot wrapper adds its own tighter budget. Both are per
+   process; multiple replicas still need an edge limit.
 5. Deploy `mcp-web-api` from the same artifact and generate a Railway HTTP
    domain on port 8080. Check `/api/health/ready`, then enable
    `MCP_TOKEN_ISSUANCE_ENABLED=1`. Run the frontend locally on
@@ -390,6 +396,10 @@ in the deployment environment or the local maintainer workspace.
    account cannot mint or access MCP. Rehearse the write kill switch and
    verify revocation. Watch gateway errors and the age of queued embedding
    jobs during the pilot.
+4. Add `https://<backend-domain>/api/health/mcp` to the external uptime
+   monitor and confirm the first `note-embedding-worker` heartbeat after the
+   private worker starts. The probe alerts on a stale worker, an aging
+   embedding queue, an exhausted job, or a growing revocation backlog.
 
 ---
 
@@ -528,6 +538,36 @@ git push
 
 - Railway handles SSL/TLS automatically
 - DNS propagation takes 5-60 minutes
+
+### MCP pilot health
+
+The authenticated web API exposes an unauthenticated probe for the MCP pilot:
+
+```
+GET https://<backend-domain>/api/health/mcp
+```
+
+It returns `200` while the private embedding worker heartbeat, the embedding
+queue, and the revocation-audit backlog are within bounds, and `503` otherwise.
+Add it to the external uptime monitor with the same alerting policy as
+`/api/health/ready`. Only enable this probe where the private embedding worker
+runs; without it, the missing heartbeat keeps the probe at `503`. The public
+gateway's `/readyz` remains a separate check for the gateway process and
+database schema; the per-subject request budgets are per process, so multiple
+replicas still need an edge limit.
+
+Thresholds are environment variables on the API service:
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `OPS_MCP_EMBEDDING_WORKER_STALE_SECONDS` | `180` | Heartbeat age before the worker is stale |
+| `OPS_MCP_EMBEDDING_BACKLOG_SECONDS` | `300` | Oldest due embedding job age before the queue is stale |
+| `OPS_MCP_REVOCATION_BACKLOG_COUNT` | `50` | Pending revocation-audit rows before alerting |
+| `OPS_MCP_REVOCATION_BACKLOG_SECONDS` | `900` | Oldest pending revocation-audit age before alerting |
+
+The daily operations digest also reports these three signals and sends when any
+crosses its threshold. The worker writes its `note-embedding-worker` heartbeat
+every minute while running.
 
 ---
 

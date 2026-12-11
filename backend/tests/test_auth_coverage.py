@@ -17,6 +17,7 @@ import pytest
 PUBLIC_ENDPOINTS: dict[str, str] = {
     "api.health.health": "liveness probe, no data",
     "api.health.readiness": "readiness probe; exposes counts only (see docstring)",
+    "api.health.mcp_readiness": "MCP probe for an external monitor; counts and ages only",
     "api.reports.report_problem": "public bug report; rate-limited, validated body",
     "api.webhooks.sns_webhook": "verified by AWS SNS X.509 signature, not a user session",
 }

@@ -325,9 +325,17 @@ def _configured_email(app, monkeypatch) -> EmailService:
 
 
 def test_ops_digest_is_skipped_on_a_quiet_day(app, monkeypatch):
+    monkeypatch.delenv("MCP_RESOURCE_URL", raising=False)
     email = _configured_email(app, monkeypatch)
 
     assert email.maybe_enqueue_ops_digest() is False
+
+
+def test_ops_digest_reports_a_missing_mcp_worker(app, monkeypatch):
+    email = _configured_email(app, monkeypatch)
+    monkeypatch.setenv("MCP_RESOURCE_URL", "https://mcp.example.test/mcp")
+
+    assert email.maybe_enqueue_ops_digest() is True
 
 
 def test_ops_digest_reports_recent_errors(app, monkeypatch):

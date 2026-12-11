@@ -41,6 +41,7 @@ def ops_summary():
     reports_24h = svc.storage.count_problem_reports_since(since_24h) if db_ok else 0
     open_reports = svc.storage.count_problem_reports(status="new") if db_ok else 0
     mcp_audit = None
+    mcp_embedding = None
     if db_ok:
         pending, oldest = svc.storage.get_mcp_revocation_backlog()
         mcp_audit = {
@@ -50,6 +51,19 @@ def ops_summary():
                 if oldest is not None
                 else None
             ),
+        }
+        embedding_seen = svc.storage.get_heartbeat("note-embedding-worker")
+        mcp_embedding = {
+            "worker": {
+                "last_seen_at": embedding_seen.isoformat() if embedding_seen else None,
+                "age_seconds": (
+                    max(0, int((utc_now() - embedding_seen).total_seconds()))
+                    if embedding_seen is not None
+                    else None
+                ),
+                "stale_after_seconds": Config.OPS_MCP_EMBEDDING_WORKER_STALE_SECONDS,
+            },
+            "backlog": svc.storage.get_note_embedding_backlog(),
         }
 
     heartbeat_age = None
@@ -69,6 +83,7 @@ def ops_summary():
             },
             "outbox": outbox,
             "mcp_audit": mcp_audit,
+            "mcp_embedding": mcp_embedding,
             "worker": {
                 "last_seen_at": heartbeat.isoformat() if heartbeat else None,
                 "age_seconds": heartbeat_age,
