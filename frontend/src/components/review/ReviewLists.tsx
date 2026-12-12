@@ -37,7 +37,11 @@ export function DigestList(props: {
       {props.digests.map((d) => {
         const parsed = normalizeDigest(parseDigestContent(d.content))
         const title = digestTitle(d)
-        const themes = parsed?.themes?.map(flattenMarkdown).filter(Boolean).slice(0, 3) ?? []
+        const themes =
+          parsed?.themes
+            ?.map(flattenMarkdown)
+            .filter((theme) => theme.length > 0 && theme.length <= 32)
+            .slice(0, 3) ?? []
 
         return (
           <button
