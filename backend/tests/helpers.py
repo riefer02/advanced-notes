@@ -73,7 +73,6 @@ class FakeCategorizer:
 
 class FakeSummarizer:
     """Fake that returns canned summaries.  Supports return_usage=True."""
-
     def summarize(self, notes_content, return_usage=False):  # noqa: ANN001
         class _DigestResult:
             summary = "Test summary of notes"
@@ -112,6 +111,44 @@ class FakeSummarizer:
         if return_usage:
             return _SummarizationResult()
         return _DigestResult()
+
+
+class FakeReviewer:
+    """Fake review service that returns a fixed, cited review."""
+
+    def __init__(self) -> None:
+        self.calls: list[dict] = []
+
+    def generate(self, *, start, end, sources, previous_sources=None, return_usage=False):  # noqa: ANN001
+        from app.services.openai_provider import TokenUsage
+        from app.services.review_service import ReviewGeneration, ReviewResult
+
+        self.calls.append(
+            {
+                "start": start,
+                "end": end,
+                "sources": list(sources),
+                "previous_sources": list(previous_sources or []),
+            }
+        )
+        cited = [source.source_id for source in sources[:1]]
+        review = ReviewResult(
+            headline="A steady week.",
+            summary="You captured a few things this week.",
+            themes=["steady capture"],
+            changes=[],
+            open_loops=[],
+            suggestions=["Keep capturing."],
+            cited_source_ids=cited,
+        )
+        if return_usage:
+            return ReviewGeneration(
+                review=review,
+                usage=TokenUsage(prompt_tokens=100, completion_tokens=50, total_tokens=150),
+                model="test-model",
+                latency_ms=10.0,
+            )
+        return review
 
 
 class FakeEmbeddings(EmbeddingUsageFake):
@@ -294,6 +331,7 @@ def make_app(
     vinyl_extractor=None,
     usage_tracking=None,
     email=None,
+    reviewer=None,
 ):
     """Create a test Flask app with fake services.
 
@@ -329,6 +367,7 @@ def make_app(
         vinyl_extractor=vinyl_extractor or FakeVinylExtractor(),
         usage_tracking=usage_tracking or FakeUsageTracking(),
         email=email or FakeEmailService(),
+        reviewer=reviewer or FakeReviewer(),
     )
 
     flask_app = create_app(testing=True, services=services)

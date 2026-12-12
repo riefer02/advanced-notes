@@ -89,7 +89,7 @@ export function AppHeader({
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={onOpenAsk}>Ask Notes</DropdownMenuItem>
             <DropdownMenuItem asChild>
-              <Link to="/summaries">Create Summary</Link>
+              <Link to="/review">Generate Review</Link>
             </DropdownMenuItem>
             <DropdownMenuItem asChild>
               <Link to="/meals">Log a Meal</Link>

@@ -364,3 +364,13 @@ export function useGenerateSummary() {
     },
   })
 }
+
+export function useGenerateReview() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (period: api.ReviewPeriod) => api.generateReview(period),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.digestsPrefix })
+    },
+  })
+}

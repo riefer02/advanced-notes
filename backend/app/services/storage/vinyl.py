@@ -15,7 +15,7 @@ from ...lib.clock import utc_now
 from ...models import VinylImage as VinylImageDTO
 from ...models import VinylRecord as VinylRecordDTO
 from ...models import VinylTrack as VinylTrackDTO
-from .engine import _deserialize_tags, _serialize_tags
+from .engine import _coerce_datetime, _deserialize_tags, _serialize_tags
 
 # Scalar fields a patch may set; `genre` is persisted as a serialized list.
 _VINYL_SCALAR_FIELDS: dict[str, object] = {
@@ -227,11 +227,20 @@ class VinylStorageMixin:
         sort_by: str = "created_at",
         limit: int = 50,
         offset: int = 0,
+        start_date: str | None = None,
+        end_date: str | None = None,
     ) -> list[VinylRecordDTO]:
         with self._session_scope() as session:
             query = session.query(VinylRecordORM).filter(
                 VinylRecordORM.user_id == user_id
             )
+
+            start_dt = _coerce_datetime(start_date)
+            end_dt = _coerce_datetime(end_date)
+            if start_dt is not None:
+                query = query.filter(VinylRecordORM.created_at >= start_dt)
+            if end_dt is not None:
+                query = query.filter(VinylRecordORM.created_at <= end_dt)
 
             if genre:
                 if self.dialect == "postgresql":

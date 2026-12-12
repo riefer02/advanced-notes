@@ -87,6 +87,27 @@ class RetrievedSource(BaseModel):
     content_excerpt: str
 
 
+def format_source_blocks(sources: list[RetrievedSource]) -> str:
+    """Render sources in the one shape every model prompt expects."""
+    blocks = []
+    for source in sources:
+        blocks.append(
+            "\n".join(
+                [
+                    f"SOURCE_ID: {source.source_id}",
+                    f"KIND: {source.kind}",
+                    f"TITLE: {source.title}",
+                    f"UPDATED_AT: {source.updated_at}",
+                    f"TAGS: {', '.join(source.tags)}",
+                    f"SCORE: {source.score:.3f}",
+                    "CONTENT_EXCERPT:",
+                    source.content_excerpt,
+                ]
+            )
+        )
+    return "\n\n---\n\n".join(blocks) if blocks else "(no sources)"
+
+
 class AskService:
     def __init__(
         self,
@@ -129,23 +150,6 @@ class AskService:
             raise
 
     def _build_prompt(self, question: str, plan: QueryPlan, sources: list[RetrievedSource]) -> str:
-        source_blocks = []
-        for source in sources:
-            source_blocks.append(
-                "\n".join(
-                    [
-                        f"SOURCE_ID: {source.source_id}",
-                        f"KIND: {source.kind}",
-                        f"TITLE: {source.title}",
-                        f"UPDATED_AT: {source.updated_at}",
-                        f"TAGS: {', '.join(source.tags)}",
-                        f"SCORE: {source.score:.3f}",
-                        "CONTENT_EXCERPT:",
-                        source.content_excerpt,
-                    ]
-                )
-            )
-
-        sources_text = "\n\n---\n\n".join(source_blocks) if source_blocks else "(no sources)"
+        sources_text = format_source_blocks(sources)
 
         return f"""USER QUESTION:\n\"\"\"{question}\"\"\"\n\nQUERY PLAN (for context):\n{plan.model_dump_json()}\n\nRETRIEVED SOURCES:\n\"\"\"\n{sources_text}\n\"\"\"\n\nTASK:\n1) Answer the question using only the retrieved sources.\n2) Write a clear markdown response.\n3) Cite each claim inline, immediately after the sentence it supports, using an exact SOURCE_ID marker: [[note:<id>]], [[meal:<id>]], or [[vinyl:<id>]].\n4) Also list every SOURCE_ID you used in cited_source_ids. Do not add a separate \"Sources\" section; the app renders the source list itself.\n5) If you cannot answer, explain what is missing.\n"""

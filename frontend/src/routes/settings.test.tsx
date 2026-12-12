@@ -70,6 +70,9 @@ vi.mock('@tanstack/react-router', () => ({
     useSearch: () => searchState.current,
   }),
   useNavigate: () => navigate,
+  Link: ({ to, children }: { to: string; children: React.ReactNode }) => (
+    <a href={to}>{children}</a>
+  ),
 }))
 
 // Import after mocks — Route.component is the SettingsPage function

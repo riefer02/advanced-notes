@@ -175,6 +175,34 @@ export interface DigestResult {
   digest_id: string
 }
 
+export type ReviewPeriod = 'week' | 'month'
+
+export interface ReviewSource {
+  source_id: string
+  kind: 'note' | 'meal' | 'vinyl' | string
+  title: string
+  updated_at: string
+  date?: string | null
+  tags?: string[]
+  snippet?: string
+  score?: number
+}
+
+export interface ReviewResult {
+  headline: string
+  summary: string
+  themes: string[]
+  changes: string[]
+  open_loops: string[]
+  suggestions: string[]
+  cited_source_ids: string[]
+  digest_id: string | null
+  period: ReviewPeriod
+  start: string
+  end: string
+  sources: ReviewSource[]
+}
+
 export interface DigestHistoryItem {
   id: string
   user_id: string
@@ -354,6 +382,16 @@ export async function fetchNotesByTag(tag: string, limit = 50): Promise<Note[]> 
 
 export async function generateSummary(): Promise<DigestResult> {
   return apiRequest<DigestResult>('POST', '/api/summarize')
+}
+
+export async function generateReview(
+  period: ReviewPeriod,
+  endDate?: string
+): Promise<ReviewResult> {
+  return apiRequest<ReviewResult>('POST', '/api/reviews', {
+    body: { period, ...(endDate ? { end_date: endDate } : {}) },
+    timeoutMs: 180_000,
+  })
 }
 
 export async function askNotes(

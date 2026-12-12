@@ -19,6 +19,7 @@ import { Route as LibraryRouteImport } from './routes/library'
 import { Route as MealsRouteImport } from './routes/meals'
 import { Route as NotesRouteImport } from './routes/notes'
 import { Route as PrivacyRouteImport } from './routes/privacy'
+import { Route as ReviewRouteImport } from './routes/review'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SummariesRouteImport } from './routes/summaries'
 import { Route as TermsRouteImport } from './routes/terms'
@@ -77,6 +78,11 @@ const PrivacyRoute = PrivacyRouteImport.update({
   path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ReviewRoute = ReviewRouteImport.update({
+  id: '/review',
+  path: '/review',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SettingsRoute = SettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
@@ -124,6 +130,7 @@ export interface FileRoutesByFullPath {
   '/meals': typeof MealsRoute
   '/notes': typeof NotesRoute
   '/privacy': typeof PrivacyRoute
+  '/review': typeof ReviewRoute
   '/settings': typeof SettingsRoute
   '/summaries': typeof SummariesRoute
   '/terms': typeof TermsRoute
@@ -143,6 +150,7 @@ export interface FileRoutesByTo {
   '/meals': typeof MealsRoute
   '/notes': typeof NotesRoute
   '/privacy': typeof PrivacyRoute
+  '/review': typeof ReviewRoute
   '/settings': typeof SettingsRoute
   '/summaries': typeof SummariesRoute
   '/terms': typeof TermsRoute
@@ -163,6 +171,7 @@ export interface FileRoutesById {
   '/meals': typeof MealsRoute
   '/notes': typeof NotesRoute
   '/privacy': typeof PrivacyRoute
+  '/review': typeof ReviewRoute
   '/settings': typeof SettingsRoute
   '/summaries': typeof SummariesRoute
   '/terms': typeof TermsRoute
@@ -184,6 +193,7 @@ export interface FileRouteTypes {
     | '/meals'
     | '/notes'
     | '/privacy'
+    | '/review'
     | '/settings'
     | '/summaries'
     | '/terms'
@@ -203,6 +213,7 @@ export interface FileRouteTypes {
     | '/meals'
     | '/notes'
     | '/privacy'
+    | '/review'
     | '/settings'
     | '/summaries'
     | '/terms'
@@ -222,6 +233,7 @@ export interface FileRouteTypes {
     | '/meals'
     | '/notes'
     | '/privacy'
+    | '/review'
     | '/settings'
     | '/summaries'
     | '/terms'
@@ -242,6 +254,7 @@ export interface RootRouteChildren {
   MealsRoute: typeof MealsRoute
   NotesRoute: typeof NotesRoute
   PrivacyRoute: typeof PrivacyRoute
+  ReviewRoute: typeof ReviewRoute
   SettingsRoute: typeof SettingsRoute
   SummariesRoute: typeof SummariesRoute
   TermsRoute: typeof TermsRoute
@@ -323,6 +336,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/review': {
+      id: '/review'
+      path: '/review'
+      fullPath: '/review'
+      preLoaderRoute: typeof ReviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings': {
       id: '/settings'
       path: '/settings'
@@ -386,6 +406,7 @@ const rootRouteChildren: RootRouteChildren = {
   MealsRoute: MealsRoute,
   NotesRoute: NotesRoute,
   PrivacyRoute: PrivacyRoute,
+  ReviewRoute: ReviewRoute,
   SettingsRoute: SettingsRoute,
   SummariesRoute: SummariesRoute,
   TermsRoute: TermsRoute,

@@ -18,6 +18,7 @@ from .email_service import EmailService
 from .embeddings import EmbeddingsService
 from .meal_extractor import MealExtractorService
 from .query_planner import QueryPlanner
+from .review_service import ReviewService
 from .storage import NoteStorage
 from .summarizer import AISummarizerService
 from .usage_tracking import UsageTrackingService
@@ -36,6 +37,7 @@ class Services:
     vinyl_extractor: VinylExtractorService
     usage_tracking: UsageTrackingService
     email: EmailService
+    reviewer: ReviewService | None = None
 
 
 def create_services(*, database_url: str | None = None) -> Services:
@@ -58,6 +60,7 @@ def create_services(*, database_url: str | None = None) -> Services:
         vinyl_extractor=VinylExtractorService(),
         usage_tracking=UsageTrackingService(),
         email=EmailService(storage=storage),
+        reviewer=ReviewService(),
     )
 
 
