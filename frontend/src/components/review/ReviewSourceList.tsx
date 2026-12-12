@@ -40,7 +40,9 @@ export function ReviewSourceList({
               <div className="min-w-0">
                 <div className="text-ink truncate text-13 font-medium">{source.title}</div>
                 <div className="text-ink-subtle mt-0.5 text-2xs">
-                  {source.kind}
+                  {source.kind === 'vinyl'
+                    ? 'Record'
+                    : source.kind.charAt(0).toUpperCase() + source.kind.slice(1)}
                   {source.date || source.updated_at
                     ? ` · ${source.date ?? source.updated_at?.slice(0, 10)}`
                     : ''}
