@@ -240,6 +240,7 @@ def test_sanitize_review_drops_unknown_and_previous_citations() -> None:
     assert "note:drop" not in cleaned.summary
     assert "note:drop" not in " ".join(cleaned.themes)
     assert "note:keep" in cleaned.summary
+    assert "note:keep" not in cleaned.headline
     assert cleaned.cited_source_ids == ["note:keep"]
 
 

@@ -29,6 +29,7 @@ describe('review helpers', () => {
     const review = normalizeDigest(parsed)
 
     expect(review).toMatchObject({
+      kind: 'review',
       headline: 'A steady week.',
       themes: ['movement'],
       changes: ['More walks'],
@@ -40,12 +41,14 @@ describe('review helpers', () => {
 
   it('keeps legacy digests readable', () => {
     const review = normalizeDigest({
-      summary: 'You captured three things.',
+      summary: 'Summary\n\nIn recent notes, you captured three things.',
       key_themes: ['work'],
       action_items: ['Follow up'],
     })
 
-    expect(review?.headline).toBe('You captured three things.')
+    expect(review?.kind).toBe('legacy')
+    expect(review?.headline).toBe('In recent notes, you captured three things.')
+    expect(review?.summary).not.toMatch(/^Summary/)
     expect(review?.themes).toEqual(['work'])
     expect(review?.suggestions).toEqual(['Follow up'])
   })

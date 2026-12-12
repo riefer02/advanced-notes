@@ -23,11 +23,13 @@ export interface DigestContent {
     changes?: string[]
     open_loops?: string[]
     suggestions?: string[]
+    cited_source_ids?: string[]
   }
   sources?: ReviewSource[]
 }
 
 export interface NormalizedReview {
+  kind: 'review' | 'legacy'
   headline: string
   summary: string
   themes: string[]
@@ -35,6 +37,7 @@ export interface NormalizedReview {
   openLoops: string[]
   suggestions: string[]
   sources: ReviewSource[]
+  citedSourceIds: string[]
   period?: 'week' | 'month'
   start?: string
   end?: string
@@ -43,28 +46,42 @@ export interface NormalizedReview {
 export function normalizeDigest(parsed: DigestContent | null): NormalizedReview | null {
   if (!parsed) return null
   if (parsed.review) {
+    const headline =
+      flattenMarkdown(parsed.review.headline ?? '') ||
+      firstSentence(parsed.review.summary ?? '') ||
+      'Review'
     return {
-      headline: parsed.review.headline ?? firstSentence(parsed.review.summary ?? '') ?? 'Review',
+      kind: 'review',
+      headline,
       summary: parsed.review.summary ?? '',
       themes: parsed.review.themes ?? [],
       changes: parsed.review.changes ?? [],
       openLoops: parsed.review.open_loops ?? [],
       suggestions: parsed.review.suggestions ?? [],
       sources: parsed.sources ?? [],
+      citedSourceIds: parsed.review.cited_source_ids ?? [],
       period: parsed.period,
       start: parsed.start,
       end: parsed.end,
     }
   }
+  const summary = stripLeadingSummary(parsed.summary ?? '')
   return {
-    headline: parsed.summary ? firstSentence(parsed.summary) : 'Summary',
-    summary: parsed.summary ?? '',
+    kind: 'legacy',
+    headline: summary ? firstSentence(summary) : 'Summary',
+    summary,
     themes: parsed.key_themes ?? [],
     changes: [],
     openLoops: [],
     suggestions: parsed.action_items ?? [],
     sources: parsed.sources ?? [],
+    citedSourceIds: [],
   }
+}
+
+/** Old digests begin with a "Summary" heading; it duplicates the row label. */
+function stripLeadingSummary(text: string): string {
+  return text.replace(/^\s*#*\s*Summary\s*[:.-]?\s*/i, '').trim()
 }
 
 export function parseDigestContent(content: string): DigestContent | null {

@@ -2,7 +2,7 @@ import { ChevronRight } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { formatDateTime } from '../../lib/format'
-import { digestTitle, normalizeDigest, parseDigestContent } from '../../lib/review'
+import { digestTitle, flattenMarkdown, normalizeDigest, parseDigestContent } from '../../lib/review'
 import type { AskHistoryItem, DigestHistoryItem } from '../../lib/api'
 
 export function DigestList(props: {
@@ -37,7 +37,7 @@ export function DigestList(props: {
       {props.digests.map((d) => {
         const parsed = normalizeDigest(parseDigestContent(d.content))
         const title = digestTitle(d)
-        const themes = parsed?.themes?.filter(Boolean).slice(0, 3) ?? []
+        const themes = parsed?.themes?.map(flattenMarkdown).filter(Boolean).slice(0, 3) ?? []
 
         return (
           <button
@@ -49,7 +49,10 @@ export function DigestList(props: {
               <div className="min-w-0">
                 <div className="text-ink line-clamp-1 text-13 font-medium">{title}</div>
                 <div className="text-ink-subtle mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-2xs">
-                  <span>{formatDateTime(d.created_at)}</span>
+                  <span>
+                    {parsed?.kind === 'legacy' ? 'Summary · ' : ''}
+                    {formatDateTime(d.created_at)}
+                  </span>
                   {themes.map((theme) => (
                     <span key={theme}>#{theme}</span>
                   ))}

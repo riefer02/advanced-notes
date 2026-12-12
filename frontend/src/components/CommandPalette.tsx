@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import {
   Disc3,
-  FileText,
+  Sparkles,
   MessageCircle,
   MessageSquare,
   Mic,
@@ -37,7 +37,7 @@ const QUICK_ACTIONS = [
   { label: 'Write a Note', action: 'write' as const, icon: PenLine },
   { label: 'Record a Note', to: '/notes' as const, icon: Mic },
   { label: 'Ask Notes', action: 'ask' as const, icon: MessageSquare },
-  { label: 'Generate Review', to: '/review' as const, icon: FileText },
+  { label: 'Generate Review', to: '/review' as const, icon: Sparkles },
   { label: 'Log a Meal', to: '/meals' as const, icon: UtensilsCrossed },
   { label: 'Browse Vinyl', to: '/vinyl' as const, icon: Disc3 },
   { label: 'Send Feedback', to: '/feedback' as const, icon: MessageCircle },
