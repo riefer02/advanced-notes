@@ -231,9 +231,9 @@ function DashboardPage() {
                 Ask notes
               </Button>
               <Button variant="ghost" size="sm" asChild>
-                <Link to="/summaries">
-                  <FileText className="size-4" />
-                  Summarize
+                <Link to="/review">
+                  <Sparkles className="size-4" />
+                  Review
                 </Link>
               </Button>
             </div>

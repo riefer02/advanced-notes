@@ -28,7 +28,7 @@ export const Route = createFileRoute('/friends')({
 type Tab = 'friends' | 'shares'
 
 const TABS = [
-  { id: 'friends', label: 'Friends' },
+  { id: 'friends', label: 'People' },
   { id: 'shares', label: 'Sharing' },
 ]
 
@@ -55,7 +55,7 @@ function FriendsPage() {
       <div className="flex-1 overflow-y-auto">
         <div className="mx-auto max-w-3xl px-5 py-6 sm:px-8">
           <PageHeader
-            title="Friends & Sharing"
+            title="Shared spaces"
             description="People you share with, and what they can see."
             className="mb-5"
           />

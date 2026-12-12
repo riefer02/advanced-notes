@@ -15,7 +15,7 @@ from ...lib.clock import utc_now
 from ...models import VinylImage as VinylImageDTO
 from ...models import VinylRecord as VinylRecordDTO
 from ...models import VinylTrack as VinylTrackDTO
-from .engine import _deserialize_tags, _serialize_tags
+from .engine import _coerce_datetime, _deserialize_tags, _serialize_tags
 
 # Scalar fields a patch may set; `genre` is persisted as a serialized list.
 _VINYL_SCALAR_FIELDS: dict[str, object] = {
@@ -216,6 +216,46 @@ class VinylStorageMixin:
 
             return _vinyl_record_to_dto(record, tracks, images)
 
+    def get_vinyl_records_by_ids(
+        self, user_id: str, record_ids: list[str]
+    ) -> list[VinylRecordDTO]:
+        """Batch fetch record DTOs for semantic hits, one query per table."""
+        ids = [record_id for record_id in record_ids if record_id]
+        if not ids:
+            return []
+        with self._session_scope() as session:
+            records = (
+                session.query(VinylRecordORM)
+                .filter(VinylRecordORM.user_id == user_id, VinylRecordORM.id.in_(ids))
+                .all()
+            )
+            tracks = (
+                session.query(VinylTrackORM)
+                .filter(VinylTrackORM.vinyl_record_id.in_(ids))
+                .order_by(VinylTrackORM.side, VinylTrackORM.position)
+                .all()
+            )
+            images = (
+                session.query(VinylImageORM)
+                .filter(VinylImageORM.vinyl_record_id.in_(ids))
+                .order_by(VinylImageORM.created_at)
+                .all()
+            )
+            tracks_by_record: dict[str, list[VinylTrackORM]] = {}
+            for track in tracks:
+                tracks_by_record.setdefault(track.vinyl_record_id, []).append(track)
+            images_by_record: dict[str, list[VinylImageORM]] = {}
+            for image in images:
+                images_by_record.setdefault(image.vinyl_record_id, []).append(image)
+            return [
+                _vinyl_record_to_dto(
+                    record,
+                    tracks_by_record.get(record.id, []),
+                    images_by_record.get(record.id, []),
+                )
+                for record in records
+            ]
+
     def list_vinyl_records(
         self,
         user_id: str,
@@ -227,11 +267,22 @@ class VinylStorageMixin:
         sort_by: str = "created_at",
         limit: int = 50,
         offset: int = 0,
+        start_date: str | None = None,
+        end_date: str | None = None,
     ) -> list[VinylRecordDTO]:
         with self._session_scope() as session:
             query = session.query(VinylRecordORM).filter(
                 VinylRecordORM.user_id == user_id
             )
+
+            start_dt = _coerce_datetime(start_date)
+            end_dt = _coerce_datetime(end_date)
+            if end_dt is not None and end_date and len(end_date) == 10:
+                end_dt = end_dt.replace(hour=23, minute=59, second=59, microsecond=999999)
+            if start_dt is not None:
+                query = query.filter(VinylRecordORM.created_at >= start_dt)
+            if end_dt is not None:
+                query = query.filter(VinylRecordORM.created_at <= end_dt)
 
             if genre:
                 if self.dialect == "postgresql":

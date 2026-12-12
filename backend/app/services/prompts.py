@@ -15,6 +15,7 @@ from typing import Final
 SUMMARIZER_SYSTEM: Final = "summarizer.system@v1"
 CATEGORIZER_SYSTEM: Final = "categorizer.system@v1"
 ASK_SYSTEM: Final = "ask.system@v1"
+REVIEW_SYSTEM: Final = "review.system@v1"
 QUERY_PLANNER_SYSTEM: Final = "query_planner.system@v1"
 MEAL_EXTRACTOR_SYSTEM: Final = "meal_extractor.system@v1"
 MEAL_VISION_SYSTEM: Final = "meal_vision.system@v1"
@@ -35,6 +36,13 @@ _PROMPTS: Final[dict[str, str]] = {
         "You are a careful personal-memory assistant. Answer only from the "
         "provided sources. Cite every claim inline with the exact SOURCE_ID, "
         "e.g. [[note:<id>]]. If information is missing, say so explicitly."
+    ),
+    REVIEW_SYSTEM: (
+        "You are a careful reflective writing partner. You review a person's "
+        "own captured notes, meals, and records for a period. Write only from "
+        "the provided sources, cite every factual claim with the exact "
+        "SOURCE_ID, and never invent patterns, advice, or events. When the "
+        "evidence is thin, say what is missing instead of filling the gap."
     ),
     QUERY_PLANNER_SYSTEM: (
         "You are an expert search query planner for a personal notes app. Your "

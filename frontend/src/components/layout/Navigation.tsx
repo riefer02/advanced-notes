@@ -13,6 +13,14 @@ function getIsActive(pathname: string, to: string) {
       pathname.startsWith('/vinyl')
     )
   }
+  if (to === '/settings') {
+    return (
+      pathname === '/settings' ||
+      pathname.startsWith('/settings/') ||
+      pathname.startsWith('/friends') ||
+      pathname.startsWith('/feedback')
+    )
+  }
   return pathname === to || pathname.startsWith(`${to}/`)
 }
 
@@ -66,7 +74,7 @@ export function DesktopSidebar({
                 >
                   <item.icon className="size-4.5 shrink-0" />
                   <span>{item.label}</span>
-                  {item.to === '/friends' && pendingCount > 0 && (
+                  {item.to === '/settings' && pendingCount > 0 && (
                     <span className="bg-destructive text-background ml-auto inline-flex size-5 items-center justify-center rounded-full text-2xs font-semibold">
                       {pendingCount}
                     </span>
@@ -211,7 +219,7 @@ export function MobileDrawer({
                     >
                       <item.icon className="size-4.5 shrink-0" />
                       <span>{item.label}</span>
-                      {item.to === '/friends' && pendingCount > 0 && (
+                      {item.to === '/settings' && pendingCount > 0 && (
                         <span className="bg-destructive text-background ml-auto inline-flex size-5 items-center justify-center rounded-full text-2xs font-semibold">
                           {pendingCount}
                         </span>

@@ -7,6 +7,8 @@ from ..services.ask_retrieval import AskRetrievalService
 from ..services.ask_service import extract_inline_citation_ids
 from ..services.container import get_services
 from ..services.resilience import require_external
+from ..services.review_runner import ReviewRunner, build_review_window
+from ..services.review_service import ReviewService
 from ._helpers import (
     _maybe_send_cost_alert,
     api_error,
@@ -18,12 +20,20 @@ from ._helpers import (
 
 bp = Blueprint("ask", __name__)
 
+_SOURCE_PAYLOAD_EXCLUDE = {"content_excerpt"}
+
+
+def _source_payload(source) -> dict:  # noqa: ANN001
+    """Public source shape: enough to render a citation, not the note body."""
+    return source.model_dump(exclude=_SOURCE_PAYLOAD_EXCLUDE)
+
+
 
 @bp.post("/ask")
 @require_auth
 @require_quota("ai_calls", reserve_as="chat")
 def ask_notes():
-    """Ask a natural-language question about your notes."""
+    """Ask a natural-language question about your notes, meals, and records."""
     user_id = g.user_id
     svc = get_services()
     data = json_object(required=False)
@@ -127,6 +137,83 @@ def ask_notes():
                 "embedding_model": svc.embeddings.model,
             }
         return jsonify(response)
+    except Exception as e:
+        return api_error_from_exception(e)
+
+
+@bp.post("/reviews")
+@require_auth
+@require_quota("ai_calls", reserve_as="summarization")
+def create_review():
+    """Generate a cited review of a date window (7 or 30 days)."""
+    user_id = g.user_id
+    svc = get_services()
+    data = json_object(required=False)
+
+    try:
+        window = build_review_window(
+            data.get("period") or "week",
+            (data.get("end_date") or "").strip() or None,
+        )
+    except ValueError as exc:
+        return api_error(str(exc), 400)
+
+    try:
+        runner = ReviewRunner(
+            retrieval=AskRetrievalService(
+                storage=svc.storage,
+                planner=svc.planner,
+                embeddings=svc.embeddings,
+                usage_tracking=svc.usage_tracking,
+            ),
+            reviewer=svc.reviewer or ReviewService(),
+        )
+        outcome = require_external(
+            lambda: runner.run(user_id, window),
+            service="review service",
+        )
+
+        if outcome.empty:
+            # Nothing to review; do not charge for a model call that never ran.
+            svc.usage_tracking.refund_ai_call(user_id, "summarization")
+        elif outcome.usage:
+            svc.usage_tracking.record_usage(
+                user_id=user_id,
+                service_type="summarization",
+                model=outcome.model,
+                prompt_tokens=outcome.usage.prompt_tokens,
+                completion_tokens=outcome.usage.completion_tokens,
+                total_tokens=outcome.usage.total_tokens,
+                latency_ms=outcome.latency_ms,
+                endpoint="/api/reviews",
+                count_toward_quota=False,
+            )
+            _maybe_send_cost_alert(svc)
+
+        sources = [_source_payload(source) for source in outcome.sources]
+        review = outcome.review
+        digest_id = None
+        if not outcome.empty:
+            payload = {
+                "kind": "review",
+                "period": window.period,
+                "start": window.start_day.isoformat(),
+                "end": window.end_day.isoformat(),
+                "review": review.model_dump(),
+                "sources": sources,
+            }
+            digest_id = svc.storage.save_digest(user_id, _json.dumps(payload))
+
+        return jsonify(
+            {
+                **review.model_dump(),
+                "digest_id": digest_id,
+                "period": window.period,
+                "start": window.start_day.isoformat(),
+                "end": window.end_day.isoformat(),
+                "sources": sources,
+            }
+        )
     except Exception as e:
         return api_error_from_exception(e)
 

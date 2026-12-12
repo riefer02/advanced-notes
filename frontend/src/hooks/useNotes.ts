@@ -355,10 +355,10 @@ export function useDeleteAskHistoryItem() {
   })
 }
 
-export function useGenerateSummary() {
+export function useGenerateReview() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: () => api.generateSummary(),
+    mutationFn: (period: api.ReviewPeriod) => api.generateReview(period),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.digestsPrefix })
     },

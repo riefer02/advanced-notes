@@ -189,6 +189,110 @@ class EmbeddingStorageMixin:
         scored.sort(key=lambda x: x["score"], reverse=True)
         return scored[:limit]
 
+    def _semantic_search_embeddings(
+        self,
+        *,
+        model,
+        id_column: str,
+        table: str,
+        user_id: str,
+        query_embedding_literal: str,
+        limit: int,
+        embedding_model: str | None,
+    ) -> list[Mapping[str, Any]]:
+        """Rank one embedding table for a user, using ANN on Postgres."""
+        embedding_model = embedding_model or Config.OPENAI_EMBEDDING_MODEL
+        limit = max(1, limit)
+
+        if self.dialect == "postgresql":
+            sql = text(
+                f"""
+                SELECT {id_column},
+                       (1.0 / (1.0 + (embedding <=> ((:qvec)::vector)))) AS score
+                FROM {table}
+                WHERE user_id = :user_id
+                  AND embedding_model = :embedding_model
+                ORDER BY embedding <=> ((:qvec)::vector)
+                LIMIT :limit
+                """
+            )
+            params = {
+                "user_id": user_id,
+                "embedding_model": embedding_model,
+                "qvec": query_embedding_literal,
+                "limit": limit,
+            }
+            with self._session_scope() as session:
+                rows = session.execute(sql, params).mappings().all()
+            return [
+                {id_column: row[id_column], "score": float(row["score"] or 0.0)}
+                for row in rows
+            ]
+
+        # SQLite: bounded scan of the newest embeddings in this table.
+        scan_limit = max(1, int(Config.SQLITE_SEMANTIC_SCAN_LIMIT))
+        with self._session_scope() as session:
+            rows = (
+                session.query(model)
+                .filter(
+                    model.user_id == user_id,
+                    model.embedding_model == embedding_model,
+                )
+                .order_by(desc(model.updated_at))
+                .limit(scan_limit)
+                .all()
+            )
+
+        q_vec = self._parse_embedding(query_embedding_literal)
+        if not q_vec:
+            return []
+
+        from ...lib.vectors import cosine_similarity, normalize_similarity
+
+        scored = []
+        for row in rows:
+            vec = self._parse_embedding(row.embedding)
+            sim = normalize_similarity(cosine_similarity(q_vec, vec))
+            scored.append({id_column: getattr(row, id_column), "score": float(sim)})
+        scored.sort(key=lambda item: item["score"], reverse=True)
+        return scored[:limit]
+
+    def semantic_search_meals(
+        self,
+        user_id: str,
+        query_embedding_literal: str,
+        limit: int = 8,
+        embedding_model: str | None = None,
+    ) -> list[Mapping[str, Any]]:
+        """Return meal entries whose stored embedding is closest to the query."""
+        return self._semantic_search_embeddings(
+            model=MealEmbeddingORM,
+            id_column="meal_entry_id",
+            table="meal_embeddings",
+            user_id=user_id,
+            query_embedding_literal=query_embedding_literal,
+            limit=limit,
+            embedding_model=embedding_model,
+        )
+
+    def semantic_search_vinyl(
+        self,
+        user_id: str,
+        query_embedding_literal: str,
+        limit: int = 8,
+        embedding_model: str | None = None,
+    ) -> list[Mapping[str, Any]]:
+        """Return vinyl records whose stored embedding is closest to the query."""
+        return self._semantic_search_embeddings(
+            model=VinylEmbeddingORM,
+            id_column="vinyl_record_id",
+            table="vinyl_embeddings",
+            user_id=user_id,
+            query_embedding_literal=query_embedding_literal,
+            limit=limit,
+            embedding_model=embedding_model,
+        )
+
     def _date_range_to_datetimes(
         self, start_date: str | None, end_date: str | None
     ) -> tuple[datetime | None, datetime | None]:

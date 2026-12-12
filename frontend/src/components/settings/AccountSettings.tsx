@@ -1,6 +1,17 @@
 import { useState } from 'react'
 import { useClerk } from '@clerk/react'
-import { Download, FileArchive, FileJson, Gauge, Trash2 } from 'lucide-react'
+import { Link } from '@tanstack/react-router'
+import {
+  CheckCircle2,
+  ChevronRight,
+  Download,
+  FileArchive,
+  FileJson,
+  Gauge,
+  MessageCircle,
+  Trash2,
+  Users,
+} from 'lucide-react'
 
 import { DeleteAccountDialog } from '../DeleteAccountDialog'
 import { Badge } from '@/components/ui/badge'
@@ -16,9 +27,57 @@ export function AccountSettings() {
   return (
     <div className="space-y-4">
       <UsageCard />
+      <MoreCard />
       <ExportCard />
       <DeleteAccountCard />
     </div>
+  )
+}
+
+function MoreCard() {
+  const links = [
+    {
+      to: '/friends' as const,
+      label: 'Shared spaces',
+      description: 'People you share notes and meals with.',
+      icon: Users,
+    },
+    {
+      to: '/todos' as const,
+      label: 'Open loops',
+      description: 'Tasks and follow-ups from your notes.',
+      icon: CheckCircle2,
+    },
+    {
+      to: '/feedback' as const,
+      label: 'Feedback',
+      description: 'Tell the person running Chisos what to fix.',
+      icon: MessageCircle,
+    },
+  ]
+
+  return (
+    <DetailCard>
+      <DetailCardHeader title="More" subtitle="The quieter parts of the app." />
+      <div className="border-line divide-line divide-y border-t">
+        {links.map((link) => (
+          <Link
+            key={link.to}
+            to={link.to}
+            className="hover:bg-surface-muted focus-visible:ring-ring flex items-center justify-between gap-3 px-4 py-3 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+          >
+            <span className="flex min-w-0 items-center gap-3">
+              <link.icon className="text-ink-subtle size-4 shrink-0" aria-hidden />
+              <span className="min-w-0">
+                <span className="text-ink block text-13 font-medium">{link.label}</span>
+                <span className="text-ink-subtle block text-xs">{link.description}</span>
+              </span>
+            </span>
+            <ChevronRight className="text-ink-subtle size-4 shrink-0" aria-hidden />
+          </Link>
+        ))}
+      </div>
+    </DetailCard>
   )
 }
 

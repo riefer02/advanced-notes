@@ -700,6 +700,34 @@ class NoteStorageMixin:
             )
             return [_note_to_dto(note) for note in notes]
 
+    def list_notes_between(
+        self,
+        user_id: str,
+        start: datetime,
+        end: datetime,
+        limit: int = 100,
+    ) -> list[NoteDTO]:
+        """Active notes captured in a window, newest first.
+
+        Reviews are about what was captured, so this filters on ``created_at``
+        rather than ``updated_at``. An old note edited this week should not be
+        counted as a new capture.
+        """
+        with self._session_scope() as session:
+            notes = (
+                session.query(NoteORM)
+                .filter(
+                    NoteORM.user_id == user_id,
+                    *_visibility_clauses(),
+                    NoteORM.created_at >= start,
+                    NoteORM.created_at <= end,
+                )
+                .order_by(desc(NoteORM.created_at))
+                .limit(max(1, limit))
+                .all()
+            )
+            return [_note_to_dto(note) for note in notes]
+
     def list_notes(
         self,
         user_id: str,
