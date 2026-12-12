@@ -41,7 +41,7 @@ export function FriendsList({ currentUserId }: { currentUserId: string }) {
       {/* Pending Requests */}
       {requestsError ? (
         <Alert variant="destructive" className="flex items-center justify-between">
-          <AlertDescription className="text-13">Couldn’t load friend requests.</AlertDescription>
+          <AlertDescription className="text-13">Couldn’t load invitations.</AlertDescription>
           <Button variant="ghost" size="sm" className="ml-3" onClick={() => void refetchRequests()}>
             Retry
           </Button>
@@ -72,17 +72,17 @@ export function FriendsList({ currentUserId }: { currentUserId: string }) {
       {/* Friends List */}
       <div>
         <h3 className="section-label mb-2.5">
-          Friends{!loadingFriends && !friendsError && ` · ${friends.length}`}
+          People{!loadingFriends && !friendsError && ` · ${friends.length}`}
         </h3>
 
         {loadingFriends || loadingRequests ? (
           <div className="text-ink-subtle rounded-xl border border-dashed border-line px-4 py-6 text-center text-13">
-            Loading friends…
+            Loading people…
           </div>
         ) : friendsError ? (
           <div className="border-line rounded-xl border border-dashed px-4 py-6 text-center">
             <p className="text-destructive text-13">
-              Couldn’t load your friends
+              Couldn’t load your people
               {friendsErrorValue?.message ? `: ${friendsErrorValue.message}` : '.'}
             </p>
             <Button
@@ -96,7 +96,7 @@ export function FriendsList({ currentUserId }: { currentUserId: string }) {
           </div>
         ) : friends.length === 0 ? (
           <div className="border-line bg-surface-muted/30 rounded-xl border border-dashed px-4 py-8 text-center">
-            <p className="text-ink text-13 font-medium">No friends yet</p>
+            <p className="text-ink text-13 font-medium">No one here yet</p>
             <p className="text-ink-subtle mt-1 text-xs">Use the search above to find people.</p>
           </div>
         ) : (
@@ -110,7 +110,7 @@ export function FriendsList({ currentUserId }: { currentUserId: string }) {
                   onRemove={() =>
                     setFriendToRemove({
                       id: friendship.id,
-                      name: friend?.display_name ?? 'this friend',
+                      name: friend?.display_name ?? 'this person',
                     })
                   }
                   isRemoving={removeFriend.isPending && removeFriend.variables === friendship.id}
@@ -132,8 +132,8 @@ export function FriendsList({ currentUserId }: { currentUserId: string }) {
         onOpenChange={(open) => {
           if (!open) setFriendToRemove(null)
         }}
-        title={friendToRemove ? `Remove ${friendToRemove.name}?` : 'Remove friend?'}
-        description="They’ll be removed from your friends list, and any shares between you will be revoked."
+        title={friendToRemove ? `Remove ${friendToRemove.name}?` : 'Remove this person?'}
+        description="They’ll be removed from your shared spaces, and any shares between you will be revoked."
         confirmLabel="Remove"
         variant="destructive"
         pending={removeFriend.isPending}

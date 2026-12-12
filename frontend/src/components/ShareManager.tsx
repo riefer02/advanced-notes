@@ -106,7 +106,7 @@ export function ShareManager({
         isError={sharesError}
         errorMessage={sharesErrorValue?.message}
         onRetry={() => void refetchShares()}
-        emptyMessage="Nothing shared with you yet. When a friend shares something, it appears here."
+        emptyMessage="Nothing shared with you yet. When someone shares something, it appears here."
         showOwner
         currentUserId={currentUserId}
       />
@@ -199,7 +199,7 @@ function CreateShareSection({
 
   const confirmation = selectedFriendName
     ? `Share your ${resourceLabel} with ${selectedFriendName} — ${permissionLabel}.`
-    : `Choose a friend to share your ${resourceLabel} — ${permissionLabel}.`
+    : `Choose someone to share your ${resourceLabel} — ${permissionLabel}.`
 
   const handleCreate = () => {
     if (!selectedFriend) return
@@ -222,16 +222,16 @@ function CreateShareSection({
       <DetailCard className="space-y-3 p-4">
         {friendsError ? (
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-destructive text-xs">Couldn’t load your friends.</p>
+            <p className="text-destructive text-xs">Couldn’t load your shared spaces.</p>
             <Button variant="outline" size="sm" onClick={onRetryFriends}>
               Retry
             </Button>
           </div>
         ) : friendsLoading ? (
-          <p className="text-ink-subtle text-xs">Loading friends…</p>
+          <p className="text-ink-subtle text-xs">Loading people…</p>
         ) : friendOptions.length === 0 ? (
           <p className="text-ink-subtle text-xs">
-            Add a friend on the Friends tab before sharing anything.
+            Add someone on the People tab before sharing anything.
           </p>
         ) : null}
 
@@ -258,11 +258,11 @@ function CreateShareSection({
               setSharedWith(null)
             }}
           >
-            <SelectTrigger aria-label="Friend">
-              <SelectValue placeholder="Select friend..." />
+            <SelectTrigger aria-label="Person">
+              <SelectValue placeholder="Select person..." />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="__none__">Select friend...</SelectItem>
+              <SelectItem value="__none__">Select person...</SelectItem>
               {friendOptions.map((f) => (
                 <SelectItem key={f.userId} value={f.userId}>
                   {f.displayName}

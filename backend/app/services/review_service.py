@@ -100,10 +100,15 @@ def sanitize_review(review: ReviewResult, sources: list[RetrievedSource]) -> Rev
 
         return INLINE_CITATION_PATTERN.sub(replace, text or "").strip()
 
+    def plain(text: str) -> str:
+        """A title is plain text; citation markers belong in the body."""
+        stripped = INLINE_CITATION_PATTERN.sub("", text or "")
+        return re.sub(r"\s+([.,!?;:])", r"\1", stripped).strip()
+
     def clean_list(items: list[str]) -> list[str]:
         return [cleaned for item in items if (cleaned := clean(item))]
 
-    headline = clean(review.headline)
+    headline = plain(review.headline)
     summary = clean(review.summary)
     themes = clean_list(review.themes)
     changes = clean_list(review.changes)
@@ -149,7 +154,7 @@ def empty_review(start: datetime, end: datetime) -> ReviewResult:
     return ReviewResult(
         headline="Nothing captured in this period yet.",
         summary=(
-            f"There are no notes, meals, or records between {period}. "
+            f"There are no notes, meals, or records from {period}. "
             "Capture a thought first, then ask for a review."
         ),
         themes=[],

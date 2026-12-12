@@ -13,6 +13,7 @@ import { PageHeader } from '@/components/ui/page-header'
 import { NoteDetail } from '../components/NoteDetail'
 import { ReviewSections } from '../components/review/ReviewSections'
 import { AskHistoryList, DigestList } from '../components/review/ReviewLists'
+import { ReviewSourceList } from '../components/review/ReviewSourceList'
 import { AnswerMarkdown } from '../components/AnswerMarkdown'
 import { useAppShell } from '../components/layout/AppShell'
 import { fetchAskHistory, fetchDigests, fetchNote } from '../lib/api'
@@ -20,7 +21,7 @@ import type { AskHistoryItem, DigestHistoryItem, Note, ReviewResult } from '../l
 import { queryKeys } from '../lib/queryKeys'
 import { formatDateTime } from '../lib/format'
 import { extractCitationIds, type CitationSource } from '../lib/citations'
-import { digestFallbackText, normalizeDigest, parseDigestContent } from '../lib/review'
+import { digestFallbackText, flattenMarkdown, normalizeDigest, parseDigestContent } from '../lib/review'
 import { track } from '../lib/analytics'
 import { useDeleteAskHistoryItem, useDeleteDigest, useGenerateReview } from '../hooks/useNotes'
 
@@ -259,7 +260,11 @@ function ReviewPage() {
           description="A cited reflection of what you captured, compared with the period before."
           actions={
             <div className="flex flex-wrap items-center gap-2">
-              <div className="border-line bg-surface-muted flex rounded-lg border p-0.5">
+              <div
+                role="group"
+                aria-label="Review period"
+                className="border-line bg-surface-muted flex rounded-lg border p-0.5"
+              >
                 {(['week', 'month'] as const).map((option) => (
                   <button
                     key={option}
@@ -268,7 +273,7 @@ function ReviewPage() {
                     aria-pressed={period === option}
                     className={
                       period === option
-                        ? 'bg-surface text-ink rounded-md px-3 py-1.5 text-xs font-medium shadow-sm'
+                        ? 'bg-brand-soft text-brand rounded-md px-3 py-1.5 text-xs font-medium'
                         : 'text-ink-subtle hover:text-ink rounded-md px-3 py-1.5 text-xs font-medium'
                     }
                   >
@@ -282,6 +287,7 @@ function ReviewPage() {
               </Button>
               <Button
                 size="sm"
+                className="w-full sm:w-auto"
                 onClick={handleGenerateReview}
                 loading={generateReviewMutation.isPending}
               >
@@ -322,7 +328,7 @@ function ReviewPage() {
         {inlineResult && (
           <DetailCard>
             <DetailCardHeader
-              title={inlineResult.headline || 'New review'}
+              title={flattenMarkdown(inlineResult.headline) || 'New review'}
               subtitle={
                 inlineResult.start && inlineResult.end
                   ? `${inlineResult.start} to ${inlineResult.end}`
@@ -342,6 +348,7 @@ function ReviewPage() {
               />
               <ReviewSections
                 review={{
+                  kind: 'review',
                   headline: inlineResult.headline,
                   summary: inlineResult.summary,
                   themes: inlineResult.themes,
@@ -349,12 +356,19 @@ function ReviewPage() {
                   openLoops: inlineResult.open_loops,
                   suggestions: inlineResult.suggestions,
                   sources: inlineResult.sources,
+                  citedSourceIds: inlineResult.cited_source_ids,
                   period: inlineResult.period,
                   start: inlineResult.start,
                   end: inlineResult.end,
                 }}
                 sources={inlineSources}
                 onOpenSource={openReviewSource}
+              />
+              <ReviewSourceList
+                sources={inlineResult.sources}
+                citedSourceIds={inlineResult.cited_source_ids}
+                onOpenSource={openReviewSource}
+                limit={6}
               />
             </div>
           </DetailCard>
@@ -395,7 +409,13 @@ function ReviewPage() {
       <SlideOver
         isOpen={!!selectedDigest}
         onClose={() => setSelectedDigest(null)}
-        title={normalizedDigest?.period === 'month' ? 'Monthly review' : 'Weekly review'}
+        title={
+          normalizedDigest?.period === 'month'
+            ? 'Monthly review'
+            : normalizedDigest?.period === 'week'
+              ? 'Weekly review'
+              : 'Summary'
+        }
         width="max-w-2xl"
       >
         {selectedDigest && (
@@ -429,35 +449,11 @@ function ReviewPage() {
               onOpenSource={openReviewSource}
             />
 
-            {normalizedDigest?.sources?.length ? (
-              <DetailSection label="Sources">
-                <div className="space-y-1.5">
-                  {normalizedDigest.sources.map((source, index) => (
-                    <button
-                      key={source.source_id}
-                      onClick={() => openReviewSource(source.source_id)}
-                      aria-label={`Open source ${index + 1}: ${source.title}`}
-                      className="border-line bg-surface hover:border-line-strong hover:shadow-card focus-visible:ring-ring w-full rounded-xl border p-3 text-left transition-[border-color,box-shadow] focus-visible:ring-2 focus-visible:outline-none"
-                    >
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="min-w-0">
-                          <div className="text-ink truncate text-13 font-medium">
-                            {source.title}
-                          </div>
-                          <div className="text-ink-subtle mt-0.5 text-2xs">
-                            {source.kind}
-                            {source.date || source.updated_at
-                              ? ` · ${source.date ?? source.updated_at?.slice(0, 10)}`
-                              : ''}
-                          </div>
-                        </div>
-                        <ChevronRight className="text-ink-subtle size-4 shrink-0" aria-hidden />
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </DetailSection>
-            ) : null}
+            <ReviewSourceList
+              sources={normalizedDigest?.sources ?? []}
+              citedSourceIds={normalizedDigest?.citedSourceIds ?? []}
+              onOpenSource={openReviewSource}
+            />
 
             <div className="border-line border-t pt-4">
               <Button
