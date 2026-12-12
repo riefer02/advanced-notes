@@ -18,6 +18,13 @@ import type { AskHistoryItem, DigestHistoryItem, Note, ReviewResult } from '../l
 import { queryKeys } from '../lib/queryKeys'
 import { formatDateTime } from '../lib/format'
 import { extractCitationIds, type CitationSource } from '../lib/citations'
+import {
+  digestFallbackText,
+  digestTitle,
+  normalizeDigest,
+  parseDigestContent,
+  type NormalizedReview,
+} from '../lib/review'
 import { track } from '../lib/analytics'
 import { useDeleteAskHistoryItem, useDeleteDigest, useGenerateReview } from '../hooks/useNotes'
 
@@ -31,122 +38,6 @@ const DIGEST_PAGE_SIZE = 50
 const MAX_DIGEST_PAGES = 10
 const ASK_PAGE_SIZE = 50
 const MAX_ASK_PAGES = 10
-
-interface ReviewSource {
-  source_id: string
-  kind: string
-  title: string
-  date?: string | null
-  updated_at?: string
-}
-
-interface DigestContent {
-  kind?: 'review'
-  period?: 'week' | 'month'
-  start?: string
-  end?: string
-  summary?: string
-  key_themes?: string[]
-  action_items?: string[]
-  review?: {
-    headline?: string
-    summary?: string
-    themes?: string[]
-    changes?: string[]
-    open_loops?: string[]
-    suggestions?: string[]
-  }
-  sources?: ReviewSource[]
-}
-
-interface NormalizedReview {
-  headline: string
-  summary: string
-  themes: string[]
-  changes: string[]
-  openLoops: string[]
-  suggestions: string[]
-  sources: ReviewSource[]
-  period?: 'week' | 'month'
-  start?: string
-  end?: string
-}
-
-function normalizeDigest(parsed: DigestContent | null): NormalizedReview | null {
-  if (!parsed) return null
-  if (parsed.review) {
-    return {
-      headline: parsed.review.headline ?? firstSentence(parsed.review.summary ?? '') ?? 'Review',
-      summary: parsed.review.summary ?? '',
-      themes: parsed.review.themes ?? [],
-      changes: parsed.review.changes ?? [],
-      openLoops: parsed.review.open_loops ?? [],
-      suggestions: parsed.review.suggestions ?? [],
-      sources: parsed.sources ?? [],
-      period: parsed.period,
-      start: parsed.start,
-      end: parsed.end,
-    }
-  }
-  return {
-    headline: parsed.summary ? firstSentence(parsed.summary) : 'Summary',
-    summary: parsed.summary ?? '',
-    themes: parsed.key_themes ?? [],
-    changes: [],
-    openLoops: [],
-    suggestions: parsed.action_items ?? [],
-    sources: parsed.sources ?? [],
-  }
-}
-
-function parseDigestContent(content: string): DigestContent | null {
-  try {
-    const parsed = JSON.parse(content)
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      return parsed as DigestContent
-    }
-  } catch {
-    // Legacy rows are plain text; the caller renders them directly.
-  }
-  return null
-}
-
-/** Collapse markdown into one readable line for list previews. */
-function flattenMarkdown(text: string): string {
-  return text
-    .replace(/```[\s\S]*?```/g, ' ')
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-    .replace(/[#>*_`~]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-}
-
-function firstSentence(text: string): string {
-  const flat = flattenMarkdown(text)
-  if (!flat) return ''
-  const match = flat.match(/^(.+?[.!?])(\s|$)/)
-  const sentence = match ? match[1] : flat
-  return sentence.length > 140 ? `${sentence.slice(0, 137).trimEnd()}…` : sentence
-}
-
-/** Malformed/partial JSON should not reach the drawer as punctuation soup. */
-function digestFallbackText(content: string): string {
-  const trimmed = content.trim()
-  if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
-    return trimmed
-      .replace(/[{}[\]"]/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim()
-  }
-  return content
-}
-
-function digestTitle(digest: DigestHistoryItem): string {
-  const parsed = normalizeDigest(parseDigestContent(digest.content))
-  if (parsed?.headline) return parsed.headline
-  return firstSentence(digestFallbackText(digest.content)) || 'Review'
-}
 
 function ReviewPage() {
   const [tab, setTab] = useState<TabKey>('reviews')
