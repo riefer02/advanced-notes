@@ -21,7 +21,12 @@ import type { AskHistoryItem, DigestHistoryItem, Note, ReviewResult } from '../l
 import { queryKeys } from '../lib/queryKeys'
 import { formatDateTime } from '../lib/format'
 import { extractCitationIds, type CitationSource } from '../lib/citations'
-import { digestFallbackText, flattenMarkdown, normalizeDigest, parseDigestContent } from '../lib/review'
+import {
+  digestFallbackText,
+  flattenMarkdown,
+  normalizeDigest,
+  parseDigestContent,
+} from '../lib/review'
 import { track } from '../lib/analytics'
 import { useDeleteAskHistoryItem, useDeleteDigest, useGenerateReview } from '../hooks/useNotes'
 

@@ -22,9 +22,7 @@ export function ReviewSourceList({
   limit?: number
 }) {
   const cited = citedSourceIds?.length ? new Set(citedSourceIds) : null
-  const visible = sources
-    .filter((source) => !cited || cited.has(source.source_id))
-    .slice(0, limit)
+  const visible = sources.filter((source) => !cited || cited.has(source.source_id)).slice(0, limit)
 
   if (!visible.length) return null
 
