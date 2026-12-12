@@ -38,7 +38,8 @@ Instrumented events:
 - `note_created` (`source`: `typed` | `audio` | `offline` | `offline_audio`)
 - `meal_logged` (`source`: `voice` | `manual`)
 - `vinyl_added`
-- `summary_generated` (`status`)
+- `summary_generated` (`status`) — legacy Summaries surface
+- `review_generated` (`status`, `period`: `week` | `month`)
 - `feedback_submitted` (`type`, `rating_present`)
 - `data_export_started` (`format`)
 - `account_deletion_started`

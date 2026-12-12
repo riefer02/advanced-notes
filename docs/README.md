@@ -17,22 +17,20 @@ Complete documentation for the Chisos advanced notes project.
 - **[Sharing Architecture](./sharing-architecture.md)** - Profiles, friendships, and resource sharing
 - **[Audio Recording System](./audio-recording-system.md)** - Browser recording, offline queue, transcription, and playback
 - **[Unified Library](./library.md)** - The Today/Library IA, timeline filters, and `/api/library`
+- **[Review](./review.md)** - Weekly and monthly cited reflection, `/api/reviews`, and the Review runner
 - **[Product Analytics](./analytics.md)** - Self-hosted events, privacy rules, and the admin summary
 - **[Agentic Engine Optimization (AEO)](./aeo.md)** - Public `llms.txt`, `skill.md`, agent permissions, token budgets, and AI traffic monitoring
 - **[S3 Storage Patterns](./audio-clips-s3.md)** - Audio clips, avatars, and vinyl images in S3
-- **[Authentication Flow](./authentication-flow-explained.md)** - How Clerk JWTs reach the backend
-- **[Clerk Setup](./clerk-authentication-setup.md)** - Initial Clerk configuration
+- **[Authentication](./authentication.md)** - Clerk JWTs, route protection, admin auth, and MCP credentials
 - **[SES Notifications](./ses-notifications.md)** - Admin email notifications and SNS webhooks
 
 ### Development
 - **[Design System](./design-system.md)** - Tokens, detail-card primitives, density rules, light/dark themes, and the dev-only `/design` preview
-- **[Product Design Review (2026-11-25)](./design-review-2026-11-25.md)** - Live-app UX audit, prioritized findings, and a suggested fix sequence
 - **[Contributing Guide](./contributing.md)** - Conventions, commands, code organization, debugging, and CI details
 - **[Glossary](../GLOSSARY.md)** - Project-specific terms (notes, folders, tags, sharing, services)
 
 ### Deployment & Operations
 - **[Railway Deployment Guide](./railway-deployment.md)** - Production deployment (architecture, environment variables, monitoring)
-- **[Deployment Lessons](./deployment-lessons.md)** - Critical learnings (migrations, environment variables)
 - **[Incident Runbook](./incident-runbook.md)** - Five-minute triage and recovery playbook
 
 ### Archive
@@ -139,5 +137,5 @@ Found an error or want to improve documentation?
 
 ---
 
-**Last Updated**: December 6, 2026
+**Last Updated**: December 12, 2026
 **Maintained By**: Development Team

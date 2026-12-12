@@ -499,7 +499,7 @@ print(f"Creating temp file with extension: {extension}")
 
 ## Related Documentation
 
-- [Authentication Flow](./authentication-flow-explained.md) - How JWT tokens work
+- [Authentication](./authentication.md) - How JWT tokens work
 - [API Reference](./api-reference.md) - Complete API documentation
 - [Semantic Organization](./archive/semantic-organization-spec.md) - Original AI categorization spec (historical)
 - [Railway Deployment](./railway-deployment.md) - Production deployment guide
