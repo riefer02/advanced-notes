@@ -164,13 +164,20 @@ def _semantic_meal_sources(
 ) -> list[RetrievedSource]:
     """Meaning-based meal results from the vectors already stored on save."""
     sources: list[RetrievedSource] = []
-    for hit in storage.semantic_search_meals(
+    hits = storage.semantic_search_meals(
         user_id,
         query_embedding_literal,
         limit=limit * 3,
         embedding_model=embedding_model,
-    ):
-        meal = storage.get_meal_entry(user_id, hit["meal_entry_id"])
+    )
+    meals = {
+        meal.id: meal
+        for meal in storage.get_meal_entries_by_ids(
+            user_id, [hit["meal_entry_id"] for hit in hits]
+        )
+    }
+    for hit in hits:
+        meal = meals.get(hit["meal_entry_id"])
         if meal is None:
             continue
         if start_date and meal.meal_date < start_date:
@@ -194,13 +201,20 @@ def _semantic_vinyl_sources(
 ) -> list[RetrievedSource]:
     """Meaning-based record results from the vectors already stored on save."""
     sources: list[RetrievedSource] = []
-    for hit in storage.semantic_search_vinyl(
+    hits = storage.semantic_search_vinyl(
         user_id,
         query_embedding_literal,
         limit=limit * 3,
         embedding_model=embedding_model,
-    ):
-        record = storage.get_vinyl_record(user_id, hit["vinyl_record_id"])
+    )
+    records = {
+        record.id: record
+        for record in storage.get_vinyl_records_by_ids(
+            user_id, [hit["vinyl_record_id"] for hit in hits]
+        )
+    }
+    for hit in hits:
+        record = records.get(hit["vinyl_record_id"])
         if record is None:
             continue
         added = record.created_at.date().isoformat()

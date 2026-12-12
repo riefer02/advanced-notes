@@ -1,15 +1,14 @@
 import json as _json
-from datetime import date, datetime, time, timedelta
 
 from flask import Blueprint, g, jsonify
 
 from ..auth import require_auth
-from ..lib.clock import utc_today
 from ..services.ask_retrieval import AskRetrievalService
 from ..services.ask_service import extract_inline_citation_ids
 from ..services.container import get_services
 from ..services.resilience import require_external
-from ..services.review_service import ReviewService, empty_review
+from ..services.review_runner import ReviewRunner, build_review_window
+from ..services.review_service import ReviewService
 from ._helpers import (
     _maybe_send_cost_alert,
     api_error,
@@ -151,96 +150,68 @@ def create_review():
     svc = get_services()
     data = json_object(required=False)
 
-    period = (data.get("period") or "week").strip().lower()
-    if period not in {"week", "month"}:
-        return api_error("Body field 'period' must be 'week' or 'month'", 400)
-
-    end_raw = (data.get("end_date") or "").strip()
     try:
-        end_day = date.fromisoformat(end_raw) if end_raw else utc_today()
-    except ValueError:
-        return api_error("Body field 'end_date' must be an ISO date", 400)
-
-    days = 7 if period == "week" else 30
-    start_day = end_day - timedelta(days=days - 1)
-    start = datetime.combine(start_day, time.min)
-    end = datetime.combine(end_day, time.max)
+        window = build_review_window(
+            data.get("period") or "week",
+            (data.get("end_date") or "").strip() or None,
+        )
+    except ValueError as exc:
+        return api_error(str(exc), 400)
 
     try:
-        retrieval = AskRetrievalService(
-            storage=svc.storage,
-            planner=svc.planner,
-            embeddings=svc.embeddings,
-            usage_tracking=svc.usage_tracking,
-        )
-        sources = retrieval.retrieve_for_period(user_id, start, end)
-
-        if not sources:
-            # Nothing to review; do not charge for a model call that never ran.
-            svc.usage_tracking.refund_ai_call(user_id, "summarization")
-            review = empty_review(start, end)
-            return jsonify(
-                {
-                    **review.model_dump(),
-                    "digest_id": None,
-                    "period": period,
-                    "start": start_day.isoformat(),
-                    "end": end_day.isoformat(),
-                    "sources": [],
-                }
-            )
-
-        previous_start = datetime.combine(start_day - timedelta(days=days), time.min)
-        previous_end = start - timedelta(microseconds=1)
-        previous_sources = retrieval.retrieve_for_period(
-            user_id, previous_start, previous_end
-        )
-
-        reviewer = svc.reviewer or ReviewService()
-        generation = require_external(
-            lambda: reviewer.generate(
-                start=start,
-                end=end,
-                sources=sources,
-                previous_sources=previous_sources,
-                return_usage=True,
+        runner = ReviewRunner(
+            retrieval=AskRetrievalService(
+                storage=svc.storage,
+                planner=svc.planner,
+                embeddings=svc.embeddings,
+                usage_tracking=svc.usage_tracking,
             ),
+            reviewer=svc.reviewer or ReviewService(),
+        )
+        outcome = require_external(
+            lambda: runner.run(user_id, window),
             service="review service",
         )
-        review = generation.review
 
-        if generation.usage:
+        if outcome.empty:
+            # Nothing to review; do not charge for a model call that never ran.
+            svc.usage_tracking.refund_ai_call(user_id, "summarization")
+        elif outcome.usage:
             svc.usage_tracking.record_usage(
                 user_id=user_id,
                 service_type="summarization",
-                model=generation.model,
-                prompt_tokens=generation.usage.prompt_tokens,
-                completion_tokens=generation.usage.completion_tokens,
-                total_tokens=generation.usage.total_tokens,
-                latency_ms=generation.latency_ms,
+                model=outcome.model,
+                prompt_tokens=outcome.usage.prompt_tokens,
+                completion_tokens=outcome.usage.completion_tokens,
+                total_tokens=outcome.usage.total_tokens,
+                latency_ms=outcome.latency_ms,
                 endpoint="/api/reviews",
                 count_toward_quota=False,
             )
             _maybe_send_cost_alert(svc)
 
-        payload = {
-            "kind": "review",
-            "period": period,
-            "start": start_day.isoformat(),
-            "end": end_day.isoformat(),
-            "review": review.model_dump(),
-            "sources": [_source_payload(source) for source in sources],
-        }
-        digest_id = svc.storage.save_digest(user_id, _json.dumps(payload))
+        sources = [_source_payload(source) for source in outcome.sources]
+        review = outcome.review
+        digest_id = None
+        if not outcome.empty:
+            payload = {
+                "kind": "review",
+                "period": window.period,
+                "start": window.start_day.isoformat(),
+                "end": window.end_day.isoformat(),
+                "review": review.model_dump(),
+                "sources": sources,
+            }
+            digest_id = svc.storage.save_digest(user_id, _json.dumps(payload))
 
         return jsonify(
             {
                 **review.model_dump(),
                 "digest_id": digest_id,
-                "period": period,
-                "start": start_day.isoformat(),
-                "end": end_day.isoformat(),
-                "sources": [_source_payload(source) for source in sources],
+                "period": window.period,
+                "start": window.start_day.isoformat(),
+                "end": window.end_day.isoformat(),
+                "sources": sources,
             }
         )
     except Exception as e:

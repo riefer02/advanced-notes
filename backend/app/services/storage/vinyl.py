@@ -216,6 +216,46 @@ class VinylStorageMixin:
 
             return _vinyl_record_to_dto(record, tracks, images)
 
+    def get_vinyl_records_by_ids(
+        self, user_id: str, record_ids: list[str]
+    ) -> list[VinylRecordDTO]:
+        """Batch fetch record DTOs for semantic hits, one query per table."""
+        ids = [record_id for record_id in record_ids if record_id]
+        if not ids:
+            return []
+        with self._session_scope() as session:
+            records = (
+                session.query(VinylRecordORM)
+                .filter(VinylRecordORM.user_id == user_id, VinylRecordORM.id.in_(ids))
+                .all()
+            )
+            tracks = (
+                session.query(VinylTrackORM)
+                .filter(VinylTrackORM.vinyl_record_id.in_(ids))
+                .order_by(VinylTrackORM.side, VinylTrackORM.position)
+                .all()
+            )
+            images = (
+                session.query(VinylImageORM)
+                .filter(VinylImageORM.vinyl_record_id.in_(ids))
+                .order_by(VinylImageORM.created_at)
+                .all()
+            )
+            tracks_by_record: dict[str, list[VinylTrackORM]] = {}
+            for track in tracks:
+                tracks_by_record.setdefault(track.vinyl_record_id, []).append(track)
+            images_by_record: dict[str, list[VinylImageORM]] = {}
+            for image in images:
+                images_by_record.setdefault(image.vinyl_record_id, []).append(image)
+            return [
+                _vinyl_record_to_dto(
+                    record,
+                    tracks_by_record.get(record.id, []),
+                    images_by_record.get(record.id, []),
+                )
+                for record in records
+            ]
+
     def list_vinyl_records(
         self,
         user_id: str,

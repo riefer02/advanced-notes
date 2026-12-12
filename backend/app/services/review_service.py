@@ -9,13 +9,19 @@ format so notes, meals, and records read the same way to the model.
 from __future__ import annotations
 
 import logging
+import re
 from datetime import datetime
 
 from openai import OpenAI, OpenAIError
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from . import prompts
-from .ask_service import RetrievedSource, format_source_blocks
+from .ask_service import (
+    INLINE_CITATION_PATTERN,
+    RetrievedSource,
+    extract_inline_citation_ids,
+    format_source_blocks,
+)
 from .openai_provider import TokenUsage, build_openai_client, chat_json, chat_model
 
 logger = logging.getLogger(__name__)
@@ -48,6 +54,84 @@ class ReviewResult(BaseModel):
     cited_source_ids: list[str] = Field(
         default_factory=list,
         description="Every SOURCE_ID used in the review.",
+    )
+
+    @field_validator("headline")
+    @classmethod
+    def _cap_headline(cls, value: str) -> str:
+        return value[:200]
+
+    @field_validator("summary")
+    @classmethod
+    def _cap_summary(cls, value: str) -> str:
+        return value[:8000]
+
+    @field_validator("themes", "changes", "open_loops")
+    @classmethod
+    def _cap_five(cls, value: list[str]) -> list[str]:
+        return value[:5]
+
+    @field_validator("suggestions")
+    @classmethod
+    def _cap_three(cls, value: list[str]) -> list[str]:
+        return value[:3]
+
+    @field_validator("cited_source_ids")
+    @classmethod
+    def _cap_citations(cls, value: list[str]) -> list[str]:
+        return value[:50]
+
+
+def sanitize_review(review: ReviewResult, sources: list[RetrievedSource]) -> ReviewResult:
+    """Remove citations the review did not actually retrieve.
+
+    The model can invent an ID or cite a previous-period source. Dead chips are
+    worse than no chip, so unknown markers are dropped and the cited list is
+    rebuilt from the markers that survive.
+    """
+    allowed = {source.source_id.lower(): source.source_id for source in sources}
+
+    def clean(text: str) -> str:
+        def replace(match: re.Match[str]) -> str:
+            source_id = match.group("cjk") or match.group("double") or match.group("single")
+            if source_id and source_id.lower() in allowed:
+                return match.group(0)
+            return ""
+
+        return INLINE_CITATION_PATTERN.sub(replace, text or "").strip()
+
+    def clean_list(items: list[str]) -> list[str]:
+        return [cleaned for item in items if (cleaned := clean(item))]
+
+    headline = clean(review.headline)
+    summary = clean(review.summary)
+    themes = clean_list(review.themes)
+    changes = clean_list(review.changes)
+    open_loops = clean_list(review.open_loops)
+    suggestions = clean_list(review.suggestions)
+
+    cited: list[str] = []
+    for source_id in review.cited_source_ids:
+        canonical = allowed.get(source_id.lower())
+        if canonical and canonical not in cited:
+            cited.append(canonical)
+
+    for text in [headline, summary, *themes, *changes, *open_loops, *suggestions]:
+        for source_id in extract_inline_citation_ids(text):
+            canonical = allowed.get(source_id.lower())
+            if canonical and canonical not in cited:
+                cited.append(canonical)
+
+    return review.model_copy(
+        update={
+            "headline": headline,
+            "summary": summary,
+            "themes": themes,
+            "changes": changes,
+            "open_loops": open_loops,
+            "suggestions": suggestions,
+            "cited_source_ids": cited,
+        }
     )
 
 
@@ -125,12 +209,12 @@ class ReviewService:
 
         if return_usage:
             return ReviewGeneration(
-                review=completion.parsed,
+                review=sanitize_review(completion.parsed, sources),
                 usage=completion.usage,
                 model=completion.model,
                 latency_ms=completion.latency_ms,
             )
-        return completion.parsed
+        return sanitize_review(completion.parsed, sources)
 
     def _build_prompt(
         self,

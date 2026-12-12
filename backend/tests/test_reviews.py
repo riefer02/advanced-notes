@@ -8,7 +8,8 @@ from app.lib.clock import utc_now
 from app.models import MealEntryMetadata, NoteMetadata
 from app.services.ask_service import RetrievedSource
 from app.services.embeddings import vector_to_json
-from app.services.review_service import ReviewService, empty_review
+from app.services.review_runner import build_review_window
+from app.services.review_service import ReviewResult, ReviewService, empty_review, sanitize_review
 from app.services.storage import NoteStorage
 from tests.helpers import FakeReviewer, make_app
 
@@ -211,4 +212,73 @@ def test_empty_review_is_honest_about_the_period() -> None:
     review = empty_review(now - timedelta(days=6), now)
     assert review.themes == []
     assert "no notes, meals, or records" in review.summary
+
+
+def test_sanitize_review_drops_unknown_and_previous_citations() -> None:
+    source = RetrievedSource(
+        kind="note",
+        source_id="note:keep",
+        title="A note",
+        updated_at="2026-12-10T12:00:00",
+        tags=[],
+        snippet="",
+        score=0.0,
+        content_excerpt="",
+    )
+    review = ReviewResult(
+        headline="A week [[note:keep]]",
+        summary="You ran [[note:keep]] and also [[note:drop]].",
+        themes=["movement [[note:drop]]", "rest [[note:keep]]"],
+        changes=[],
+        open_loops=[],
+        suggestions=["Keep going [[note:drop]]"],
+        cited_source_ids=["note:keep", "note:drop"],
+    )
+
+    cleaned = sanitize_review(review, [source])
+
+    assert "note:drop" not in cleaned.summary
+    assert "note:drop" not in " ".join(cleaned.themes)
+    assert "note:keep" in cleaned.summary
+    assert cleaned.cited_source_ids == ["note:keep"]
+
+
+def test_review_result_caps_collections() -> None:
+    review = ReviewResult(
+        headline="x" * 300,
+        summary="y" * 9000,
+        themes=[f"theme {i}" for i in range(8)],
+        changes=[f"change {i}" for i in range(8)],
+        open_loops=[f"loop {i}" for i in range(8)],
+        suggestions=[f"suggestion {i}" for i in range(8)],
+        cited_source_ids=[f"note:{i}" for i in range(80)],
+    )
+
+    assert len(review.headline) == 200
+    assert len(review.summary) == 8000
+    assert len(review.themes) == 5
+    assert len(review.changes) == 5
+    assert len(review.open_loops) == 5
+    assert len(review.suggestions) == 3
+    assert len(review.cited_source_ids) == 50
+
+
+def test_review_window_is_inclusive_and_compares_the_previous_period() -> None:
+    window = build_review_window("week", "2026-12-12")
+
+    assert window.start_day.isoformat() == "2026-12-06"
+    assert window.end_day.isoformat() == "2026-12-12"
+    assert window.previous_start.date().isoformat() == "2026-11-29"
+    assert window.previous_end < window.start
+
+
+def test_review_window_rejects_bad_input() -> None:
+    import pytest
+
+    with pytest.raises(ValueError):
+        build_review_window("quarter", "2026-12-12")
+    with pytest.raises(ValueError):
+        build_review_window("week", "not-a-date")
+
+
 

@@ -139,6 +139,32 @@ class MealStorageMixin:
             items = session.query(MealItemORM).filter(MealItemORM.meal_entry_id == meal_id).all()
             return _meal_entry_to_dto(entry, items)
 
+    def get_meal_entries_by_ids(
+        self, user_id: str, meal_ids: list[str]
+    ) -> list[MealEntryDTO]:
+        """Batch fetch meal DTOs for semantic hits, one query per table."""
+        ids = [meal_id for meal_id in meal_ids if meal_id]
+        if not ids:
+            return []
+        with self._session_scope() as session:
+            entries = (
+                session.query(MealEntryORM)
+                .filter(MealEntryORM.user_id == user_id, MealEntryORM.id.in_(ids))
+                .all()
+            )
+            items = (
+                session.query(MealItemORM)
+                .filter(MealItemORM.user_id == user_id, MealItemORM.meal_entry_id.in_(ids))
+                .all()
+            )
+            items_by_entry: dict[str, list[MealItemORM]] = {}
+            for item in items:
+                items_by_entry.setdefault(item.meal_entry_id, []).append(item)
+            return [
+                _meal_entry_to_dto(entry, items_by_entry.get(entry.id, []))
+                for entry in entries
+            ]
+
     def update_meal_entry(
         self,
         user_id: str,
