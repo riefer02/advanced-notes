@@ -73,7 +73,7 @@ cd backend && uv run alembic revision --autogenerate -m "message"  # Create migr
 
 **S3 File Uploads**: Browser clients upload files to the backend via multipart form data. The backend uploads to S3 server-side (`put_object_bytes`). Never use presigned PUT URLs for browser uploads (CORS issues). Presigned GET URLs are generated at response time for viewing. See `docs/audio-clips-s3.md` for the full pattern.
 
-**External Service Timeouts (CRITICAL)**: Every boto3/HTTP client MUST have explicit timeouts. With 4 sync gunicorn workers, a single hung external call (SES, S3, etc.) without a timeout can deadlock the entire app. Best-effort services (email, analytics): `connect_timeout=5, read_timeout=5, retries=1`. Core services (S3): `connect_timeout=10, read_timeout=30, retries=2`. See `docs/deployment-lessons.md` §5 for the full incident writeup.
+**External Service Timeouts (CRITICAL)**: Every boto3/HTTP client MUST have explicit timeouts. With 4 sync gunicorn workers, a single hung external call (SES, S3, etc.) without a timeout can deadlock the entire app. Best-effort services (email, analytics): `connect_timeout=5, read_timeout=5, retries=1`. Core services (S3): `connect_timeout=10, read_timeout=30, retries=2`. See [`docs/archive/deployment-lessons.md`](./archive/deployment-lessons.md) §5 for the full incident writeup.
 
 **Backend Error Responses**: Always use the `api_error(message, status_code)` helper in `routes/_helpers.py` for error responses. Never use raw `jsonify({"error": ...}), status` — the helper ensures consistent JSON error format across all endpoints.
 ```python
@@ -366,8 +366,9 @@ Frontend (`frontend/.env.local`):
 
 See `docs/` for detailed guides:
 - `audio-clips-s3.md` - S3 storage patterns, upload flows, and best practices for adding new S3-backed features
-- `authentication-flow-explained.md` / `clerk-authentication-setup.md` - Auth patterns
-- `deployment-lessons.md` / `railway-deployment.md` - Production deployment
+- `authentication.md` - Clerk JWTs, route protection, admin auth, and MCP credentials
+- `railway-deployment.md` - Production deployment
+- `review.md` - Review windows, `/api/reviews`, and the review eval
 - `roadmap.md` - Current status; `archive/semantic-organization-spec.md` - original semantic search spec (historical)
 - `sharing-architecture.md` - Sharing system, profiles, usernames, avatars, friendships
 - `archive/` - Historical implementation, router, and migration snapshots

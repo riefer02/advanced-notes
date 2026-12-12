@@ -1,7 +1,7 @@
 # Chisos Improvement Roadmap
 
-**Last updated:** 2026-11-30
-**Deploy status (2026-11-30):** the reliability, analytics, and cross-domain Ask slices are implemented locally and tested; they are **not yet committed or deployed**. Treat anything below marked "Built" as code-complete, not live.
+**Last updated:** 2026-12-12
+**Deploy status (2026-12-12):** production runs `905f36c` (PR #85). The review loop, cross-domain Ask, analytics, and the MCP worker heartbeat are live. The MCP gateway still runs the December 11 pilot wrapper; its per-subject edge limits wait on that artifact.
 **Owner:** Andrew (administrator)
 **Working agreement:** one shippable slice per PR, verified against the checklist at the bottom. Dates are estimates, not promises. Anything not marked **Done** is not done, no matter how small.
 
@@ -35,11 +35,13 @@ Three rules for every feature:
 | Search at scale | ✅ Done (2026-11-10) | Postgres GIN, SQLite FTS, HNSW, unified `/api/library` feed |
 | Tags/folders model | ✅ Done (2026-11-10) | Normalized tags/folders; tag results now paginate |
 | Usage / quotas | ✅ Done (2026-11-25) | Settings usage card, 80% warning, humanized 429s |
-| Product analytics | 🟡 Built (2026-11-30) | Events + activation, north star, breadth, cohorts, citation trust, and 365d retention; pending deploy |
+| Review loop | ✅ Done (2026-12-12) | Weekly/monthly cited reflection with previous-period comparison; `/api/reviews`; Summaries folded into Review |
+| Product analytics | ✅ Live (2026-12-12) | Events, activation, north star, breadth, cohorts, citation trust, and 365-day retention |
 | Account export / deletion | 🟡 Partial (2026-11-30) | JSON + Markdown ZIP, audio when enabled, and full purge; PDF pending |
 | Mobile / quick capture | 🟡 Partial (2026-11-25) | Installable PWA + offline notes; offline meals/vinyl, share target pending |
 | Backups + restore drill | ✅ Hosted database verified (2026-12-07) | Encrypted daily archives and isolated restores. [Operator procedure](./incident-runbook.md#4-postgresql-backup-and-recovery) |
-| External uptime + Sentry | 🟢 Uptime live; Sentry built (pending deploy) | Checkly monitors API readiness + frontend; Sentry activates with `SENTRY_DSN` |
+| External uptime + Sentry | 🟢 Uptime live; Sentry not configured | Checkly monitors API readiness + frontend; `SENTRY_DSN` is absent in production |
+| MCP pilot | 🟢 Worker live (2026-12-12) | PAT-only gateway, private verifier, audit history, and `note-embedding-worker` heartbeat at 200; gateway artifact rollout pending |
 
 ---
 
@@ -142,14 +144,15 @@ Three rules for every feature:
 
 ### Phase 7 — Differentiators · **Weeks 5–6 (Dec 8–19)**
 - [ ] Timestamped citations + audio deep links in Ask answers
-- [x] Cross-domain Ask citing notes, meals, and records (keyword retrieval; 2026-11-30)
+- [x] Cross-domain Ask citing notes, meals, and records (semantic notes + meal/vinyl vectors; 2026-12-12)
 - [ ] Hybrid retrieval (BM25 + vectors + RRF) with reranker
 - [ ] Speaker-labeled transcripts (with realistic expectations) + action items → todos
 - [x] Typed-object feed across notes/meals/vinyl/todos (`/api/library`, 2026-11-25)
 - [x] Useful daily note / home surface (2026-11-25)
 - [ ] Backlinks / auto-linked entities (people, records, meals)
 - [ ] Prompt-injection defenses for ingested content (fencing, provenance tags)
-- [ ] AI eval set + faithfulness/context-precision tracking
+- [x] Review eval for citation integrity, empty periods, and list caps (2026-12-12)
+- [ ] Ask eval + faithfulness/context-precision tracking
 
 **Exit criteria:** an answer can be verified in one click, and "what did I cook with chicken last month?" works across domains.
 
@@ -187,6 +190,19 @@ Three rules for every feature:
 - [ ] PDF in the account export
 
 **Exit criteria:** the new surfaces are in production, but the next slice is offline breadth and analytics operations.
+
+### Phase 9 — Review loop · **Done 2026-12-12**
+- [x] `POST /api/reviews` with 7-day and 30-day windows
+- [x] Previous-period comparison and "what changed"
+- [x] Cited sources with clickable note, meal, and record chips
+- [x] Summaries folded into Review; `/summaries` redirects to `/review`
+- [x] Sidebar reduced to Today, Review, Library, Settings
+- [x] Cross-domain semantic retrieval for meals and vinyl records
+- [x] Review eval for citation integrity, empty periods, and output caps
+- [ ] Add `https://api.chisos.xyz/api/health/mcp` to the external monitor
+- [ ] Ask eval + answer faithfulness tracking
+
+**Exit criteria:** a person can capture a week, read a cited review, open the evidence, and say what changed.
 
 ## Backlog by audit severity
 
@@ -251,8 +267,8 @@ Three rules for every feature:
 - **No mixed PRs.** Reliability and product changes ship separately.
 
 **Definition of done (every slice)**
-1. Backend tests pass (`524` today); CI gate is ≥50%, target stays ≥80%.
-2. Frontend lint, format, tests (`75` today), and production build pass.
+1. Backend tests pass (`690` today); CI gate is ≥50%, target stays ≥80%.
+2. Frontend lint, format, tests (`101` today), and production build pass.
 3. Migration verified `upgrade head` **and** `downgrade` on SQLite; Postgres CI job green.
 4. New env vars documented in `.env.example` and `docs/railway-deployment.md`.
 5. `/api/health/ready` is 200 after deploy.
@@ -280,6 +296,9 @@ cd frontend && pnpm run lint && pnpm run format:check && pnpm run test:run && pn
 | Readiness fails on stale worker only in production-like envs | Tests and local dev have no worker. |
 | Soft delete, not immediate purge, in Phase 3 | Recovery beats disk savings; a purge job handles retention. |
 | External monitor + Sentry are configuration, not a feature | They must live outside the app they monitor. |
+| Review replaces Summaries as the reflection surface | One retrieval contract and one history; Ask is the on-demand version of the same loop. |
+| MCP worker start command is explicit | The backend `Procfile` starts the web app; the worker service must run `python -m app.services.note_embedding_worker`. |
+| Reviews store citation metadata, not note bodies | The note is the source of truth; a review should not become a second copy of it. |
 
 ---
 
@@ -289,8 +308,9 @@ cd frontend && pnpm run lint && pnpm run format:check && pnpm run test:run && pn
 2. **Railway single replica.** Deploys are brief outages. Two replicas require moving the worker to a single service or leader lock.
 3. **Migration drift is tolerated but not fixed.** `alembic check` remains report-only until the duplicate indexes and vector types are reconciled in Phase 4.
 4. **AI cost and model access can change.** Keep fallbacks and per-user caps; never let a retry loop bill silently.
-5. **The admin channel is still app-dependent.** `/api/health/ready` only helps if something outside Railway checks it. That is a Week 1 setup task, not code.
-6. **Scope pressure is the main risk.** Phases 3–4 are the ones that make the product trustworthy; resist adding AI features before they land.
+5. **The admin channel is still app-dependent.** `/api/health/ready` only helps if something outside Railway checks it. That is a Week 1 setup task, not code. The same is now true of `/api/health/mcp`.
+6. **Scope pressure is the main risk.** The review loop and the trust work matter more than another domain. Resist adding features before the review and Ask evals are routine.
+7. **Review quality is evaluated on invariants, not human judgment.** The eval proves citations, empty periods, and caps; it does not prove the review is wise or useful. Read real reviews before trusting the numbers.
 
 ---
 
@@ -300,7 +320,8 @@ Not the most features. The most **trustworthy capture and recall**:
 
 - Capture works offline for notes on a phone, with a mic or keyboard; meals/vinyl next.
 - Nothing is lost: drafts, revisions, soft delete, durable reports.
-- Every answer points at the exact note and timestamp it came from.
+- Every answer and every weekly review points at the exact note, meal, or record it came from, and one click opens it.
+- The review says what changed and what is still open, or says the evidence is too thin.
 - The owner knows within minutes when something breaks.
 - A user can export their notes, tasks, meals, and records and delete the account.
 

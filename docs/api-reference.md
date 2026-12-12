@@ -588,6 +588,57 @@ Ask a natural-language question about your notes. The backend uses AI to create 
 
 ---
 
+## Reviews (AI)
+
+### POST `/reviews`
+
+Generate a cited reflection over a 7-day or 30-day window. The review uses the
+same source contract as Ask, compares against the previous window, and stores
+the result in the digest history.
+
+**Request:** `application/json`
+
+```json
+{
+  "period": "week",
+  "end_date": "2026-12-12"
+}
+```
+
+`period` is `week` or `month`; `end_date` defaults to today in UTC.
+
+**Response:** `200 OK`
+
+```json
+{
+  "headline": "A steady week.",
+  "summary": "You wrote about a run [[note:…]].",
+  "themes": ["movement"],
+  "changes": ["More walks than last week"],
+  "open_loops": ["Call the dentist"],
+  "suggestions": ["Keep the streak"],
+  "cited_source_ids": ["note:…"],
+  "digest_id": "…",
+  "period": "week",
+  "start": "2026-12-06",
+  "end": "2026-12-12",
+  "sources": [
+    { "source_id": "note:…", "kind": "note", "title": "Morning run" }
+  ]
+}
+```
+
+An empty window returns a short message, `digest_id: null`, and no sources; it
+does not call the model. See [Review](./review.md) for the stored shape, citation
+sanitization, and the eval script.
+
+**Errors:**
+- `400`: Invalid `period` or `end_date`
+- `401`: Missing/invalid authentication token
+- `503`: Model provider unavailable
+
+---
+
 ## Administration
 
 `GET /admin/ops/summary` includes `mcp_audit` with the count of pending revocation
