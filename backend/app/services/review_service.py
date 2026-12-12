@@ -158,7 +158,7 @@ PREVIOUS PERIOD SOURCES (for comparison only; may be empty):
 TASK:
 1) Write a short review of what actually happened in this period. Lead with the concrete events, not a summary of the fact that there are notes.
 2) Name 2-5 themes that genuinely recur. If there is not enough evidence for a theme, omit it.
-3) Say what changed compared with the previous period. If the previous period is empty, say this is the first review and skip the comparison.
+3) Say what changed compared with the previous period. If the previous period is empty, say this is the first review and skip the comparison. Use the previous period only for comparison; do not cite its sources.
 4) List open loops only when the person explicitly committed to something or left a question unresolved.
 5) Offer at most 3 optional suggestions. They must follow from the sources; phrase them as possibilities, not orders. If nothing is warranted, return an empty list.
 6) Cite every factual claim inline with an exact SOURCE_ID marker: [[note:<id>]], [[meal:<id>]], or [[vinyl:<id>]]. Every theme and change should carry at least one citation.
@@ -176,7 +176,6 @@ TASK:
             blocks.append(
                 "\n".join(
                     [
-                        f"SOURCE_ID: {source.source_id}",
                         f"KIND: {source.kind}",
                         f"TITLE: {source.title}",
                         f"DATE: {source.date or source.updated_at}",

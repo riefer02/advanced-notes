@@ -168,13 +168,6 @@ export interface AskResponse {
   debug?: Record<string, unknown>
 }
 
-export interface DigestResult {
-  summary: string
-  key_themes: string[]
-  action_items: string[]
-  digest_id: string
-}
-
 export type ReviewPeriod = 'week' | 'month'
 
 export interface ReviewSource {
@@ -378,10 +371,6 @@ export async function fetchNotesByTagPage(
 export async function fetchNotesByTag(tag: string, limit = 50): Promise<Note[]> {
   const data = await fetchNotesByTagPage(tag, limit)
   return data.notes
-}
-
-export async function generateSummary(): Promise<DigestResult> {
-  return apiRequest<DigestResult>('POST', '/api/summarize')
 }
 
 export async function generateReview(

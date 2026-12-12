@@ -21,6 +21,14 @@ from ._helpers import (
 
 bp = Blueprint("ask", __name__)
 
+_SOURCE_PAYLOAD_EXCLUDE = {"content_excerpt"}
+
+
+def _source_payload(source) -> dict:  # noqa: ANN001
+    """Public source shape: enough to render a citation, not the note body."""
+    return source.model_dump(exclude=_SOURCE_PAYLOAD_EXCLUDE)
+
+
 
 @bp.post("/ask")
 @require_auth
@@ -221,7 +229,7 @@ def create_review():
             "start": start_day.isoformat(),
             "end": end_day.isoformat(),
             "review": review.model_dump(),
-            "sources": [source.model_dump() for source in sources],
+            "sources": [_source_payload(source) for source in sources],
         }
         digest_id = svc.storage.save_digest(user_id, _json.dumps(payload))
 
@@ -232,7 +240,7 @@ def create_review():
                 "period": period,
                 "start": start_day.isoformat(),
                 "end": end_day.isoformat(),
-                "sources": [source.model_dump() for source in sources],
+                "sources": [_source_payload(source) for source in sources],
             }
         )
     except Exception as e:

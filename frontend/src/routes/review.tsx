@@ -1,6 +1,5 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useMemo, useRef, useState } from 'react'
-import ReactMarkdown from 'react-markdown'
 import { useQueries } from '@tanstack/react-query'
 
 import { SlideOver } from '../components/ui/SlideOver'
@@ -18,7 +17,7 @@ import { fetchAskHistory, fetchDigests, fetchNote } from '../lib/api'
 import type { AskHistoryItem, DigestHistoryItem, Note, ReviewResult } from '../lib/api'
 import { queryKeys } from '../lib/queryKeys'
 import { formatDateTime } from '../lib/format'
-import { extractCitationIds } from '../lib/citations'
+import { extractCitationIds, type CitationSource } from '../lib/citations'
 import { track } from '../lib/analytics'
 import { useDeleteAskHistoryItem, useDeleteDigest, useGenerateReview } from '../hooks/useNotes'
 
@@ -153,6 +152,7 @@ function ReviewPage() {
   const [tab, setTab] = useState<TabKey>('reviews')
   const [period, setPeriod] = useState<'week' | 'month'>('week')
   const { openAsk } = useAppShell()
+  const navigate = useNavigate()
 
   const [digestPages, setDigestPages] = useState(1)
   const digestQueries = useQueries({
@@ -222,6 +222,26 @@ function ReviewPage() {
 
   const normalizedDigest = useMemo(() => normalizeDigest(parsedDigest), [parsedDigest])
 
+  const reviewSources = useMemo<CitationSource[]>(
+    () =>
+      (normalizedDigest?.sources ?? []).map((source) => ({
+        sourceId: source.source_id,
+        title: source.title,
+        kind: source.kind,
+      })),
+    [normalizedDigest]
+  )
+
+  const inlineSources = useMemo<CitationSource[]>(
+    () =>
+      (inlineResult?.sources ?? []).map((source) => ({
+        sourceId: source.source_id,
+        title: source.title,
+        kind: source.kind,
+      })),
+    [inlineResult]
+  )
+
   const parsedAsk = useMemo(() => {
     if (!selectedAsk) return null
     let cited: string[] = []
@@ -288,6 +308,25 @@ function ReviewPage() {
 
   const openHistoryCitation = (sourceId: string) => {
     void openSourceNote(sourceId.replace(/^note:/i, ''))
+  }
+
+  const findReviewSource = (sourceId: string) =>
+    normalizedDigest?.sources.find((source) => source.source_id === sourceId) ??
+    inlineResult?.sources.find((source) => source.source_id === sourceId)
+
+  const openReviewSource = (sourceId: string) => {
+    if (sourceId.startsWith('note:')) {
+      void openSourceNote(sourceId.slice('note:'.length))
+      return
+    }
+    if (sourceId.startsWith('meal:')) {
+      const source = findReviewSource(sourceId)
+      navigate({ to: '/meals', search: source?.date ? { date: source.date } : {} })
+      return
+    }
+    if (sourceId.startsWith('vinyl:')) {
+      navigate({ to: '/vinyl', search: { record: sourceId.slice('vinyl:'.length) } })
+    }
   }
 
   const handleConfirmDelete = async () => {
@@ -409,45 +448,27 @@ function ReviewPage() {
               }
             />
             <div className="border-line space-y-4 border-t px-4 py-4">
-              <div className="markdown">
-                <ReactMarkdown>{inlineResult.summary}</ReactMarkdown>
-              </div>
-              {inlineResult.themes.length > 0 && (
-                <DetailSection label="Themes">
-                  <ul className="text-ink-muted list-disc space-y-1 pl-5 text-13 leading-5">
-                    {inlineResult.themes.map((theme, i) => (
-                      <li key={i}>{theme}</li>
-                    ))}
-                  </ul>
-                </DetailSection>
-              )}
-              {inlineResult.changes.length > 0 && (
-                <DetailSection label="What changed">
-                  <ul className="text-ink-muted list-disc space-y-1 pl-5 text-13 leading-5">
-                    {inlineResult.changes.map((item, i) => (
-                      <li key={i}>{item}</li>
-                    ))}
-                  </ul>
-                </DetailSection>
-              )}
-              {inlineResult.open_loops.length > 0 && (
-                <DetailSection label="Open loops">
-                  <ul className="text-ink-muted list-disc space-y-1 pl-5 text-13 leading-5">
-                    {inlineResult.open_loops.map((item, i) => (
-                      <li key={i}>{item}</li>
-                    ))}
-                  </ul>
-                </DetailSection>
-              )}
-              {inlineResult.suggestions.length > 0 && (
-                <DetailSection label="Worth considering">
-                  <ul className="text-ink-muted list-disc space-y-1 pl-5 text-13 leading-5">
-                    {inlineResult.suggestions.map((item, i) => (
-                      <li key={i}>{item}</li>
-                    ))}
-                  </ul>
-                </DetailSection>
-              )}
+              <AnswerMarkdown
+                markdown={inlineResult.summary}
+                sources={inlineSources}
+                onOpenSource={openReviewSource}
+              />
+              <ReviewSections
+                review={{
+                  headline: inlineResult.headline,
+                  summary: inlineResult.summary,
+                  themes: inlineResult.themes,
+                  changes: inlineResult.changes,
+                  openLoops: inlineResult.open_loops,
+                  suggestions: inlineResult.suggestions,
+                  sources: inlineResult.sources,
+                  period: inlineResult.period,
+                  start: inlineResult.start,
+                  end: inlineResult.end,
+                }}
+                sources={inlineSources}
+                onOpenSource={openReviewSource}
+              />
             </div>
           </DetailCard>
         )}
@@ -504,57 +525,49 @@ function ReviewPage() {
               </h2>
             ) : null}
             {normalizedDigest?.summary ? (
-              <div className="markdown">
-                <ReactMarkdown>{normalizedDigest.summary}</ReactMarkdown>
-              </div>
+              <AnswerMarkdown
+                markdown={normalizedDigest.summary}
+                sources={reviewSources}
+                onOpenSource={openReviewSource}
+              />
             ) : (
               <div className="text-ink text-15 leading-7 whitespace-pre-wrap">
                 {digestFallbackText(selectedDigest.content)}
               </div>
             )}
 
-            <ReviewSections review={normalizedDigest} />
+            <ReviewSections
+              review={normalizedDigest}
+              sources={reviewSources}
+              onOpenSource={openReviewSource}
+            />
 
             {normalizedDigest?.sources?.length ? (
               <DetailSection label="Sources">
                 <div className="space-y-1.5">
-                  {normalizedDigest.sources.map((source, index) => {
-                    const noteId = source.source_id.replace(/^note:/i, '')
-                    if (source.kind === 'note') {
-                      return (
-                        <button
-                          key={source.source_id}
-                          onClick={() => void openSourceNote(noteId)}
-                          aria-label={`Open source ${index + 1}: ${source.title}`}
-                          className="border-line bg-surface hover:border-line-strong hover:shadow-card focus-visible:ring-ring w-full rounded-xl border p-3 text-left transition-[border-color,box-shadow] focus-visible:ring-2 focus-visible:outline-none"
-                        >
-                          <div className="flex items-center justify-between gap-3">
-                            <div className="min-w-0">
-                              <div className="text-ink truncate text-13 font-medium">
-                                {source.title}
-                              </div>
-                              <div className="text-ink-subtle mt-0.5 text-2xs">
-                                {source.date || 'note'}
-                              </div>
-                            </div>
-                            <ChevronRight className="text-ink-subtle size-4 shrink-0" aria-hidden />
+                  {normalizedDigest.sources.map((source, index) => (
+                    <button
+                      key={source.source_id}
+                      onClick={() => openReviewSource(source.source_id)}
+                      aria-label={`Open source ${index + 1}: ${source.title}`}
+                      className="border-line bg-surface hover:border-line-strong hover:shadow-card focus-visible:ring-ring w-full rounded-xl border p-3 text-left transition-[border-color,box-shadow] focus-visible:ring-2 focus-visible:outline-none"
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="text-ink truncate text-13 font-medium">
+                            {source.title}
                           </div>
-                        </button>
-                      )
-                    }
-                    return (
-                      <div
-                        key={source.source_id}
-                        className="border-line bg-surface-muted/40 rounded-xl border p-3"
-                      >
-                        <div className="text-ink truncate text-13 font-medium">{source.title}</div>
-                        <div className="text-ink-subtle mt-0.5 text-2xs">
-                          {source.kind}
-                          {source.date ? ` · ${source.date}` : ''}
+                          <div className="text-ink-subtle mt-0.5 text-2xs">
+                            {source.kind}
+                            {source.date || source.updated_at
+                              ? ` · ${source.date ?? source.updated_at?.slice(0, 10)}`
+                              : ''}
+                          </div>
                         </div>
+                        <ChevronRight className="text-ink-subtle size-4 shrink-0" aria-hidden />
                       </div>
-                    )
-                  })}
+                    </button>
+                  ))}
                 </div>
               </DetailSection>
             ) : null}
@@ -703,7 +716,15 @@ function ReviewPage() {
   )
 }
 
-function ReviewSections({ review }: { review: NormalizedReview | null }) {
+function ReviewSections({
+  review,
+  sources,
+  onOpenSource,
+}: {
+  review: NormalizedReview | null
+  sources: CitationSource[]
+  onOpenSource: (sourceId: string) => void
+}) {
   if (!review) return null
   const sections = [
     { label: 'Themes', items: review.themes },
@@ -720,7 +741,14 @@ function ReviewSections({ review }: { review: NormalizedReview | null }) {
         <DetailSection key={section.label} label={section.label}>
           <ul className="text-ink-muted list-disc space-y-1 pl-5 text-13 leading-5">
             {section.items.map((item, index) => (
-              <li key={`${section.label}-${index}`}>{item}</li>
+              <li key={`${section.label}-${index}`}>
+                <AnswerMarkdown
+                  markdown={item}
+                  sources={sources}
+                  onOpenSource={onOpenSource}
+                  className="text-13 leading-5"
+                />
+              </li>
             ))}
           </ul>
         </DetailSection>

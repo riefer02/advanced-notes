@@ -237,6 +237,8 @@ class VinylStorageMixin:
 
             start_dt = _coerce_datetime(start_date)
             end_dt = _coerce_datetime(end_date)
+            if end_dt is not None and end_date and len(end_date) == 10:
+                end_dt = end_dt.replace(hour=23, minute=59, second=59, microsecond=999999)
             if start_dt is not None:
                 query = query.filter(VinylRecordORM.created_at >= start_dt)
             if end_dt is not None:
