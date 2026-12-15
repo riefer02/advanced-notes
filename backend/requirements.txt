@@ -104,7 +104,7 @@ openai==2.7.1
     # via asr-backend (pyproject.toml)
 opentelemetry-api==1.46.1
     # via mcp
-packaging==25.0
+packaging==26.4
     # via gunicorn
 psycopg2-binary==2.9.11
     # via asr-backend (pyproject.toml)
